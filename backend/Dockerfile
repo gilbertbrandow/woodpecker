@@ -23,6 +23,7 @@ CMD ["bash", "-lc", "flask --app app run --host=0.0.0.0 --port=8000 --debug"]
 
 
 FROM base AS prod
+RUN pip uninstall -y pip
 ENV FLASK_ENV=production
 EXPOSE 8000
 CMD ["bash", "-lc", "gunicorn -b 0.0.0.0:8000 'app:create_app()' --workers 2 --threads 4 --timeout 60"]
