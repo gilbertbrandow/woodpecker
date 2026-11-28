@@ -1,3 +1,5 @@
 FROM woodpecker-pipeline-base:latest
 
-RUN pip install --no-cache-dir -r /app/pipeline/sources/decoy/requirements.txt
+RUN python -m ensurepip && \
+    python -m pip install --no-cache-dir -r /app/pipeline/sources/decoy/requirements.txt && \
+    python -m pip uninstall -y pip
