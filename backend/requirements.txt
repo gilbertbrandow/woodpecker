@@ -1,5 +1,5 @@
 berserk==0.14.0
-msgpack>=1.2.3
+msgpack>=1.2.4
 setuptools>=84.0.0
 sentry-sdk[flask]==2.71.0
 pytest==9.2.0
