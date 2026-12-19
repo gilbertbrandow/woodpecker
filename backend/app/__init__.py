@@ -37,7 +37,25 @@ def _init_sentry() -> None:
         integrations=[FlaskIntegration(), SqlalchemyIntegration()],
         environment=os.environ.get("FLASK_ENV", "production"),
         traces_sample_rate=0.1,
-        send_default_pii=False,
+        data_collection={
+            "user_info": False,
+            "http_bodies": [],
+            "database_query_data": False,
+            "http_headers": {
+                "request": {
+                    "mode": "denylist",
+                    "terms": ["forwarded", "-ip", "remote-", "via", "-user"],
+                },
+            },
+            "cookies": {
+                "mode": "denylist",
+                "terms": ["forwarded", "-ip", "remote-", "via", "-user"],
+            },
+            "url_query_params": {
+                "mode": "denylist",
+                "terms": ["forwarded", "-ip", "remote-", "via", "-user"],
+            },
+        },
         ignore_errors=[AppError],
     )
 
