@@ -14,7 +14,7 @@ gunicorn==27.0.1
 psycopg2-binary==2.9.13
 python-chess==1.999.0
 requests==2.34.2
-urllib3>=2.8.0
+urllib3>=2.8.1
 types-requests
 types-Flask-Cors
 types-Flask-Migrate
