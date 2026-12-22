@@ -22,11 +22,14 @@ def _make_user(db_session, *, username: str, is_superadmin: bool = False) -> Use
     return user
 
 
-def _make_waitlist(db_session, *, username: str) -> WaitlistEntry:
+def _make_waitlist(
+    db_session, *, username: str, joined_at: datetime | None = None
+) -> WaitlistEntry:
     entry = WaitlistEntry(
         lichess_username=username,
         created_at=datetime.now(UTC),
         updated_at=datetime.now(UTC),
+        joined_at=joined_at,
     )
     db_session.add(entry)
     db_session.flush()
@@ -94,6 +97,7 @@ class TestAdminStats:
         admin = _make_user(db_session, username="statsadmin", is_superadmin=True)
         _make_user(db_session, username="statsuser")
         _make_waitlist(db_session, username="statswaiter")
+        _make_waitlist(db_session, username="statsjoiner", joined_at=datetime.now(UTC))
         _make_whitelist(db_session, username="statsvip")
         db_session.commit()
 
@@ -244,9 +248,10 @@ class TestAdminWaitlist:
         assert item["lichessUsername"] == "waitinguser"
         assert "createdAt" in item
         assert "updatedAt" in item
-        assert "isWhitelisted" in item
+        assert item["joinedAt"] is None
+        assert item["status"] == "pending"
 
-    def test_is_whitelisted_false_by_default(self, app: Flask, db_session) -> None:  # type: ignore[misc]
+    def test_status_pending_by_default(self, app: Flask, db_session) -> None:  # type: ignore[misc]
         admin = _make_user(db_session, username="wliswhiteadmin", is_superadmin=True)
         _make_waitlist(db_session, username="pendinguser")
         db_session.commit()
@@ -256,9 +261,9 @@ class TestAdminWaitlist:
                 sess["user_id"] = admin.id
             item = client.get("/admin/waitlist").get_json()["items"][0]
 
-        assert item["isWhitelisted"] is False
+        assert item["status"] == "pending"
 
-    def test_is_whitelisted_true_when_whitelisted(self, app: Flask, db_session) -> None:  # type: ignore[misc]
+    def test_status_whitelisted_when_whitelisted(self, app: Flask, db_session) -> None:  # type: ignore[misc]
         admin = _make_user(db_session, username="wliswhitetrue", is_superadmin=True)
         _make_waitlist(db_session, username="vipwaiter")
         _make_whitelist(db_session, username="vipwaiter")
@@ -269,7 +274,56 @@ class TestAdminWaitlist:
                 sess["user_id"] = admin.id
             item = client.get("/admin/waitlist").get_json()["items"][0]
 
-        assert item["isWhitelisted"] is True
+        assert item["status"] == "whitelisted"
+
+    def test_status_joined_takes_precedence_over_whitelisted(self, app: Flask, db_session) -> None:  # type: ignore[misc]
+        admin = _make_user(db_session, username="wljoinedadmin", is_superadmin=True)
+        _make_waitlist(db_session, username="joinedvip", joined_at=datetime.now(UTC))
+        _make_whitelist(db_session, username="joinedvip")
+        db_session.commit()
+
+        with app.test_client() as client:
+            with client.session_transaction() as sess:
+                sess["user_id"] = admin.id
+            item = client.get("/admin/waitlist").get_json()["items"][0]
+
+        assert item["status"] == "joined"
+        assert item["joinedAt"] is not None
+
+    def test_status_filter_excludes_joined(self, app: Flask, db_session) -> None:  # type: ignore[misc]
+        admin = _make_user(db_session, username="wlfilteradmin", is_superadmin=True)
+        _make_waitlist(db_session, username="stillwaiting")
+        _make_waitlist(db_session, username="vipwaiting")
+        _make_whitelist(db_session, username="vipwaiting")
+        _make_waitlist(db_session, username="alreadyjoined", joined_at=datetime.now(UTC))
+        db_session.commit()
+
+        with app.test_client() as client:
+            with client.session_transaction() as sess:
+                sess["user_id"] = admin.id
+            excluded = client.get("/admin/waitlist?status=is_not&status=joined").get_json()
+            only_joined = client.get("/admin/waitlist?status=is&status=joined").get_json()
+
+        assert {i["lichessUsername"] for i in excluded["items"]} == {"stillwaiting", "vipwaiting"}
+        assert excluded["total"] == 2
+        assert [i["lichessUsername"] for i in only_joined["items"]] == ["alreadyjoined"]
+
+    def test_status_filter_multiple_values(self, app: Flask, db_session) -> None:  # type: ignore[misc]
+        admin = _make_user(db_session, username="wlmultiadmin", is_superadmin=True)
+        _make_waitlist(db_session, username="multipending")
+        _make_waitlist(db_session, username="multivip")
+        _make_whitelist(db_session, username="multivip")
+        _make_waitlist(db_session, username="multijoined", joined_at=datetime.now(UTC))
+        db_session.commit()
+
+        with app.test_client() as client:
+            with client.session_transaction() as sess:
+                sess["user_id"] = admin.id
+            data = client.get(
+                "/admin/waitlist?status=is&status=joined&status=pending"
+            ).get_json()
+
+        assert {i["lichessUsername"] for i in data["items"]} == {"multipending", "multijoined"}
 
     def test_empty_waitlist(self, app: Flask, db_session) -> None:  # type: ignore[misc]
         admin = _make_user(db_session, username="wlemptyadmin", is_superadmin=True)
@@ -523,22 +577,44 @@ class TestUpsertWaitlist:
         assert entry.updated_at > original_time
         assert entry.created_at == original_time  # created_at unchanged
 
+    def test_clears_joined_at_when_rejoining_waitlist(self, app: Flask, db_session) -> None:  # type: ignore[misc]
+        from app.services.auth_service import _upsert_waitlist
+        entry = _make_waitlist(db_session, username="formerjoiner", joined_at=datetime.now(UTC))
+        db_session.commit()
+
+        _upsert_waitlist("formerjoiner")
+
+        db_session.refresh(entry)
+        assert entry.joined_at is None
+
 
 # ── create_user_from_onboarding ───────────────────────────────────────────────
 
 @pytest.mark.integration
 class TestCreateUserFromOnboarding:
-    def test_deletes_waitlist_entry_on_registration(self, app: Flask, db_session) -> None:  # type: ignore[misc]
+    def test_marks_waitlist_entry_joined_on_registration(self, app: Flask, db_session) -> None:  # type: ignore[misc]
         from app.services.auth_service import create_user_from_onboarding
         _make_waitlist(db_session, username="newregistrant")
         db_session.commit()
 
-        create_user_from_onboarding("newregistrant", "New Registrant", None)
+        user = create_user_from_onboarding("newregistrant", "New Registrant", None)
 
-        remaining = db_session.execute(
+        entry = db_session.execute(
             sa.select(WaitlistEntry).filter_by(lichess_username="newregistrant")
-        ).scalar_one_or_none()
-        assert remaining is None
+        ).scalar_one()
+        assert entry.joined_at == user.created_at
+
+    def test_marks_joined_when_username_casing_differs(self, app: Flask, db_session) -> None:  # type: ignore[misc]
+        from app.services.auth_service import create_user_from_onboarding
+        _make_waitlist(db_session, username="mixedcase")
+        db_session.commit()
+
+        create_user_from_onboarding("MixedCase", "Mixed Case", None)
+
+        entry = db_session.execute(
+            sa.select(WaitlistEntry).filter_by(lichess_username="mixedcase")
+        ).scalar_one()
+        assert entry.joined_at is not None
 
     def test_creates_user_when_no_waitlist_entry(self, app: Flask, db_session) -> None:  # type: ignore[misc]
         from app.services.auth_service import create_user_from_onboarding
@@ -570,6 +646,17 @@ class TestStaleWaitlistSession:
 
         assert response.status_code == 200
         assert response.get_json()["status"] == "waitlisted"
+
+    def test_me_clears_session_when_waitlist_entry_joined(self, app: Flask, db_session) -> None:  # type: ignore[misc]
+        _make_waitlist(db_session, username="joinedwaiter", joined_at=datetime.now(UTC))
+        db_session.commit()
+
+        with app.test_client() as client:
+            with client.session_transaction() as sess:
+                sess["waitlisted_lichess_username"] = "joinedwaiter"
+            response = client.get("/auth/me")
+
+        assert response.status_code == 401
 
 
 # ── last_login_at ─────────────────────────────────────────────────────────────

@@ -108,7 +108,7 @@ def me() -> tuple[Response, int] | Response:
         })
 
     entry = db.session.execute(
-        db.select(WaitlistEntry).filter_by(lichess_username=lichess_username)
+        db.select(WaitlistEntry).filter_by(lichess_username=lichess_username, joined_at=None)
     ).scalar_one_or_none()
     if not entry:
         auth_session.clear()

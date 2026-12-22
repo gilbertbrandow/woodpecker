@@ -120,6 +120,7 @@ def _upsert_waitlist(lichess_username: str) -> None:
 
     if existing:
         existing.updated_at = datetime.now(UTC)
+        existing.joined_at = None
     else:
         now = datetime.now(UTC)
         entry = WaitlistEntry(
@@ -132,17 +133,20 @@ def _upsert_waitlist(lichess_username: str) -> None:
 
 
 def create_user_from_onboarding(lichess_username: str, display_name: str, avatar_url: str | None) -> User:
+    now = datetime.now(UTC)
     waitlist_entry = db.session.execute(
-        db.select(WaitlistEntry).filter_by(lichess_username=lichess_username)
+        db.select(WaitlistEntry).where(
+            sa.func.lower(WaitlistEntry.lichess_username) == lichess_username.lower()
+        )
     ).scalar_one_or_none()
     if waitlist_entry:
-        db.session.delete(waitlist_entry)
+        waitlist_entry.joined_at = now
 
     user = User(
         lichess_username=lichess_username,
         display_name=display_name,
         avatar_url=avatar_url,
-        created_at=datetime.now(UTC),
+        created_at=now,
     )
     db.session.add(user)
     db.session.commit()

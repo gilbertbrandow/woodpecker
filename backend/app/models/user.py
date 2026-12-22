@@ -43,6 +43,7 @@ class WaitlistEntry(Base):
         default=lambda: datetime.now(UTC),
         onupdate=lambda: datetime.now(UTC),
     )
+    joined_at: Mapped[datetime | None] = mapped_column(nullable=True, default=None)
 
 
 class WhitelistEntry(Base):
