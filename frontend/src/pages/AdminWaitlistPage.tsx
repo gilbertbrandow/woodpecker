@@ -1,15 +1,15 @@
 import * as React from 'react'
 import { useMemo, useRef, useState } from 'react'
 import { type ColumnDef, type StockFeatures } from '@tanstack/react-table'
-import { CheckCircle2, Clock, Loader2, UserCheck } from 'lucide-react'
+import { CheckCircle2, Clock, Loader2, UserCheck, UserPlus } from 'lucide-react'
 import { Button } from '../components/ui/button'
 import { Badge } from '../components/ui/badge'
 import { PageWrapper } from '../components/PageWrapper'
 import { ServerDataTable } from '../components/ServerDataTable'
 import { col, actionCol } from '../components/DataTable'
 import { AdminUserCapBanner } from '../components/AdminUserCapBanner'
-import { api, type AdminWaitlistEntry } from '../lib/api'
-import { formatDate } from '../lib/utils'
+import { api, type AdminWaitlistEntry, type AdminWaitlistStatus } from '../lib/api'
+import { cn, formatDate } from '../lib/utils'
 import { DATA_ICONS } from '../lib/icons'
 import { toast } from '../lib/toast'
 import {
@@ -27,9 +27,18 @@ import {
 const PAGE_SIZE = 20
 
 const WAITLIST_STATUS_OPTIONS = [
+  { value: 'joined', label: 'Joined', icon: <UserPlus className="h-3.5 w-3.5 text-blue-600" /> },
   { value: 'whitelisted', label: 'Whitelisted', icon: <CheckCircle2 className="h-3.5 w-3.5 text-green-600" /> },
   { value: 'pending', label: 'Pending', icon: <Clock className="h-3.5 w-3.5 text-muted-foreground" /> },
 ]
+
+const INITIAL_FILTER_TOKENS = { status: ['is_not', 'joined'] }
+
+const STATUS_BADGES: Record<AdminWaitlistStatus, { label: string; className: string }> = {
+  joined: { label: 'Joined', className: 'border-blue-600/40 text-blue-600' },
+  whitelisted: { label: 'Whitelisted', className: 'border-green-600/40 text-green-600' },
+  pending: { label: 'Pending', className: 'text-muted-foreground' },
+}
 
 export function AdminWaitlistPage(): React.ReactElement {
   const [refreshKey, setRefreshKey] = useState(0)
@@ -67,16 +76,14 @@ export function AdminWaitlistPage(): React.ReactElement {
         header: 'Status',
         meta: { icon: DATA_ICONS.status },
         enableSorting: false,
-        cell: ({ row }) =>
-          row.original.isWhitelisted ? (
-            <Badge variant="outline" className="border-green-600/40 text-xs text-green-600">
-              Whitelisted
+        cell: ({ row }) => {
+          const badge = STATUS_BADGES[row.original.status]
+          return (
+            <Badge variant="outline" className={cn('text-xs', badge.className)}>
+              {badge.label}
             </Badge>
-          ) : (
-            <Badge variant="outline" className="text-xs text-muted-foreground">
-              Pending
-            </Badge>
-          ),
+          )
+        },
       }),
       col({
         accessorKey: 'email',
@@ -88,7 +95,7 @@ export function AdminWaitlistPage(): React.ReactElement {
       }),
       col({
         accessorKey: 'createdAt',
-        header: 'Joined',
+        header: 'Signed up',
         meta: { icon: DATA_ICONS.started },
         cell: ({ row }) => (
           <span className="tabular-nums text-muted-foreground">
@@ -112,7 +119,7 @@ export function AdminWaitlistPage(): React.ReactElement {
         enableSorting: false,
         cell: ({ row }) => {
           const username = row.original.lichessUsername
-          if (row.original.isWhitelisted) return null
+          if (row.original.status !== 'pending') return null
           return (
             <AlertDialog>
               <AlertDialogTrigger asChild>
@@ -158,7 +165,7 @@ export function AdminWaitlistPage(): React.ReactElement {
     () => [
       { type: 'search' as const, key: 'q' },
       { type: 'multi' as const, key: 'status', label: 'Status', icon: DATA_ICONS.status, options: WAITLIST_STATUS_OPTIONS },
-      { type: 'date' as const, key: 'createdAt', label: 'Joined', icon: DATA_ICONS.started },
+      { type: 'date' as const, key: 'createdAt', label: 'Signed up', icon: DATA_ICONS.started },
       { type: 'date' as const, key: 'updatedAt', label: 'Last attempt', icon: DATA_ICONS.lastAttempt },
     ],
     [],
@@ -173,6 +180,7 @@ export function AdminWaitlistPage(): React.ReactElement {
         pageSize={PAGE_SIZE}
         refreshKey={refreshKey}
         filters={filters}
+        initialFilterTokens={INITIAL_FILTER_TOKENS}
         fetchData={(params) => api.admin.waitlist(params)}
         initialSorting={[{ id: 'createdAt', desc: true }]}
         emptyMessage="Nobody on the waitlist."

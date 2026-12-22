@@ -60,6 +60,7 @@ export type ServerDataTableProps<T extends RowData> = {
   // Useful for "default filter" scenarios (e.g. current user pre-selected).
   // Only applied at mount; ignored if the URL already carries a value for the key.
   initialCustomValues?: Record<string, unknown[]>
+  initialFilterTokens?: Record<string, string[]>
   // Pre-populate the table with data on mount, skipping the initial fetch entirely.
   // The first fetch only runs when filters or page change after mount.
   initialData?: { items: T[]; total: number }
@@ -113,6 +114,7 @@ export function ServerDataTable<T extends RowData>({
   emptyMessage,
   initialSorting,
   initialCustomValues,
+  initialFilterTokens,
   initialData,
   compact,
   pageSizeOptions,
@@ -218,7 +220,11 @@ export function ServerDataTable<T extends RowData>({
           if (unresolved.length > 0) pendingFetchParams[spec.key] = ids
         }
       } else {
-        const tokens = getTokens(spec.key)
+        const ownTokens = getTokens(spec.key)
+        const tokens =
+          ownTokens.length === 0 && persistedFilters === null
+            ? (initialFilterTokens?.[spec.key] ?? [])
+            : ownTokens
         const val = tokens.length > 0 ? handler.fromUrl(tokens, spec) : null
         filterValues[spec.key] = val ?? handler.defaultValue(spec)
       }

@@ -9,6 +9,7 @@ from app.decorators import admin_required
 from app.exceptions import ConflictError, NotFoundError
 from app.extensions import db
 from app.models.user import User, WaitlistEntry, WhitelistEntry
+from app.services import waitlist_service
 from app.services.user_ref import user_ref
 from app.table_query import TableQuery
 
@@ -24,7 +25,7 @@ def get_stats() -> Response:
         max_users = 0
 
     active_count = db.session.scalar(sa.select(sa.func.count()).select_from(User)) or 0
-    waitlist_count = db.session.scalar(sa.select(sa.func.count()).select_from(WaitlistEntry)) or 0
+    waitlist_count = waitlist_service.count_waiting()
     whitelist_count = db.session.scalar(sa.select(sa.func.count()).select_from(WhitelistEntry)) or 0
 
     return jsonify({
@@ -91,57 +92,14 @@ def list_users() -> Response:
 @admin_required
 def list_waitlist() -> Response:
     tq = TableQuery(request)
-    status = tq.str_filter("status")
-    created_at = tq.date_filter("createdAt")
-    updated_at = tq.date_filter("updatedAt")
-
-    query = sa.select(WaitlistEntry)
-    if tq.q:
-        query = query.where(WaitlistEntry.lichess_username.ilike(f"%{tq.q.lower()}%"))
-
-    if status.str_values:
-        selected = set(status.str_values) & {'whitelisted', 'pending'}
-        if selected and selected != {'whitelisted', 'pending'}:
-            in_whitelist = WaitlistEntry.lichess_username.in_(
-                sa.select(WhitelistEntry.lichess_username)
-            )
-            want_whitelisted = 'whitelisted' in selected
-            cond = in_whitelist if want_whitelisted else ~in_whitelist
-            if status.op == 'is_not':
-                cond = ~cond
-            query = query.where(cond)
-
-    query = created_at.apply_orm(query, WaitlistEntry.created_at)
-    query = updated_at.apply_orm(query, WaitlistEntry.updated_at)
-
-    total = db.session.scalar(
-        sa.select(sa.func.count()).select_from(query.subquery())
-    ) or 0
-
-    entries = db.session.scalars(
-        query.order_by(WaitlistEntry.created_at.desc())
-        .offset((tq.page - 1) * tq.page_size)
-        .limit(tq.page_size)
-    ).all()
-
-    whitelisted_usernames: set[str] = set(
-        db.session.scalars(sa.select(WhitelistEntry.lichess_username)).all()
-    )
-
-    return jsonify({
-        "items": [
-            {
-                "id": e.id,
-                "lichessUsername": e.lichess_username,
-                "email": e.email,
-                "createdAt": e.created_at.isoformat(),
-                "updatedAt": e.updated_at.isoformat(),
-                "isWhitelisted": e.lichess_username in whitelisted_usernames,
-            }
-            for e in entries
-        ],
-        "total": total,
-    })
+    return jsonify(waitlist_service.list_waitlist(
+        page=tq.page,
+        page_size=tq.page_size,
+        search=tq.q,
+        status=tq.str_filter("status"),
+        created_at=tq.date_filter("createdAt"),
+        updated_at=tq.date_filter("updatedAt"),
+    ))
 
 
 @admin_bp.delete("/waitlist/<string:username>")

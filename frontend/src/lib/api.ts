@@ -68,13 +68,16 @@ export type AdminUser = {
   isSuperAdmin: boolean
 }
 
+export type AdminWaitlistStatus = 'joined' | 'whitelisted' | 'pending'
+
 export type AdminWaitlistEntry = {
   id: number
   lichessUsername: string
   email: string | null
   createdAt: string
   updatedAt: string
-  isWhitelisted: boolean
+  joinedAt: string | null
+  status: AdminWaitlistStatus
 }
 
 export type AdminWhitelistEntry = {
