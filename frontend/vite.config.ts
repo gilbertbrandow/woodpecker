@@ -9,7 +9,7 @@ export default defineConfig({
   plugins: [
     react(),
     sentryVitePlugin({
-      org: 'woodpecker',
+      org: 'woodpecker-n0',
       project: 'woodpecker-frontend',
       release: { name: sentryRelease, setCommits: false },
     }),
