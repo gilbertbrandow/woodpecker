@@ -14,6 +14,32 @@ const SOUND_FILES: Record<SoundEvent, string> = {
 // discarded so they don't play at a confusing time.
 const PENDING_DEADLINE_MS = 750
 
+const bufferCache = new Map<string, AudioBuffer>()
+const inflightBuffers = new Map<string, Promise<AudioBuffer>>()
+
+export function clearSoundBufferCache(): void {
+  bufferCache.clear()
+  inflightBuffers.clear()
+}
+
+function loadSoundBuffer(ctx: AudioContext, theme: string, file: string): Promise<AudioBuffer> {
+  const key = `${theme}/${file}`
+  const cached = bufferCache.get(key)
+  if (cached) return Promise.resolve(cached)
+  const inflight = inflightBuffers.get(key)
+  if (inflight) return inflight
+  const request = fetch(`/sounds/${key}`)
+    .then((r) => r.arrayBuffer())
+    .then((ab) => ctx.decodeAudioData(ab))
+    .then((buf) => {
+      bufferCache.set(key, buf)
+      return buf
+    })
+    .finally(() => { inflightBuffers.delete(key) })
+  inflightBuffers.set(key, request)
+  return request
+}
+
 function playNow(ctx: AudioContext, buf: AudioBuffer): void {
   if (ctx.state === 'suspended') void ctx.resume()
   const src = ctx.createBufferSource()
@@ -34,12 +60,11 @@ export function useBoardSounds(enabled: boolean, theme: string): (event: SoundEv
     const ctx = ctxRef.current
     buffersRef.current = {}
     pendingRef.current = []
-    const controller = new AbortController()
+    let cancelled = false
     for (const [event, file] of Object.entries(SOUND_FILES) as [SoundEvent, string][]) {
-      void fetch(`/sounds/${theme}/${file}`, { signal: controller.signal })
-        .then((r) => r.arrayBuffer())
-        .then((ab) => ctx.decodeAudioData(ab))
+      void loadSoundBuffer(ctx, theme, file)
         .then((buf) => {
+          if (cancelled) return
           buffersRef.current[event as SoundEvent] = buf
           if (!enabledRef.current) return
           const now = performance.now()
@@ -51,7 +76,7 @@ export function useBoardSounds(enabled: boolean, theme: string): (event: SoundEv
         })
         .catch(() => {})
     }
-    return () => { controller.abort() }
+    return () => { cancelled = true }
   }, [theme])
 
   useEffect(() => {

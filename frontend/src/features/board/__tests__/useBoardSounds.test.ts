@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
-import { useBoardSounds } from '../useBoardSounds'
+import { useBoardSounds, clearSoundBufferCache } from '../useBoardSounds'
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -40,6 +40,7 @@ describe('useBoardSounds pending-queue behaviour', () => {
   let fetchResolvers: Map<string, () => void>
 
   beforeEach(() => {
+    clearSoundBufferCache()
     vi.stubGlobal('performance', { now: vi.fn(() => 0) })
 
     fetchResolvers = new Map()
@@ -188,5 +189,48 @@ describe('useBoardSounds pending-queue behaviour', () => {
       await flushMicrotasks()
     })
     expect(mockCtx.createBufferSource).not.toHaveBeenCalled()
+  })
+
+  it('reuses decoded buffers when the hook remounts', async () => {
+    const first = renderHook(() => useBoardSounds(true, 'standard'))
+    await act(async () => {
+      resolveBuffer('standard', 'move')
+      resolveBuffer('standard', 'capture')
+      resolveBuffer('standard', 'check')
+      await flushMicrotasks()
+    })
+    first.unmount()
+
+    const second = renderHook(() => useBoardSounds(true, 'standard'))
+    await act(async () => { await flushMicrotasks() })
+    act(() => { second.result.current('move') })
+
+    expect(fetch).toHaveBeenCalledTimes(3)
+    expect(mockCtx.createBufferSource).toHaveBeenCalledTimes(1)
+  })
+
+  it('shares an in-flight load between two mounts', async () => {
+    const first = renderHook(() => useBoardSounds(true, 'standard'))
+    const second = renderHook(() => useBoardSounds(true, 'standard'))
+
+    expect(fetch).toHaveBeenCalledTimes(3)
+
+    await act(async () => {
+      resolveBuffer('standard', 'move')
+      await flushMicrotasks()
+    })
+    act(() => {
+      first.result.current('move')
+      second.result.current('move')
+    })
+
+    expect(mockCtx.createBufferSource).toHaveBeenCalledTimes(2)
+  })
+
+  it('loads each theme once', async () => {
+    renderHook(() => useBoardSounds(true, 'standard'))
+    renderHook(() => useBoardSounds(true, 'piano'))
+
+    expect(fetch).toHaveBeenCalledTimes(6)
   })
 })
