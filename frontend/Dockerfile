@@ -18,6 +18,8 @@ FROM deps AS build
 COPY . .
 ARG VITE_SENTRY_DSN
 ENV VITE_SENTRY_DSN=$VITE_SENTRY_DSN
+ARG VITE_SENTRY_RELEASE
+ENV VITE_SENTRY_RELEASE=$VITE_SENTRY_RELEASE
 RUN --mount=type=secret,id=sentry_auth_token \
     SENTRY_AUTH_TOKEN=$(cat /run/secrets/sentry_auth_token) npm run build
 

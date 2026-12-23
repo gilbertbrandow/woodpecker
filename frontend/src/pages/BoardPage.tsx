@@ -30,6 +30,7 @@ import { api } from '../lib/api'
 import type { AttemptSpectateView, DecoyGame, RunTrainingItemOverview, SelectableUser, SourceMetadata, TrainingItemMetaPgnDisplay, TrainingItemOpening, UserRef } from '../lib/api'
 import { useBoardSounds, sanToSoundEvents } from '../features/board/useBoardSounds'
 import { BoardPageSkeleton } from '../features/board/BoardPageSkeleton'
+import { useBoardReadySpan } from '../features/board/useBoardReadySpan'
 import { useIsDesktop } from '../hooks/use-mobile'
 
 function parsePositiveInt(value: unknown): number | null {
@@ -430,7 +431,11 @@ export function BoardPage(): React.ReactElement | null {
     lastSelectedAttemptRef.current = null
   }, [runTrainingItemId, ZERO_TIMER])
 
-  if ((!ctrl.overview.data && !ctrl.solvingView) || ctrl.mode === 'loading') {
+  const showSkeleton = (!ctrl.overview.data && !ctrl.solvingView) || ctrl.mode === 'loading'
+  const showingStaleOverview = ctrl.mode === 'overview' && ctrl.overview.data?.runTrainingItem.id !== runTrainingItemId
+  useBoardReadySpan(runTrainingItemId, !showSkeleton && !showingStaleOverview, ctrl.mode)
+
+  if (showSkeleton) {
     return <BoardPageSkeleton boardSize={ctrl.board.boardSize} />
   }
 

@@ -8,16 +8,10 @@ import { AuthProvider } from "./context/auth";
 import { TooltipProvider } from "./components/ui/tooltip";
 import { App } from "./App";
 import { router } from "./router";
+import { initSentry } from "./lib/sentry";
 import "./index.css";
 
-Sentry.init({
-  dsn: import.meta.env.VITE_SENTRY_DSN,
-  enabled: !!import.meta.env.VITE_SENTRY_DSN,
-  environment: import.meta.env.MODE,
-  integrations: [Sentry.browserTracingIntegration()],
-  tracesSampleRate: 0.1,
-  tracePropagationTargets: [/woodpeckerchess\.com/, /localhost/],
-});
+initSentry(router);
 
 registerNavigate((opts) => router.navigate(opts));
 
