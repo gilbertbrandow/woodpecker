@@ -29,7 +29,7 @@ def _init_sentry() -> None:
         dsn=dsn,
         environment="production",
         traces_sample_rate=0.0,
-        send_default_pii=False,
+        data_collection={"user_info": False},
     )
 
 
@@ -93,7 +93,10 @@ def _verify_upload(s3, backup_bucket: str, s3_key: str) -> None:
 
 
 def main() -> None:
-    _init_sentry()
+    try:
+        _init_sentry()
+    except Exception as exc:
+        print(f"[backup] Sentry init failed, continuing without monitoring: {exc}", file=sys.stderr)
 
     check_in_id = capture_checkin(
         monitor_slug=MONITOR_SLUG,
