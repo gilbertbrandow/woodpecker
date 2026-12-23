@@ -622,6 +622,11 @@ class TestCreateUserFromOnboarding:
         assert user.id is not None
         assert user.lichess_username == "directuser"
 
+    def test_sets_last_login_at_to_creation_time(self, app: Flask, db_session) -> None:  # type: ignore[misc]
+        from app.services.auth_service import create_user_from_onboarding
+        user = create_user_from_onboarding("firstlogin", "First Login", None)
+        assert user.last_login_at == user.created_at
+
 
 # ── stale waitlist session ────────────────────────────────────────────────────
 
