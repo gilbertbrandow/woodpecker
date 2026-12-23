@@ -68,7 +68,7 @@ const COLUMNS: ColumnDef<StockFeatures, AdminUser>[] = [
     meta: { icon: DATA_ICONS.lastLogin },
     cell: ({ row }) => (
       <span className="tabular-nums text-muted-foreground">
-        {formatDate(row.original.lastLoginAt)}
+        {row.original.lastLoginAt ? formatDate(row.original.lastLoginAt) : '—'}
       </span>
     ),
   }),
@@ -78,7 +78,7 @@ const COLUMNS: ColumnDef<StockFeatures, AdminUser>[] = [
     meta: { icon: DATA_ICONS.lastSeen },
     cell: ({ row }) => (
       <span className="tabular-nums text-muted-foreground">
-        {formatDate(row.original.lastSeenAt)}
+        {row.original.lastSeenAt ? formatDate(row.original.lastSeenAt) : '—'}
       </span>
     ),
   }),
