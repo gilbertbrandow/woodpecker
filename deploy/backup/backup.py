@@ -29,7 +29,7 @@ def _init_sentry() -> None:
         dsn=dsn,
         environment="production",
         traces_sample_rate=0.0,
-        send_default_pii=False,
+        data_collection={"user_info": False},
     )
 
 
