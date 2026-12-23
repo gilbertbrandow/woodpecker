@@ -38,25 +38,26 @@ search_traces(
 )
 ```
 
-**Frontend — web vitals per route** (what the user actually perceives):
+**Frontend — web vitals per route** (what the user actually perceives). Vitals are reported as their own spans, not as attributes on the page-load span, so query each by `span.op`:
 ```
 search_traces(
   organizationSlug="woodpecker-n0",
   regionUrl="https://de.sentry.io",
-  query="environment:production span.op:pageload",
-  fields=["transaction", "p75(browser.web_vital.lcp.value)", "p75(browser.web_vital.inp.value)", "p75(browser.web_vital.cls.value)", "p75(browser.web_vital.ttfb.value)", "p75(measurements.fcp)", "count()"],
+  query="environment:production span.op:ui.webvital.lcp",
+  fields=["transaction", "p75(browser.web_vital.lcp.value)", "count()"],
   sort="-count()",
   period="30d",
   limit=25
 )
 ```
+Same shape for the others, changing `query` and the field: `span.op:ui.webvital.cls` with `p75(browser.web_vital.cls.value)`, and `span.op:[ui.interaction.click,ui.interaction.keydown] has:browser.web_vital.inp.value` with `p75(browser.web_vital.inp.value)`. To see which element is the LCP, group by `span.description` on the LCP query.
 
 **Frontend — board readiness** (custom `board.ready` span, see REFERENCE.md → Frontend telemetry):
 ```
 search_traces(
   organizationSlug="woodpecker-n0",
   regionUrl="https://de.sentry.io",
-  query="environment:production span.description:board.ready board.ready.abandoned:false",
+  query="environment:production span.description:board.ready tags[board.ready.abandoned,boolean]:false",
   fields=["board.mode", "release", "p50(span.duration)", "p95(span.duration)", "count()"],
   sort="-count()",
   period="30d",
