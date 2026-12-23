@@ -147,6 +147,7 @@ def create_user_from_onboarding(lichess_username: str, display_name: str, avatar
         display_name=display_name,
         avatar_url=avatar_url,
         created_at=now,
+        last_login_at=now,
     )
     db.session.add(user)
     db.session.commit()

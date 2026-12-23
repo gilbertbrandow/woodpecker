@@ -63,8 +63,8 @@ export type AdminUser = {
   isPresent: boolean
   countryCode: string | null
   createdAt: string
-  lastLoginAt: string
-  lastSeenAt: string
+  lastLoginAt: string | null
+  lastSeenAt: string | null
   isSuperAdmin: boolean
 }
 
