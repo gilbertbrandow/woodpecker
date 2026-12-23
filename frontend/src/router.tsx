@@ -1,4 +1,4 @@
-import { createRouter, createRoute, createRootRouteWithContext, redirect } from '@tanstack/react-router'
+import { createRouter, createRoute, createRootRouteWithContext, lazyRouteComponent, redirect } from '@tanstack/react-router'
 import type { AuthContextValue } from './context/auth'
 import { Layout } from './components/Layout'
 import { AppShell } from './components/AppShell'
@@ -6,33 +6,35 @@ import { LoginPage } from './pages/LoginPage'
 import { OnboardingPage } from './pages/OnboardingPage'
 import { WaitlistPage } from './pages/WaitlistPage'
 import { DashboardPage } from './pages/DashboardPage'
-import { SettingsPage } from './pages/SettingsPage'
-import { ProfilePage } from './pages/ProfilePage'
-import { SubsetsListPage } from './pages/SubsetsListPage'
-import { SubsetNewPage } from './pages/SubsetNewPage'
-import { SubsetPage } from './pages/SubsetPage'
-import { SchedulesListPage } from './pages/SchedulesListPage'
-import { ScheduleNewPage } from './pages/ScheduleNewPage'
-import { SchedulePage } from './pages/SchedulePage'
-import { TrainingListPage } from './pages/TrainingListPage'
-import { TrainingPage } from './pages/TrainingPage'
-import { TrainingNewPage } from './pages/TrainingNewPage'
-import { AboutPage } from './pages/AboutPage'
-import { GuidePage } from './pages/GuidePage'
-import { LeaderboardPage } from './pages/LeaderboardPage'
-import { SourcesListPage } from './pages/SourcesListPage'
-import { LichessTacticsSourcePage } from './pages/LichessTacticsSourcePage'
-import { ScrapedPositionalSourcePage } from './pages/ScrapedPositionalSourcePage'
-import { DecoySourcePage } from './pages/DecoySourcePage'
-import { RunPage } from './pages/RunPage'
-import { RunResolverPage } from './pages/RunResolverPage'
-import { TrainingItemResolverPage } from './pages/TrainingItemResolverPage'
-import { BoardPage } from './pages/BoardPage'
-import { SolveFlowLayout } from './components/SolveFlowLayout'
-import { AdminUsersPage } from './pages/AdminUsersPage'
-import { AdminWaitlistPage } from './pages/AdminWaitlistPage'
-import { AdminWhitelistPage } from './pages/AdminWhitelistPage'
-import { AdminWhitelistNewPage } from './pages/AdminWhitelistNewPage'
+
+const SettingsPage = lazyRouteComponent(() => import('./pages/SettingsPage'), 'SettingsPage')
+const ProfilePage = lazyRouteComponent(() => import('./pages/ProfilePage'), 'ProfilePage')
+const SubsetsListPage = lazyRouteComponent(() => import('./pages/SubsetsListPage'), 'SubsetsListPage')
+const SubsetNewPage = lazyRouteComponent(() => import('./pages/SubsetNewPage'), 'SubsetNewPage')
+const SubsetPage = lazyRouteComponent(() => import('./pages/SubsetPage'), 'SubsetPage')
+const SchedulesListPage = lazyRouteComponent(() => import('./pages/SchedulesListPage'), 'SchedulesListPage')
+const ScheduleNewPage = lazyRouteComponent(() => import('./pages/ScheduleNewPage'), 'ScheduleNewPage')
+const SchedulePage = lazyRouteComponent(() => import('./pages/SchedulePage'), 'SchedulePage')
+const TrainingListPage = lazyRouteComponent(() => import('./pages/TrainingListPage'), 'TrainingListPage')
+const TrainingPage = lazyRouteComponent(() => import('./pages/TrainingPage'), 'TrainingPage')
+const TrainingNewPage = lazyRouteComponent(() => import('./pages/TrainingNewPage'), 'TrainingNewPage')
+const AboutPage = lazyRouteComponent(() => import('./pages/AboutPage'), 'AboutPage')
+const GuidePage = lazyRouteComponent(() => import('./pages/GuidePage'), 'GuidePage')
+const LeaderboardPage = lazyRouteComponent(() => import('./pages/LeaderboardPage'), 'LeaderboardPage')
+const SourcesListPage = lazyRouteComponent(() => import('./pages/SourcesListPage'), 'SourcesListPage')
+const LichessTacticsSourcePage = lazyRouteComponent(() => import('./pages/LichessTacticsSourcePage'), 'LichessTacticsSourcePage')
+const ScrapedPositionalSourcePage = lazyRouteComponent(() => import('./pages/ScrapedPositionalSourcePage'), 'ScrapedPositionalSourcePage')
+const DecoySourcePage = lazyRouteComponent(() => import('./pages/DecoySourcePage'), 'DecoySourcePage')
+const RunPage = lazyRouteComponent(() => import('./pages/RunPage'), 'RunPage')
+const RunResolverPage = lazyRouteComponent(() => import('./pages/RunResolverPage'), 'RunResolverPage')
+const TrainingItemResolverPage = lazyRouteComponent(() => import('./pages/TrainingItemResolverPage'), 'TrainingItemResolverPage')
+const BoardPage = lazyRouteComponent(() => import('./pages/BoardPage'), 'BoardPage')
+const AdminUsersPage = lazyRouteComponent(() => import('./pages/AdminUsersPage'), 'AdminUsersPage')
+const AdminWaitlistPage = lazyRouteComponent(() => import('./pages/AdminWaitlistPage'), 'AdminWaitlistPage')
+const AdminWhitelistPage = lazyRouteComponent(() => import('./pages/AdminWhitelistPage'), 'AdminWhitelistPage')
+const AdminWhitelistNewPage = lazyRouteComponent(() => import('./pages/AdminWhitelistNewPage'), 'AdminWhitelistNewPage')
+const SolveFlowLayout = lazyRouteComponent(() => import('./components/SolveFlowLayout'), 'SolveFlowLayout')
+
 type RouterContext = {
   auth: AuthContextValue
 }
@@ -419,6 +421,7 @@ const routeTree = rootRoute.addChildren([
 
 export const router = createRouter({
   routeTree,
+  defaultPreload: 'intent',
   context: {
     auth: undefined!,
   },

@@ -42,6 +42,26 @@ What the frontend sends to Sentry (`frontend/src/lib/sentry.ts`, `frontend/src/f
 | `release` | `release` field on any frontend span | Set from the deploy tag (`VITE_SENTRY_RELEASE`, for example `v0.9.17`). It was null on all frontend spans before #511, so before/after comparisons across the #511 release must use dates. |
 | `board.ready` span | `span.description:board.ready`, `span.op:ui.board.ready` | Starts when the board page mounts (or the training item changes) and ends one animation frame after the board shows content for the current training item (not the skeleton, and not the previous item's overview still being shown during a transition). Attributes: `board.mode` (the board mode when it became ready) and `board.ready.abandoned` (true if the user left before it was ready). Filter durations with `tags[board.ready.abandoned,boolean]:false`; plain `board.ready.abandoned` is rejected by the query validator. Abandoned spans usually never arrive, because they end after their parent transaction has finished.|
 
+### Frontend bundle and loading (issue #517)
+
+The app is split by route with TanStack Router lazy routes (`lazyRouteComponent` in `frontend/src/router.tsx`). Login, onboarding, waitlist, the app shell and the dashboard stay in the entry; everything else loads on navigation. The dashboard charts (`AccuracyChart`, `TrainingProgressCard`) are `React.lazy`. Piece set SVGs are no longer inlined into the JS (`assetsInlineLimit` in `frontend/vite.config.ts`), so only the files for the chosen set are fetched.
+
+| Measure | Before (v0.9.20) | After |
+| --- | --- | --- |
+| Startup JS (entry plus statically imported chunks), decoded | about 2,182 kB | about 1,133 kB |
+| Startup JS, gzip | about 627 kB | about 366 kB |
+
+Measured on local production builds: the decoded size is the sum of the entry and the `modulepreload` chunks in `dist/index.html`, and a real-browser check of the login page matched it (36 script files, 1,133 kB decoded, 366 kB transferred, no admin, chart or board chunks).
+
+Sounds: `/sounds/*` is served with `Cache-Control: public, max-age=604800`, and `useBoardSounds` keeps decoded buffers per theme at module level, so a theme's three files are fetched once per page session instead of once per puzzle. Expect `GET /sounds/...` `http.client` spans to appear once per theme per session.
+
+Chunk failures: after a deploy, an open tab can request a lazy chunk that no longer exists. `registerChunkErrorReload` reloads the page once (at most once every 10 seconds) on Vite's `vite:preloadError` event.
+
+Useful queries:
+- Script weight by release: `span.op:resource.script`, fields `release`, `span.description`, `p75(http.response_transfer_size)`, `count()`.
+- Lazy chunk load time: `span.op:resource.script span.description:*Page-*`, fields `span.description`, `p75(span.duration)`.
+- Sound requests per session: `span.op:http.client span.description:*sounds*`, fields `span.description`, `count()`.
+
 Not captured: Session Replay, custom spans for move submit, continue run or dashboard readiness (the `http.client` spans and INP cover them), dashboards and alerts.
 
 ## Interpreting frontend signals
