@@ -25,29 +25,40 @@ search_events(
 )
 ```
 
-**Frontend — page load timing** (route navigations via `browserTracingIntegration`):
+**Frontend — per-route page load and navigation timing** (transactions are named by route pattern since #511):
 ```
-search_events(
+search_traces(
   organizationSlug="woodpecker-n0",
   regionUrl="https://de.sentry.io",
-  dataset="spans",
-  query="environment:production span.op:pageload OR span.op:navigation",
-  fields=["transaction", "avg(span.duration)", "p75(span.duration)", "p95(span.duration)", "count()"],
+  query="environment:production span.op:[pageload,navigation] is_transaction:true",
+  fields=["transaction", "span.op", "avg(span.duration)", "p75(span.duration)", "p95(span.duration)", "count()"],
   sort="-p95(span.duration)",
   period="30d",
   limit=25
 )
 ```
 
-**Frontend — web vitals per page** (what the user actually perceives):
+**Frontend — web vitals per route** (what the user actually perceives):
 ```
-search_events(
+search_traces(
   organizationSlug="woodpecker-n0",
   regionUrl="https://de.sentry.io",
-  dataset="spans",
   query="environment:production span.op:pageload",
-  fields=["transaction", "avg(measurements.lcp)", "avg(measurements.fcp)", "avg(measurements.ttfb)", "avg(measurements.cls)", "count()"],
-  sort="-avg(measurements.lcp)",
+  fields=["transaction", "p75(browser.web_vital.lcp.value)", "p75(browser.web_vital.inp.value)", "p75(browser.web_vital.cls.value)", "p75(browser.web_vital.ttfb.value)", "p75(measurements.fcp)", "count()"],
+  sort="-count()",
+  period="30d",
+  limit=25
+)
+```
+
+**Frontend — board readiness** (custom `board.ready` span, see REFERENCE.md → Frontend telemetry):
+```
+search_traces(
+  organizationSlug="woodpecker-n0",
+  regionUrl="https://de.sentry.io",
+  query="environment:production span.description:board.ready board.ready.abandoned:false",
+  fields=["board.mode", "release", "p50(span.duration)", "p95(span.duration)", "count()"],
+  sort="-count()",
   period="30d",
   limit=25
 )
@@ -55,10 +66,9 @@ search_events(
 
 **Frontend — API call timing from the browser** (`http.client` spans include network round-trip):
 ```
-search_events(
+search_traces(
   organizationSlug="woodpecker-n0",
   regionUrl="https://de.sentry.io",
-  dataset="spans",
   query="environment:production span.op:http.client",
   fields=["span.description", "avg(span.duration)", "p95(span.duration)", "count()"],
   sort="-p95(span.duration)",
