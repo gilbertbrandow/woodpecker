@@ -16,6 +16,7 @@ export default defineConfig({
   ],
   build: {
     sourcemap: true,
+    assetsInlineLimit: (filePath) => (filePath.includes('/src/assets/piece/') ? false : undefined),
   },
   server: {
     proxy: {
