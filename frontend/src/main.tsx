@@ -9,9 +9,11 @@ import { TooltipProvider } from "./components/ui/tooltip";
 import { App } from "./App";
 import { router } from "./router";
 import { initSentry } from "./lib/sentry";
+import { registerChunkErrorReload } from "./lib/chunkReload";
 import "./index.css";
 
 initSentry(router);
+registerChunkErrorReload();
 
 registerNavigate((opts) => router.navigate(opts));
 
