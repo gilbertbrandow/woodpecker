@@ -164,7 +164,10 @@ export function FilterChipBar({
         if (!showChip) return null
 
         const operator = handler.getOperator(rawValue)
-        const operatorOptions = handler.getOperatorOptions?.(spec) ?? handler.operatorOptions
+        const baseOperatorOptions = handler.getOperatorOptions?.(spec) ?? handler.operatorOptions
+        const operatorOptions = spec.allowedOps
+          ? baseOperatorOptions.filter((o) => spec.allowedOps?.includes(o.value))
+          : baseOperatorOptions
         const selectionCount = handler.selectionCount?.(rawValue) ?? 1
         const operatorOpt = operatorOptions.find((o) => o.value === operator)
         const baseLabel = operatorOpt?.label ?? operator

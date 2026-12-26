@@ -1,14 +1,12 @@
 import * as React from "react";
 import { useMemo, useState, useEffect } from "react";
 import { ExternalLink, Compass, Zap, X } from "lucide-react";
-import { type ColumnDef, type StockFeatures } from "@tanstack/react-table";
 import {
   api,
   type LichessTactic,
   type Theme,
 } from "../../lib/api";
-import { ServerDataTable, type FetchParams } from "../ServerDataTable";
-import { col, actionCol } from "../DataTable";
+import { ServerDataTable, serverCol, serverActionCol, type ServerColumn } from "../ServerDataTable";
 import { Input } from "../ui/input";
 import { Badge } from "../ui/badge";
 import type { RangeFilterSpec, SetFilterSpec } from "../filters/types";
@@ -128,29 +126,26 @@ function ThemeSelectorContent({
 // Columns
 // ---------------------------------------------------------------------------
 
-const COLUMNS: ColumnDef<StockFeatures, LichessTactic>[] = [
-  col({
+const COLUMNS: ServerColumn<LichessTactic>[] = [
+  serverCol({
     id: "rating",
     accessorKey: "rating",
     header: "Rating",
     meta: { icon: DATA_ICONS.rating },
-    enableSorting: false,
     cell: ({ row }) => (
       <span className="tabular-nums">{row.original.rating}</span>
     ),
   }),
-  col({
+  serverCol({
     id: "themes",
     header: "Themes",
     meta: { icon: Zap },
-    enableSorting: false,
     cell: ({ row }) => <ThemeBadges themes={row.original.themes} />,
   }),
-  col({
+  serverCol({
     id: "opening",
     header: "Opening",
     meta: { icon: Compass, defaultHidden: true },
-    enableSorting: false,
     cell: ({ row }) => {
       const opening = row.original.opening
       if (!opening) return <span className="text-xs text-muted-foreground">—</span>
@@ -161,22 +156,20 @@ const COLUMNS: ColumnDef<StockFeatures, LichessTactic>[] = [
       return <span className="text-xs text-muted-foreground">{label}</span>
     },
   }),
-  col({
+  serverCol({
     id: "popularity",
     accessorKey: "popularity",
     header: "Popularity",
     meta: { icon: DATA_ICONS.rating, defaultHidden: true },
-    enableSorting: false,
     cell: ({ row }) => (
       <span className="tabular-nums text-xs text-muted-foreground">
         {row.original.popularity}
       </span>
     ),
   }),
-  actionCol({
+  serverActionCol({
     id: "link",
     header: "",
-    enableSorting: false,
     cell: ({ row }) => (
       <a
         href={row.original.analysisUrl}
@@ -197,8 +190,10 @@ const COLUMNS: ColumnDef<StockFeatures, LichessTactic>[] = [
 
 const PAGE_SIZE = 20
 
+const SOURCE = api.sources.lichessTactics.items()
+
 export function LichessTacticsItemsSection(): React.ReactElement {
-  const ratingFilterSpec = useMemo<RangeFilterSpec>(() => ({
+  const ratingFilterSpec = useMemo<RangeFilterSpec & { key: 'rating' }>(() => ({
     type: 'range',
     key: 'rating',
     label: 'Rating',
@@ -208,7 +203,7 @@ export function LichessTacticsItemsSection(): React.ReactElement {
     icon: DATA_ICONS.rating,
   }), [])
 
-  const themeFilterSpec = useMemo<SetFilterSpec<Theme>>(() => ({
+  const themeFilterSpec = useMemo<SetFilterSpec<Theme> & { key: 'theme' }>(() => ({
     type: 'set',
     key: 'theme',
     label: 'Theme',
@@ -239,10 +234,6 @@ export function LichessTacticsItemsSection(): React.ReactElement {
     [ratingFilterSpec, themeFilterSpec, openingFilterSpec],
   )
 
-  const fetchData = React.useCallback(async (params: FetchParams) => {
-    const res = await api.sources.lichessTactics.items(params)
-    return { items: res.puzzles, total: res.total }
-  }, [])
 
   return (
     <div className="flex flex-col gap-4">
@@ -252,8 +243,7 @@ export function LichessTacticsItemsSection(): React.ReactElement {
         columns={COLUMNS}
         pageSize={PAGE_SIZE}
         filters={filters}
-        fetchData={fetchData}
-        initialSorting={[]}
+        source={SOURCE}
         emptyMessage="No tactics match these filters."
       />
     </div>

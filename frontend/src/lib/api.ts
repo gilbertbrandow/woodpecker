@@ -1,4 +1,6 @@
 import { request } from './request'
+import { tableContracts } from '../generated/tableContracts'
+import { tableSource } from './tableContract'
 export { ApiError } from './request'
 
 // ---------------------------------------------------------------------------
@@ -1210,8 +1212,8 @@ export const api = {
       request<AuthUser>('/settings/refresh-country', { method: 'POST' }),
   },
   subsets: {
-    list: (params: TableParams): Promise<{ items: Subset[]; total: number }> =>
-      request(`/subsets?${tableParamsToUrl(params)}`),
+    list: (options?: { locked?: boolean }) =>
+      tableSource<Subset>()(tableContracts.subsets, { params: { locked: options?.locked } }),
     listLocked: (limit = 20): Promise<{ items: Subset[]; total: number }> =>
       request(`/subsets?locked=true&pageSize=${limit}`),
     getByIds: (ids: number[]): Promise<SelectableSubset[]> =>
@@ -1230,8 +1232,8 @@ export const api = {
       request(`/subsets/${id}/puzzles`, { method: 'DELETE' }),
     delete: (id: number): Promise<void> => request(`/subsets/${id}`, { method: 'DELETE' }),
     lock: (id: number): Promise<Subset> => request(`/subsets/${id}/lock`, { method: 'POST' }),
-    listRuns: (subsetId: number, params: TableParams): Promise<{ items: SubsetRunRow[]; total: number }> =>
-      request(`/subsets/${subsetId}/runs?${tableParamsToUrl(params)}`),
+    listRuns: (subsetId: number) =>
+      tableSource<SubsetRunRow>()(tableContracts.subsetRuns, { path: { subset_id: subsetId } }),
     getTrainingItems: (
       id: number,
       page?: number,
@@ -1252,11 +1254,11 @@ export const api = {
     getStats: (id: number): Promise<SubsetStats> => request(`/subsets/${id}/stats`),
   },
   schedules: {
-    list: (params: TableParams, fixed?: Record<string, string | number>): Promise<{ items: ScheduleSummary[]; total: number }> => {
-      const p = tableParamsToUrl(params)
-      if (fixed) for (const [k, v] of Object.entries(fixed)) p.set(k, String(v))
-      return request(`/schedules?${p}`)
-    },
+    list: (options?: { locked?: boolean; subsetId?: number }) =>
+      tableSource<ScheduleSummary>()(tableContracts.schedules, {
+        params: { locked: options?.locked },
+        filters: options?.subsetId !== undefined ? { subsetId: ['is', String(options.subsetId)] } : undefined,
+      }),
     listLocked: (limit = 20): Promise<{ items: ScheduleSummary[]; total: number }> =>
       request(`/schedules?locked=true&pageSize=${limit}`),
     suggest: (limit = 8): Promise<SelectableSchedule[]> =>
@@ -1300,11 +1302,11 @@ export const api = {
       const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
       return request(`/training?tz=${encodeURIComponent(tz)}`)
     },
-    listAll: (params: TableParams): Promise<TrainingPage> => {
-      const p = tableParamsToUrl(params)
-      p.set('tz', Intl.DateTimeFormat().resolvedOptions().timeZone)
-      return request(`/training/all?${p}`)
-    },
+    listAll: (options?: { scheduleId?: number }) =>
+      tableSource<AllTrainingSummary, TrainingPage>()(tableContracts.trainings, {
+        params: { tz: Intl.DateTimeFormat().resolvedOptions().timeZone },
+        filters: options?.scheduleId !== undefined ? { scheduleId: ['is', String(options.scheduleId)] } : undefined,
+      }),
     setRunTarget: (
       trainingId: number,
       runIndex: number,
@@ -1324,10 +1326,6 @@ export const api = {
       request(`/training/${trainingId}/status${tz ? `?tz=${encodeURIComponent(tz)}` : ''}`),
     abort: (trainingId: number): Promise<Training> =>
       request(`/training/${trainingId}/abort`, { method: 'POST' }),
-    listRuns: (trainingId: number, params: TableParams): Promise<{ items: Run[]; total: number }> => {
-      const p = tableParamsToUrl(params)
-      return request(`/training/${trainingId}/runs?${p}`)
-    },
   },
   themes: {
     list: (): Promise<Theme[]> => request('/themes'),
@@ -1350,8 +1348,11 @@ export const api = {
       const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
       return request(`/runs/${runId}?tz=${encodeURIComponent(tz)}`)
     },
-    listTrainingItems: (runId: number, params: TableParams): Promise<RunTrainingItemList> =>
-      request(`/runs/${runId}/training-items?${tableParamsToUrl(params)}`),
+    listTrainingItems: (runId: number) =>
+      tableSource<RunTrainingItemListItem, RunTrainingItemList>()(tableContracts.runTrainingItems, {
+        path: { run_id: runId },
+        select: (page) => ({ items: page.items, total: page.total }),
+      }),
     getTrainingItem: (runId: number, runTrainingItemId: number): Promise<RunTrainingItemFull> =>
       request(`/runs/${runId}/training-items/${runTrainingItemId}`),
     getOverview: (
@@ -1382,11 +1383,11 @@ export const api = {
       request(`/runs/accuracy-series?ids=${runIds.join(',')}`),
   },
   trainingItems: {
-    getAttemptHistory: (
-      trainingItemId: number,
-      params: TableParams,
-    ): Promise<{ attempts: AttemptHistoryRow[]; total: number }> =>
-      request(`/training-items/${trainingItemId}/attempt-history?${tableParamsToUrl(params)}`),
+    attemptHistory: <T>(trainingItemId: number, mapRow: (row: AttemptHistoryRow) => T) =>
+      tableSource<T, { attempts: AttemptHistoryRow[]; total: number }>()(tableContracts.attemptHistory, {
+        path: { training_item_id: trainingItemId },
+        select: (page) => ({ items: page.attempts.map(mapRow), total: page.total }),
+      }),
     getSpectateView: (trainingItemId: number, attemptId: number): Promise<AttemptSpectateView> =>
       request(`/training-items/${trainingItemId}/attempts/${attemptId}`),
   },
@@ -1406,42 +1407,43 @@ export const api = {
         p.set('trainingId', String(opts.trainingId))
         p.set('runIndex', String(opts.runIndex))
       } else if (opts?.scheduleId !== undefined) {
-        p.set('scheduleId', String(opts.scheduleId))
+        p.append('scheduleId', 'is')
+        p.append('scheduleId', String(opts.scheduleId))
       }
       return request<{ items: LeaderboardRun[] }>(`/leaderboard?${p.toString()}`).then((r) => r.items)
     },
     getWeekly: (): Promise<WeeklyLeaderboardRow[]> =>
       request<{ items: WeeklyLeaderboardRow[] }>('/leaderboard/weekly?pageSize=100').then((r) => r.items),
-    listRuns: (params: TableParams): Promise<{ items: LeaderboardRun[]; total: number }> =>
-      request(`/leaderboard?${tableParamsToUrl(params).toString()}`),
-    listRunsByTraining: (trainingId: number, runIndex: number, params: TableParams): Promise<{ items: LeaderboardRun[]; total: number }> => {
-      const p = tableParamsToUrl(params)
-      p.set('trainingId', String(trainingId))
-      p.set('runIndex', String(runIndex))
-      return request(`/leaderboard?${p.toString()}`)
-    },
-    listWeekly: (params: TableParams): Promise<{ items: WeeklyLeaderboardRow[]; total: number }> =>
-      request(`/leaderboard/weekly?${tableParamsToUrl(params).toString()}`),
+    listRuns: (options?: { scheduleId?: number }) =>
+      tableSource<LeaderboardRun>()(tableContracts.runBoard, {
+        filters: options?.scheduleId !== undefined ? { scheduleId: ['is', String(options.scheduleId)] } : undefined,
+      }),
+    listRunsByTraining: (trainingId: number, runIndex: number) =>
+      tableSource<LeaderboardRun>()(tableContracts.runBoard, { params: { trainingId, runIndex } }),
+    listWeekly: () => tableSource<WeeklyLeaderboardRow>()(tableContracts.weeklyBoard),
   },
   sources: {
     list: (): Promise<{ sources: SourceListItem[] }> => request('/sources/'),
     lichessTactics: {
       sourceRunMetadata: (): Promise<{ metadata: LichessTacticsSourceRunMetadata | null }> =>
         request('/sources/lichess-tactics/source-run-metadata'),
-      items: (params: TableParams): Promise<LichessTacticPage> =>
-        request(`/sources/lichess-tactics/items?${tableParamsToUrl(params)}`),
+      items: () =>
+        tableSource<LichessTactic, LichessTacticPage>()(tableContracts.lichessTacticsItems, {
+          select: (page) => ({ items: page.puzzles, total: page.total }),
+        }),
     },
     scrapedPositional: {
       sourceRunMetadata: (): Promise<{ metadata: ScrapedPositionalSourceRunMetadata | null }> =>
         request('/sources/scraped-positional/source-run-metadata'),
-      items: (params: TableParams): Promise<{ items: ScrapedPositionalPuzzle[]; total: number }> =>
-        request(`/sources/scraped-positional/items?${tableParamsToUrl(params)}`),
+      items: () => tableSource<ScrapedPositionalPuzzle>()(tableContracts.scrapedPositionalItems),
     },
     decoys: {
       sourceRunMetadata: (): Promise<{ metadata: DecoySourceRunMetadata | null }> =>
         request('/sources/decoys/source-run-metadata'),
-      items: (params: TableParams): Promise<DecoyPage> =>
-        request(`/sources/decoys/items?${tableParamsToUrl(params)}`),
+      items: () =>
+        tableSource<DecoyItem, DecoyPage>()(tableContracts.decoyItems, {
+          select: (page) => ({ items: page.puzzles, total: page.total }),
+        }),
     },
   },
   users: {
@@ -1478,12 +1480,9 @@ export const api = {
       ),
   },
   admin: {
-    users: (params: TableParams): Promise<{ items: AdminUser[]; total: number }> =>
-      request(`/admin/users?${tableParamsToUrl(params)}`),
-    waitlist: (params: TableParams): Promise<{ items: AdminWaitlistEntry[]; total: number }> =>
-      request(`/admin/waitlist?${tableParamsToUrl(params)}`),
-    whitelist: (params: TableParams): Promise<{ items: AdminWhitelistEntry[]; total: number }> =>
-      request(`/admin/whitelist?${tableParamsToUrl(params)}`),
+    users: () => tableSource<AdminUser>()(tableContracts.adminUsers),
+    waitlist: () => tableSource<AdminWaitlistEntry>()(tableContracts.adminWaitlist),
+    whitelist: () => tableSource<AdminWhitelistEntry>()(tableContracts.adminWhitelist),
     addWhitelist: (lichessUsername: string): Promise<AdminWhitelistEntry> =>
       request('/admin/whitelist', { method: 'POST', body: JSON.stringify({ lichessUsername }) }),
     deleteWhitelist: (username: string): Promise<void> =>

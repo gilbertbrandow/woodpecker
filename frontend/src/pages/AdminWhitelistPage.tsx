@@ -1,12 +1,10 @@
 import * as React from 'react'
 import { useMemo, useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { type ColumnDef, type StockFeatures } from '@tanstack/react-table'
 import { CheckCircle2, Clock, Loader2, Plus, Trash2 } from 'lucide-react'
 import { Badge } from '../components/ui/badge'
 import { PageWrapper } from '../components/PageWrapper'
-import { ServerDataTable } from '../components/ServerDataTable'
-import { col, actionCol } from '../components/DataTable'
+import { ServerDataTable, serverCol, serverActionCol, type ServerColumn, type FiltersOf } from '../components/ServerDataTable'
 import { AdminUserCapBanner } from '../components/AdminUserCapBanner'
 import { api, type AdminWhitelistEntry } from '../lib/api'
 import { formatDate } from '../lib/utils'
@@ -26,10 +24,12 @@ import {
 
 const PAGE_SIZE = 20
 
-const WHITELIST_STATUS_OPTIONS = [
-  { value: 'registered', label: 'Registered', icon: <CheckCircle2 className="h-3.5 w-3.5 text-green-600" /> },
-  { value: 'pending', label: 'Pending', icon: <Clock className="h-3.5 w-3.5 text-muted-foreground" /> },
-]
+const WHITELIST_STATUS_OPTIONS = {
+  registered: { label: 'Registered', icon: <CheckCircle2 className="h-3.5 w-3.5 text-green-600" /> },
+  pending: { label: 'Pending', icon: <Clock className="h-3.5 w-3.5 text-muted-foreground" /> },
+}
+
+const SOURCE = api.admin.whitelist()
 
 export function AdminWhitelistPage(): React.ReactElement {
   const [refreshKey, setRefreshKey] = useState(0)
@@ -52,9 +52,9 @@ export function AdminWhitelistPage(): React.ReactElement {
   const handleDeleteRef = useRef(handleDelete)
   handleDeleteRef.current = handleDelete
 
-  const columns = useMemo<ColumnDef<StockFeatures, AdminWhitelistEntry>[]>(
+  const columns = useMemo<ServerColumn<AdminWhitelistEntry>[]>(
     () => [
-      col({
+      serverCol({
         accessorKey: 'lichessUsername',
         header: 'Lichess username',
         meta: { icon: DATA_ICONS.lichessUsername },
@@ -62,11 +62,10 @@ export function AdminWhitelistPage(): React.ReactElement {
           <span className="font-medium">{row.original.lichessUsername}</span>
         ),
       }),
-      col({
+      serverCol({
         id: 'status',
         header: 'Status',
         meta: { icon: DATA_ICONS.status },
-        enableSorting: false,
         cell: ({ row }) =>
           row.original.isRegistered ? (
             <Badge variant="outline" className="border-green-600/40 text-xs text-green-600">
@@ -78,7 +77,7 @@ export function AdminWhitelistPage(): React.ReactElement {
             </Badge>
           ),
       }),
-      col({
+      serverCol({
         accessorKey: 'createdAt',
         header: 'Added',
         meta: { icon: DATA_ICONS.started },
@@ -88,10 +87,9 @@ export function AdminWhitelistPage(): React.ReactElement {
           </span>
         ),
       }),
-      actionCol({
+      serverActionCol({
         id: 'actions',
         header: '',
-        enableSorting: false,
         cell: ({ row }) => {
           const username = row.original.lichessUsername
           return (
@@ -134,9 +132,9 @@ export function AdminWhitelistPage(): React.ReactElement {
     [],
   )
 
-  const filters = useMemo(
+  const filters = useMemo<FiltersOf<typeof SOURCE>>(
     () => [
-      { type: 'search' as const, key: 'q' },
+      { type: 'search' as const, key: 'q' as const },
       { type: 'multi' as const, key: 'status', label: 'Status', icon: DATA_ICONS.status, options: WHITELIST_STATUS_OPTIONS },
       { type: 'date' as const, key: 'createdAt', label: 'Added', icon: DATA_ICONS.started },
     ],
@@ -158,13 +156,12 @@ export function AdminWhitelistPage(): React.ReactElement {
 
       <AdminUserCapBanner />
 
-      <ServerDataTable<AdminWhitelistEntry>
+      <ServerDataTable
+        source={SOURCE}
         columns={columns}
         pageSize={PAGE_SIZE}
         refreshKey={refreshKey}
         filters={filters}
-        fetchData={(params) => api.admin.whitelist(params)}
-        initialSorting={[{ id: 'createdAt', desc: true }]}
         emptyMessage="The whitelist is empty."
       />
     </PageWrapper>

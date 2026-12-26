@@ -5,6 +5,7 @@ import type * as React from 'react'
 // ---------------------------------------------------------------------------
 
 export type SearchFilterSpec = {
+  allowedOps?: readonly string[]
   type: 'search'
   key: string
 }
@@ -19,6 +20,7 @@ export type OperatorOption = {
 }
 
 export type MultiFilterSpec = {
+  allowedOps?: readonly string[]
   type: 'multi'
   key: string
   label: string
@@ -28,6 +30,7 @@ export type MultiFilterSpec = {
 }
 
 export type CustomFilterSpec<TItem> = {
+  allowedOps?: readonly string[]
   type: 'custom'
   key: string
   render: (value: TItem[], onChange: (items: TItem[]) => void) => React.ReactNode
@@ -46,6 +49,7 @@ export type CustomFilterSpec<TItem> = {
 // Same data contract as multi — op is URL-persisted and sent to the backend.
 // Only differs from multi in: async ID resolution and a custom editor/chip component.
 export type EntityFilterSpec<TItem> = {
+  allowedOps?: readonly string[]
   type: 'entity'
   key: string
   render: (value: TItem[], onChange: (items: TItem[]) => void) => React.ReactNode
@@ -73,6 +77,7 @@ export type EntityVal = { op: 'is' | 'is_not' | 'set' | 'not_set'; items: unknow
 export type SetVal = { op: 'overlaps' | 'superset' | 'subset' | 'disjoint'; items: unknown[] }
 
 export type SetFilterSpec<TItem> = {
+  allowedOps?: readonly string[]
   type: 'set'
   key: string
   render: (value: TItem[], onChange: (items: TItem[]) => void) => React.ReactNode
@@ -101,6 +106,7 @@ export type RangeVal = {
 export type MultiVal = { op: 'is' | 'is_not' | 'set' | 'not_set'; values: string[] }
 
 export type DateFilterSpec = {
+  allowedOps?: readonly string[]
   type: 'date'
   key: string
   label: string
@@ -109,6 +115,7 @@ export type DateFilterSpec = {
 }
 
 export type RangeFilterSpec = {
+  allowedOps?: readonly string[]
   type: 'range'
   key: string
   label: string
@@ -121,6 +128,7 @@ export type RangeFilterSpec = {
 }
 
 export type DurationFilterSpec = {
+  allowedOps?: readonly string[]
   type: 'duration'
   key: string
   label: string

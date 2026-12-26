@@ -1,14 +1,12 @@
 import * as React from 'react'
 import { Check, X, CircleOff, CheckCheck } from 'lucide-react'
-import { type ColumnDef, type StockFeatures } from '@tanstack/react-table'
 import { Link } from '@tanstack/react-router'
 import { formatSolveTimeMs } from '../../lib/utils'
 import { api } from '../../lib/api'
 import { UserAvatar } from '../../components/UserAvatar'
 import { CONCEPT_ICONS, DATA_ICONS } from '../../lib/icons'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../components/ui/tooltip'
-import { ServerDataTable, type FetchParams } from '../../components/ServerDataTable'
-import { col } from '../../components/DataTable'
+import { ServerDataTable, serverCol, type ServerColumn, type FiltersOf } from '../../components/ServerDataTable'
 import { useUserFilterSpec } from '../../hooks/useUserFilterSpec'
 import { useScheduleFilterSpec } from '../../hooks/useScheduleFilterSpec'
 import { useSubsetFilterSpec } from '../../hooks/useSubsetFilterSpec'
@@ -36,17 +34,16 @@ export type OverviewAttemptHistoryRow = {
 const PAGE_SIZE = 5
 const SIDEBAR_PAGE_SIZE_OPTIONS = [1, 3, 5, 10]
 
-const RESULT_OPTIONS = [
-  { label: 'Solved', value: 'solved', icon: <Check className="h-3.5 w-3.5 text-green-600" /> },
-  { label: 'Failed', value: 'failed', icon: <X className="h-3.5 w-3.5 text-red-500" /> },
-]
+const RESULT_OPTIONS = {
+  solved: { label: 'Solved', icon: <Check className="h-3.5 w-3.5 text-green-600" /> },
+  failed: { label: 'Failed', icon: <X className="h-3.5 w-3.5 text-red-500" /> },
+}
 
-const columns: ColumnDef<StockFeatures, OverviewAttemptHistoryRow>[] = [
-  col({
+const columns: ServerColumn<OverviewAttemptHistoryRow>[] = [
+  serverCol({
     id: 'user',
     header: 'User',
     meta: { className: 'px-2 py-1 text-xs', icon: DATA_ICONS.user, iconOnly: true },
-    enableSorting: false,
     cell: ({ row }) => {
       const { user } = row.original
       return user ? (
@@ -56,18 +53,16 @@ const columns: ColumnDef<StockFeatures, OverviewAttemptHistoryRow>[] = [
       )
     },
   }),
-  col({
+  serverCol({
     id: 'runLabel',
     accessorKey: 'runOrder',
     header: 'Run',
     meta: { className: 'px-2 py-1', icon: CONCEPT_ICONS.Run },
-    enableSorting: true,
     cell: ({ row }) => row.original.runLabel,
   }),
-  col({
+  serverCol({
     accessorKey: 'tryNumber',
     header: 'Try',
-    enableSorting: false,
     cell: ({ row }) =>
       row.original.countsTowardsTraining ? (
         `#${row.original.tryNumber}`
@@ -83,10 +78,9 @@ const columns: ColumnDef<StockFeatures, OverviewAttemptHistoryRow>[] = [
       ),
     meta: { className: 'px-2 py-1', icon: DATA_ICONS.tries },
   }),
-  col({
+  serverCol({
     accessorKey: 'result',
     header: 'Result',
-    enableSorting: false,
     cell: ({ row }) =>
       row.original.result === 'solved' ? (
         <Check className="h-3 w-3" />
@@ -95,27 +89,24 @@ const columns: ColumnDef<StockFeatures, OverviewAttemptHistoryRow>[] = [
       ),
     meta: { className: 'px-2 py-1 text-xs', icon: CheckCheck, iconOnly: true },
   }),
-  col({
+  serverCol({
     accessorKey: 'timeSpentMs',
     header: 'Time',
-    enableSorting: true,
     sortUndefined: 'last',
     cell: ({ row }) =>
       row.original.timeSpentMs !== null ? formatSolveTimeMs(row.original.timeSpentMs) : '—',
     meta: { className: 'px-2 py-1', icon: DATA_ICONS.time },
   }),
-  col({
+  serverCol({
     accessorKey: 'startedAt',
     header: 'Date',
-    enableSorting: true,
     cell: ({ row }) => (row.original.startedAt ? row.original.startedAt.slice(0, 10) : '—'),
     meta: { className: 'px-2 py-1', icon: DATA_ICONS.started },
   }),
-  col({
+  serverCol({
     id: 'schedule',
     accessorKey: 'scheduleName',
     header: 'Schedule',
-    enableSorting: false,
     cell: ({ row }) =>
       row.original.scheduleId && row.original.scheduleName ? (
         <Link
@@ -130,11 +121,10 @@ const columns: ColumnDef<StockFeatures, OverviewAttemptHistoryRow>[] = [
       ) : '—',
     meta: { className: 'px-2 py-1', icon: CONCEPT_ICONS.Schedule, defaultHidden: true },
   }),
-  col({
+  serverCol({
     id: 'subset',
     accessorKey: 'subsetName',
     header: 'Subset',
-    enableSorting: false,
     cell: ({ row }) =>
       row.original.subsetId && row.original.subsetName ? (
         <Link
@@ -172,7 +162,7 @@ export function OverviewAttemptHistoryTable({
   const scheduleFilterSpec = useScheduleFilterSpec('scheduleId')
   const subsetFilterSpec = useSubsetFilterSpec('subsetId')
 
-  const filters = React.useMemo(
+  const filters = React.useMemo<FiltersOf<ReturnType<typeof api.trainingItems.attemptHistory<OverviewAttemptHistoryRow>>>>(
     () => [
       {
         ...baseUserFilter,
@@ -203,30 +193,25 @@ export function OverviewAttemptHistoryTable({
     [], // captured at mount; currentUser provides the default "me" filter
   )
 
-  const fetchData = React.useCallback(
-    async (params: FetchParams): Promise<{ items: OverviewAttemptHistoryRow[]; total: number }> => {
-      const { attempts, total } = await api.trainingItems.getAttemptHistory(trainingItemId, params)
-      return {
-        items: attempts.map((a) => ({
-          attemptId: a.attemptId,
-          runId: a.runId,
-          runLabel: `Run ${a.runIndex + 1}`,
-          runOrder: a.runIndex,
-          runTrainingItemId: a.runTrainingItemId,
-          tryNumber: a.tryNumber,
-          countsTowardsTraining: a.countsTowardsTraining,
-          result: a.result,
-          timeSpentMs: a.timeSpentMs,
-          startedAt: a.startedAt,
-          user: a.user,
-          scheduleId: a.scheduleId,
-          scheduleName: a.scheduleName,
-          subsetId: a.subsetId,
-          subsetName: a.subsetName,
-        })),
-        total,
-      }
-    },
+  const source = React.useMemo(
+    () =>
+      api.trainingItems.attemptHistory(trainingItemId, (a): OverviewAttemptHistoryRow => ({
+        attemptId: a.attemptId,
+        runId: a.runId,
+        runLabel: `Run ${a.runIndex + 1}`,
+        runOrder: a.runIndex,
+        runTrainingItemId: a.runTrainingItemId,
+        tryNumber: a.tryNumber,
+        countsTowardsTraining: a.countsTowardsTraining,
+        result: a.result,
+        timeSpentMs: a.timeSpentMs,
+        startedAt: a.startedAt,
+        user: a.user,
+        scheduleId: a.scheduleId,
+        scheduleName: a.scheduleName,
+        subsetId: a.subsetId,
+        subsetName: a.subsetName,
+      })),
     [trainingItemId],
   )
 
@@ -243,13 +228,12 @@ export function OverviewAttemptHistoryTable({
       filters={filters}
       pageSize={PAGE_SIZE}
       pageSizeOptions={SIDEBAR_PAGE_SIZE_OPTIONS}
-      fetchData={fetchData}
+      source={source}
       instanceKey={trainingItemId}
       initialCustomValues={initialCustomValues}
       persistFilters={tableId ? `table-filters:${tableId}` : undefined}
       onRowClick={onRowClick}
       getRowClassName={getRowClassName}
-      initialSorting={[{ id: 'startedAt', desc: true }]}
       emptyMessage="No attempts recorded."
       compact
       title="Attempts"

@@ -10,10 +10,10 @@ import { UserAvatar } from '../components/UserAvatar'
 // Returns a ready-made ServerDataTable EntityFilterSpec for a user selector filter.
 // Handles 'me' token resolution, numeric ID hydration, and renders a UserSelector.
 // Pass the urlKey that matches the backend query param (e.g. 'userId').
-export function useUserFilterSpec(urlKey: string, label = 'User'): EntityFilterSpec<SelectableUser> {
+export function useUserFilterSpec<K extends string>(urlKey: K, label = 'User'): EntityFilterSpec<SelectableUser> & { key: K } {
   const { user } = useAuth()
 
-  return useMemo<EntityFilterSpec<SelectableUser>>(() => {
+  return useMemo<EntityFilterSpec<SelectableUser> & { key: K }>(() => {
     const currentUser: SelectableUser | null = user
       ? { id: user.id, displayName: user.displayName, avatarUrl: user.avatarUrl, isPresent: user.isPresent, countryCode: user.countryCode }
       : null

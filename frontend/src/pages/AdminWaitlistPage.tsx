@@ -1,12 +1,10 @@
 import * as React from 'react'
 import { useMemo, useRef, useState } from 'react'
-import { type ColumnDef, type StockFeatures } from '@tanstack/react-table'
 import { CheckCircle2, Clock, Loader2, UserCheck, UserPlus } from 'lucide-react'
 import { Button } from '../components/ui/button'
 import { Badge } from '../components/ui/badge'
 import { PageWrapper } from '../components/PageWrapper'
-import { ServerDataTable } from '../components/ServerDataTable'
-import { col, actionCol } from '../components/DataTable'
+import { ServerDataTable, serverCol, serverActionCol, type ServerColumn, type FiltersOf } from '../components/ServerDataTable'
 import { AdminUserCapBanner } from '../components/AdminUserCapBanner'
 import { api, type AdminWaitlistEntry, type AdminWaitlistStatus } from '../lib/api'
 import { cn, formatDate } from '../lib/utils'
@@ -26,13 +24,15 @@ import {
 
 const PAGE_SIZE = 20
 
-const WAITLIST_STATUS_OPTIONS = [
-  { value: 'joined', label: 'Joined', icon: <UserPlus className="h-3.5 w-3.5 text-blue-600" /> },
-  { value: 'whitelisted', label: 'Whitelisted', icon: <CheckCircle2 className="h-3.5 w-3.5 text-green-600" /> },
-  { value: 'pending', label: 'Pending', icon: <Clock className="h-3.5 w-3.5 text-muted-foreground" /> },
-]
+const WAITLIST_STATUS_OPTIONS = {
+  joined: { label: 'Joined', icon: <UserPlus className="h-3.5 w-3.5 text-blue-600" /> },
+  whitelisted: { label: 'Whitelisted', icon: <CheckCircle2 className="h-3.5 w-3.5 text-green-600" /> },
+  pending: { label: 'Pending', icon: <Clock className="h-3.5 w-3.5 text-muted-foreground" /> },
+}
 
 const INITIAL_FILTER_TOKENS = { status: ['is_not', 'joined'] }
+
+const SOURCE = api.admin.waitlist()
 
 const STATUS_BADGES: Record<AdminWaitlistStatus, { label: string; className: string }> = {
   joined: { label: 'Joined', className: 'border-blue-600/40 text-blue-600' },
@@ -61,9 +61,9 @@ export function AdminWaitlistPage(): React.ReactElement {
   const handleAllowRef = useRef(handleAllow)
   handleAllowRef.current = handleAllow
 
-  const columns = useMemo<ColumnDef<StockFeatures, AdminWaitlistEntry>[]>(
+  const columns = useMemo<ServerColumn<AdminWaitlistEntry>[]>(
     () => [
-      col({
+      serverCol({
         accessorKey: 'lichessUsername',
         header: 'Lichess username',
         meta: { icon: DATA_ICONS.lichessUsername },
@@ -71,11 +71,10 @@ export function AdminWaitlistPage(): React.ReactElement {
           <span className="font-medium">{row.original.lichessUsername}</span>
         ),
       }),
-      col({
+      serverCol({
         id: 'status',
         header: 'Status',
         meta: { icon: DATA_ICONS.status },
-        enableSorting: false,
         cell: ({ row }) => {
           const badge = STATUS_BADGES[row.original.status]
           return (
@@ -85,7 +84,7 @@ export function AdminWaitlistPage(): React.ReactElement {
           )
         },
       }),
-      col({
+      serverCol({
         accessorKey: 'email',
         header: 'Email',
         meta: { icon: DATA_ICONS.email },
@@ -93,7 +92,7 @@ export function AdminWaitlistPage(): React.ReactElement {
           <span className="text-muted-foreground">{row.original.email ?? '—'}</span>
         ),
       }),
-      col({
+      serverCol({
         accessorKey: 'createdAt',
         header: 'Signed up',
         meta: { icon: DATA_ICONS.started },
@@ -103,7 +102,7 @@ export function AdminWaitlistPage(): React.ReactElement {
           </span>
         ),
       }),
-      col({
+      serverCol({
         accessorKey: 'updatedAt',
         header: 'Last attempt',
         meta: { icon: DATA_ICONS.lastAttempt },
@@ -113,10 +112,9 @@ export function AdminWaitlistPage(): React.ReactElement {
           </span>
         ),
       }),
-      actionCol({
+      serverActionCol({
         id: 'actions',
         header: '',
-        enableSorting: false,
         cell: ({ row }) => {
           const username = row.original.lichessUsername
           if (row.original.status !== 'pending') return null
@@ -161,9 +159,9 @@ export function AdminWaitlistPage(): React.ReactElement {
     [],
   )
 
-  const filters = useMemo(
+  const filters = useMemo<FiltersOf<typeof SOURCE>>(
     () => [
-      { type: 'search' as const, key: 'q' },
+      { type: 'search' as const, key: 'q' as const },
       { type: 'multi' as const, key: 'status', label: 'Status', icon: DATA_ICONS.status, options: WAITLIST_STATUS_OPTIONS },
       { type: 'date' as const, key: 'createdAt', label: 'Signed up', icon: DATA_ICONS.started },
       { type: 'date' as const, key: 'updatedAt', label: 'Last attempt', icon: DATA_ICONS.lastAttempt },
@@ -175,14 +173,13 @@ export function AdminWaitlistPage(): React.ReactElement {
     <PageWrapper className="flex flex-col gap-6">
       <h1 className="text-base font-semibold">Waitlist</h1>
       <AdminUserCapBanner />
-      <ServerDataTable<AdminWaitlistEntry>
+      <ServerDataTable
+        source={SOURCE}
         columns={columns}
         pageSize={PAGE_SIZE}
         refreshKey={refreshKey}
         filters={filters}
         initialFilterTokens={INITIAL_FILTER_TOKENS}
-        fetchData={(params) => api.admin.waitlist(params)}
-        initialSorting={[{ id: 'createdAt', desc: true }]}
         emptyMessage="Nobody on the waitlist."
       />
     </PageWrapper>

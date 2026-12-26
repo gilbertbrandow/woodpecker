@@ -6,8 +6,8 @@ import { CalendarDays } from 'lucide-react'
 
 // Returns a ready-made ServerDataTable EntityFilterSpec for a schedule selector filter.
 // Pass the urlKey that matches the backend query param (e.g. 'scheduleId').
-export function useScheduleFilterSpec(urlKey: string, label = 'Schedule'): EntityFilterSpec<SelectableSchedule> {
-  return useMemo<EntityFilterSpec<SelectableSchedule>>(() => ({
+export function useScheduleFilterSpec<K extends string>(urlKey: K, label = 'Schedule'): EntityFilterSpec<SelectableSchedule> & { key: K } {
+  return useMemo<EntityFilterSpec<SelectableSchedule> & { key: K }>(() => ({
     type: 'entity',
     key: urlKey,
     label,

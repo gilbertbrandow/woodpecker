@@ -2,7 +2,6 @@ import * as React from "react";
 import { useMemo } from "react";
 import { useNavigate, Link } from "@tanstack/react-router";
 import { formatDate } from "../../lib/utils";
-import { type ColumnDef, type StockFeatures } from "@tanstack/react-table";
 import {
   Timer,
   TrendingUp,
@@ -16,8 +15,7 @@ import {
 import { StatusBadge, trainingStateToStatusValue } from "../StatusBadge";
 import { ProgressBar } from "../ProgressBar";
 import { UserAvatar } from "../UserAvatar";
-import { ServerDataTable } from "../ServerDataTable";
-import { col } from "../DataTable";
+import { ServerDataTable, serverCol, type ServerColumn } from "../ServerDataTable";
 import { api, type AllTrainingSummary } from "../../lib/api";
 import { useUserFilterSpec } from "../../hooks/useUserFilterSpec";
 import { useSubsetFilterSpec } from "../../hooks/useSubsetFilterSpec";
@@ -26,17 +24,17 @@ import { CONCEPT_ICONS, DATA_ICONS } from "../../lib/icons";
 
 const PAGE_SIZE = 20;
 
-const STATUS_OPTIONS = [
-  { value: "not_started",               label: "Not started",   icon: <Timer className="h-3.5 w-3.5 text-gray-400" /> },
-  { value: "active_run_on_track",       label: "On schedule",   icon: <CalendarClock className="h-3.5 w-3.5 text-blue-600" /> },
-  { value: "active_run_ahead",          label: "Ahead",         icon: <TrendingUp className="h-3.5 w-3.5 text-green-600" /> },
-  { value: "active_run_behind",         label: "Behind",        icon: <TrendingDown className="h-3.5 w-3.5 text-yellow-600" /> },
-  { value: "active_run_overdue",        label: "Run overdue",   icon: <Clock className="h-3.5 w-3.5 text-red-600" /> },
-  { value: "scheduled_break",           label: "On break",      icon: <Coffee className="h-3.5 w-3.5 text-green-600" /> },
-  { value: "overdue_to_start_next_run", label: "Break overdue", icon: <Clock className="h-3.5 w-3.5 text-orange-500" /> },
-  { value: "completed",                 label: "Completed",     icon: <CheckCircle2 className="h-3.5 w-3.5 text-green-600" /> },
-  { value: "aborted",                   label: "Aborted",       icon: <XCircle className="h-3.5 w-3.5 text-red-600" /> },
-]
+const STATUS_OPTIONS = {
+  not_started: { label: "Not started", icon: <Timer className="h-3.5 w-3.5 text-gray-400" /> },
+  active_run_on_track: { label: "On schedule", icon: <CalendarClock className="h-3.5 w-3.5 text-blue-600" /> },
+  active_run_ahead: { label: "Ahead", icon: <TrendingUp className="h-3.5 w-3.5 text-green-600" /> },
+  active_run_behind: { label: "Behind", icon: <TrendingDown className="h-3.5 w-3.5 text-yellow-600" /> },
+  active_run_overdue: { label: "Run overdue", icon: <Clock className="h-3.5 w-3.5 text-red-600" /> },
+  scheduled_break: { label: "On break", icon: <Coffee className="h-3.5 w-3.5 text-green-600" /> },
+  overdue_to_start_next_run: { label: "Break overdue", icon: <Clock className="h-3.5 w-3.5 text-orange-500" /> },
+  completed: { label: "Completed", icon: <CheckCircle2 className="h-3.5 w-3.5 text-green-600" /> },
+  aborted: { label: "Aborted", icon: <XCircle className="h-3.5 w-3.5 text-red-600" /> },
+}
 
 type TrainingTableProps = {
   scheduleId?: number;
@@ -54,23 +52,21 @@ export function TrainingTable({
   const subsetFilterSpec = useSubsetFilterSpec('subsetId');
   const scheduleFilterSpec = useScheduleFilterSpec('scheduleId');
 
-  const columns = useMemo<ColumnDef<StockFeatures, AllTrainingSummary>[]>(
+  const columns = useMemo<ServerColumn<AllTrainingSummary>[]>(
     () => [
-      col({
+      serverCol({
         id: "user",
         accessorFn: (row) => row.user.displayName,
         header: "User",
         meta: { icon: DATA_ICONS.user },
-        enableSorting: false,
         cell: ({ row }) => (
           <UserAvatar user={row.original.user} />
         ),
       }),
-      col({
+      serverCol({
         accessorKey: "status",
         header: "Status",
         meta: { icon: DATA_ICONS.status },
-        enableSorting: false,
         cell: ({ row }) => (
           <StatusBadge
             status={trainingStateToStatusValue(
@@ -79,7 +75,7 @@ export function TrainingTable({
           />
         ),
       }),
-      col({
+      serverCol({
         id: "progress",
         accessorFn: (row) =>
           row.totalPuzzles > 0 ? row.completedPuzzles / row.totalPuzzles : 0,
@@ -102,7 +98,7 @@ export function TrainingTable({
         },
       }),
       ...(!hideSchedule
-        ? [col<AllTrainingSummary>({
+        ? [serverCol<AllTrainingSummary>({
             id: "schedule",
             accessorFn: (row) => row.scheduleName,
             header: "Schedule",
@@ -119,7 +115,7 @@ export function TrainingTable({
               </Link>
             ),
           }),
-          col<AllTrainingSummary>({
+          serverCol<AllTrainingSummary>({
             id: "subset",
             accessorFn: (row) => row.subsetName,
             header: "Subset",
@@ -137,7 +133,7 @@ export function TrainingTable({
             ),
           })]
         : []),
-      col({
+      serverCol({
         id: "startedAt",
         accessorFn: (row) => new Date(row.startedAt).getTime(),
         header: "Started",
@@ -148,7 +144,7 @@ export function TrainingTable({
           </span>
         ),
       }),
-      col({
+      serverCol({
         id: "completedAt",
         accessorFn: (row) =>
           row.completedAt ? new Date(row.completedAt).getTime() : 0,
@@ -164,6 +160,8 @@ export function TrainingTable({
     [hideSchedule],
   );
 
+  const source = useMemo(() => api.training.listAll({ scheduleId }), [scheduleId]);
+
   return (
     <ServerDataTable
       tableId={tableId}
@@ -174,19 +172,12 @@ export function TrainingTable({
         userFilterSpec,
         subsetFilterSpec,
         ...(scheduleId === undefined ? [scheduleFilterSpec] : []),
-        { type: 'multi', key: 'status', label: 'Status', options: STATUS_OPTIONS, icon: DATA_ICONS.status },
+        { type: 'multi', key: 'status' as const, label: 'Status', options: STATUS_OPTIONS, icon: DATA_ICONS.status },
         { type: 'date', key: 'startedAt', label: 'Started', icon: DATA_ICONS.started },
-        { type: 'date', key: 'completedAt', label: 'Finished', icon: DATA_ICONS.finished, nullable: true },
+        { type: 'date', key: 'completedAt', label: 'Finished', icon: DATA_ICONS.finished },
         { type: 'search', key: 'q' },
       ]}
-      fetchData={(params) =>
-        api.training.listAll(
-          scheduleId !== undefined
-            ? { ...params, filters: { ...params.filters, scheduleId: ['is', String(scheduleId)] } }
-            : params,
-        )
-      }
-      initialSorting={[{ id: 'startedAt', desc: true }]}
+      source={source}
       onRowClick={(t) =>
         void navigate({
           to: "/app/training/$trainingId",

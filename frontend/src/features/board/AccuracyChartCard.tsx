@@ -2,7 +2,6 @@ import * as React from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { ComposedChart, Line, XAxis, YAxis, CartesianGrid, ReferenceLine, ReferenceDot, Customized } from 'recharts'
 import type { DotProps } from 'recharts'
-import type { ColumnDef, StockFeatures } from '@tanstack/react-table'
 import { CheckSquare, Square, Plus, X, Trash2 } from 'lucide-react'
 import { ChartContainer, ChartTooltip, type ChartConfig } from '../../components/ui/chart'
 import { DeltaBadge } from './DeltaBadge'
@@ -11,8 +10,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '../../components/ui/too
 import { DefaultAvatar } from '../../components/DefaultAvatar'
 import { parseAvatarValue, AVATAR_COLOR_VALUES, resolveAvatarDefaults } from '../../lib/avatar'
 import { UserAvatar } from '../../components/UserAvatar'
-import { ServerDataTable, type FetchParams } from '../../components/ServerDataTable'
-import { col } from '../../components/DataTable'
+import { ServerDataTable, serverCol, type ServerColumn, type FiltersOf } from '../../components/ServerDataTable'
 import { getStored, setStored } from '../../lib/storage'
 import { api } from '../../lib/api'
 import { DATA_ICONS, CONCEPT_ICONS } from '../../lib/icons'
@@ -208,7 +206,7 @@ function writeCachedSeries(series: RunAccuracySeries): void {
 // Picker table
 // ---------------------------------------------------------------------------
 
-const PICKER_SEARCH_FILTER = { type: 'search' as const, key: 'q' }
+const PICKER_SEARCH_FILTER = { type: 'search' as const, key: 'q' as const }
 
 type SubsetRunPickerTableProps = {
   subsetId: number
@@ -221,13 +219,12 @@ function SubsetRunPickerTable({ subsetId, selectedRunIds, currentRunId, onToggle
   const userFilterSpec = useUserFilterSpec('userId')
   const scheduleFilterSpec = useScheduleFilterSpec('scheduleId')
 
-  const filters = React.useMemo(() => [PICKER_SEARCH_FILTER, userFilterSpec, scheduleFilterSpec], [userFilterSpec, scheduleFilterSpec])
+  const filters = React.useMemo<FiltersOf<ReturnType<typeof api.subsets.listRuns>>>(() => [PICKER_SEARCH_FILTER, userFilterSpec, scheduleFilterSpec], [userFilterSpec, scheduleFilterSpec])
 
-  const columns = React.useMemo<ColumnDef<StockFeatures, SubsetRunRow>[]>(() => [
-    col({
+  const columns = React.useMemo<ServerColumn<SubsetRunRow>[]>(() => [
+    serverCol({
       id: 'select',
       header: '',
-      enableSorting: false,
       cell: ({ row }) => {
         const isCurrent = row.original.runId === currentRunId
         const isSelected = selectedRunIds.includes(row.original.runId)
@@ -238,10 +235,9 @@ function SubsetRunPickerTable({ subsetId, selectedRunIds, currentRunId, onToggle
       },
       meta: { className: 'px-2 py-1 w-8', icon: CheckSquare, iconOnly: true },
     }),
-    col({
+    serverCol({
       id: 'user',
       header: 'User',
-      enableSorting: false,
       cell: ({ row }) => (
         <div className="flex items-center gap-1.5">
           <UserAvatar user={row.original.user} className="h-4 w-4 shrink-0" />
@@ -250,17 +246,15 @@ function SubsetRunPickerTable({ subsetId, selectedRunIds, currentRunId, onToggle
       ),
       meta: { className: 'px-2 py-1', icon: DATA_ICONS.user },
     }),
-    col({
+    serverCol({
       id: 'run',
       header: 'Run',
-      enableSorting: false,
       cell: ({ row }) => `Run ${row.original.runIndex + 1}`,
       meta: { className: 'px-2 py-1', icon: CONCEPT_ICONS.Run },
     }),
-    col({
+    serverCol({
       id: 'schedule',
       header: 'Schedule',
-      enableSorting: false,
       cell: ({ row }) => (
         <span className="block max-w-[7rem] truncate" title={row.original.scheduleName}>
           {row.original.scheduleName}
@@ -268,38 +262,31 @@ function SubsetRunPickerTable({ subsetId, selectedRunIds, currentRunId, onToggle
       ),
       meta: { className: 'px-2 py-1', icon: CONCEPT_ICONS.Schedule },
     }),
-    col({
+    serverCol({
       id: 'accuracy',
       header: 'Accuracy',
-      enableSorting: false,
       cell: ({ row }) =>
         row.original.accuracyPct !== null ? `${row.original.accuracyPct.toFixed(1)}%` : '—',
       meta: { className: 'px-2 py-1 tabular-nums', icon: DATA_ICONS.accuracy },
     }),
-    col({
+    serverCol({
       id: 'progress',
       header: 'Progress',
-      enableSorting: false,
       cell: ({ row }) =>
         row.original.totalItems > 0
           ? `${row.original.resolvedCount} / ${row.original.totalItems}`
           : '—',
       meta: { className: 'px-2 py-1 tabular-nums', icon: DATA_ICONS.progress },
     }),
-    col({
+    serverCol({
       accessorKey: 'startedAt',
       header: 'Date',
-      enableSorting: true,
       cell: ({ row }) => row.original.startedAt.slice(0, 10),
       meta: { className: 'px-2 py-1', icon: DATA_ICONS.started },
     }),
   ], [selectedRunIds, currentRunId])
 
-  const fetchData = React.useCallback(
-    async (params: FetchParams): Promise<{ items: SubsetRunRow[]; total: number }> =>
-      api.subsets.listRuns(subsetId, params),
-    [subsetId],
-  )
+  const source = React.useMemo(() => api.subsets.listRuns(subsetId), [subsetId])
 
   const getRowClassName = React.useCallback((row: SubsetRunRow) => {
     if (row.runId === currentRunId) return 'opacity-40 cursor-default'
@@ -320,9 +307,8 @@ function SubsetRunPickerTable({ subsetId, selectedRunIds, currentRunId, onToggle
       columns={columns}
       filters={filters}
       pageSize={10}
-      fetchData={fetchData}
+      source={source}
       instanceKey={subsetId}
-      initialSorting={[{ id: 'startedAt', desc: true }]}
       onRowClick={handleRowClick}
       getRowClassName={getRowClassName}
       emptyMessage="No runs found for this subset."

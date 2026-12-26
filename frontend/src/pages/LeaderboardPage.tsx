@@ -1,13 +1,12 @@
 import * as React from 'react'
-import { useCallback, useMemo, useRef } from 'react'
+import { useMemo, useRef } from 'react'
 import { useNavigate, Link } from '@tanstack/react-router'
 import { Activity, CheckCircle2, XCircle } from 'lucide-react'
-import { type ColumnDef, type StockFeatures } from '@tanstack/react-table'
 import { PageWrapper } from '../components/PageWrapper'
 import { useAuth } from '../context/auth'
-import { ServerDataTable } from '../components/ServerDataTable'
-import type { FetchParams, FilterSpec, MultiFilterSpec, RangeFilterSpec, DateFilterSpec } from '../components/ServerDataTable'
-import { col, actionCol } from '../components/DataTable'
+import { ServerDataTable, serverCol, serverActionCol, type ServerColumn } from '../components/ServerDataTable'
+import type { FiltersOf } from '../components/ServerDataTable'
+import { observeFetch } from '../lib/tableContract'
 import { useUserFilterSpec } from '../hooks/useUserFilterSpec'
 import { useScheduleFilterSpec } from '../hooks/useScheduleFilterSpec'
 import { useScheduleSetFilterSpec } from '../hooks/useScheduleSetFilterSpec'
@@ -23,16 +22,16 @@ import type { LeaderboardRun, WeeklyLeaderboardRow } from '../lib/api'
 const PAGE_SIZE = 50
 const WEEKLY_PAGE_SIZE = 10
 
-const RUN_STARTED_FILTER: DateFilterSpec = {
-  type: 'date',
-  key: 'startedAt',
+const RUN_STARTED_FILTER = {
+  type: 'date' as const,
+  key: 'startedAt' as const,
   label: 'Started',
   icon: DATA_ICONS.started,
 }
 
-const RUN_AVG_RATING_FILTER: RangeFilterSpec = {
-  type: 'range',
-  key: 'avgRating',
+const RUN_AVG_RATING_FILTER = {
+  type: 'range' as const,
+  key: 'avgRating' as const,
   label: 'Avg rating',
   min: 1000,
   max: 3000,
@@ -40,9 +39,9 @@ const RUN_AVG_RATING_FILTER: RangeFilterSpec = {
   icon: DATA_ICONS.rating,
 }
 
-const RUN_RESOLVED_FILTER: RangeFilterSpec = {
-  type: 'range',
-  key: 'resolvedCount',
+const RUN_RESOLVED_FILTER = {
+  type: 'range' as const,
+  key: 'resolvedCount' as const,
   label: 'Attempts completed',
   min: 0,
   max: 1000,
@@ -50,9 +49,9 @@ const RUN_RESOLVED_FILTER: RangeFilterSpec = {
   icon: DATA_ICONS.attempts,
 }
 
-const WEEKLY_PUZZLES_FILTER: RangeFilterSpec = {
-  type: 'range',
-  key: 'puzzles',
+const WEEKLY_PUZZLES_FILTER = {
+  type: 'range' as const,
+  key: 'puzzles' as const,
   label: 'Puzzles',
   min: 0,
   max: 1000,
@@ -60,9 +59,9 @@ const WEEKLY_PUZZLES_FILTER: RangeFilterSpec = {
   icon: DATA_ICONS.puzzles,
 }
 
-const WEEKLY_AVG_RATING_FILTER: RangeFilterSpec = {
-  type: 'range',
-  key: 'avgRating',
+const WEEKLY_AVG_RATING_FILTER = {
+  type: 'range' as const,
+  key: 'avgRating' as const,
   label: 'Avg rating',
   min: 1000,
   max: 3000,
@@ -70,16 +69,16 @@ const WEEKLY_AVG_RATING_FILTER: RangeFilterSpec = {
   icon: DATA_ICONS.rating,
 }
 
-const RUN_STATUS_FILTER: MultiFilterSpec = {
-  type: 'multi',
-  key: 'status',
+const RUN_STATUS_FILTER = {
+  type: 'multi' as const,
+  key: 'status' as const,
   label: 'Status',
   icon: Activity,
-  options: [
-    { value: 'active',    label: 'Active',    icon: <Activity className="h-3.5 w-3.5 text-blue-500" /> },
-    { value: 'completed', label: 'Completed', icon: <CheckCircle2 className="h-3.5 w-3.5 text-green-600" /> },
-    { value: 'aborted',   label: 'Aborted',   icon: <XCircle className="h-3.5 w-3.5 text-red-600" /> },
-  ],
+  options: {
+    active: { label: 'Active', icon: <Activity className="h-3.5 w-3.5 text-blue-500" /> },
+    completed: { label: 'Completed', icon: <CheckCircle2 className="h-3.5 w-3.5 text-green-600" /> },
+    aborted: { label: 'Aborted', icon: <XCircle className="h-3.5 w-3.5 text-red-600" /> },
+  },
 }
 
 function formatDelta(delta: number | null): React.ReactElement {
@@ -112,30 +111,36 @@ export function LeaderboardPage(): React.ReactElement | null {
   const runPageRef = useRef({ page: 1, pageSize: PAGE_SIZE })
   const weeklyPageRef = useRef({ page: 1, pageSize: WEEKLY_PAGE_SIZE })
 
-  const runFilters = useMemo<FilterSpec[]>(
+  const runSource = useMemo(
+    () =>
+      observeFetch(api.leaderboard.listRuns(), (params) => {
+        runPageRef.current = { page: params.page, pageSize: params.pageSize }
+      }),
+    [],
+  )
+
+  const weeklySource = useMemo(
+    () =>
+      observeFetch(api.leaderboard.listWeekly(), (params) => {
+        weeklyPageRef.current = { page: params.page, pageSize: params.pageSize }
+      }),
+    [],
+  )
+
+  const runFilters = useMemo<FiltersOf<typeof runSource>>(
     () => [{ type: 'search', key: 'q' }, userFilterSpec, RUN_STATUS_FILTER, scheduleFilterSpec, RUN_STARTED_FILTER, RUN_AVG_RATING_FILTER, RUN_RESOLVED_FILTER],
     [userFilterSpec, scheduleFilterSpec],
   )
 
-  const weeklyFilters = useMemo<FilterSpec[]>(
+  const weeklyFilters = useMemo<FiltersOf<typeof weeklySource>>(
     () => [{ type: 'search', key: 'q' }, userFilterSpec, WEEKLY_PUZZLES_FILTER, WEEKLY_AVG_RATING_FILTER, scheduleSetFilterSpec],
     [userFilterSpec, scheduleSetFilterSpec],
   )
 
-  const fetchRunData = useCallback((params: FetchParams) => {
-    runPageRef.current = { page: params.page, pageSize: params.pageSize }
-    return api.leaderboard.listRuns(params)
-  }, [])
 
-  const fetchWeeklyData = useCallback((params: FetchParams) => {
-    weeklyPageRef.current = { page: params.page, pageSize: params.pageSize }
-    return api.leaderboard.listWeekly(params)
-  }, [])
-
-  const runColumns = useMemo<ColumnDef<StockFeatures, LeaderboardRun>[]>(() => [
-    actionCol({
+  const runColumns = useMemo<ServerColumn<LeaderboardRun>[]>(() => [
+    serverActionCol({
       id: 'position',
-      enableSorting: false,
       header: '',
       meta: { className: 'w-12' },
       cell: ({ row, table }) => {
@@ -143,12 +148,11 @@ export function LeaderboardPage(): React.ReactElement | null {
         return <PositionBadge position={(page - 1) * pageSize + getGlobalPosition(row, table)} />
       },
     }),
-    col({
+    serverCol({
       id: 'user',
       accessorFn: (r) => r.user.displayName,
       header: 'User',
       meta: { icon: DATA_ICONS.user },
-      enableSorting: false,
       cell: ({ row }) => (
         <span className="flex items-center gap-2">
           <UserAvatar user={row.original.user} />
@@ -159,12 +163,11 @@ export function LeaderboardPage(): React.ReactElement | null {
         </span>
       ),
     }),
-    col({
+    serverCol({
       id: 'schedule',
       accessorFn: (r) => String(r.scheduleId),
       header: 'Schedule',
       meta: { icon: CONCEPT_ICONS.Schedule },
-      enableSorting: false,
       cell: ({ row }) => (
         <Link
           to="/app/schedules/$scheduleId"
@@ -176,42 +179,38 @@ export function LeaderboardPage(): React.ReactElement | null {
         </Link>
       ),
     }),
-    col({
+    serverCol({
       id: 'runNumber',
       accessorFn: (r) => String(r.runIndex + 1),
       header: 'Run',
       meta: { icon: CONCEPT_ICONS.Run },
-      enableSorting: false,
       cell: ({ row }) => (
         <span className="tabular-nums">#{row.original.runIndex + 1}</span>
       ),
     }),
-    col({
+    serverCol({
       id: 'status',
       accessorKey: 'status',
       header: 'Status',
       meta: { icon: DATA_ICONS.status },
-      enableSorting: false,
       cell: ({ row }) => (
         <StatusBadge status={runStatusToStatusValue(row.original.status)} />
       ),
     }),
-    col({
+    serverCol({
       id: 'startedAt',
       accessorFn: (r) => new Date(r.startedAt).getTime(),
       header: 'Started',
       meta: { icon: DATA_ICONS.started },
-      enableSorting: false,
       cell: ({ row }) => (
         <span className="text-muted-foreground">{formatDate(row.original.startedAt)}</span>
       ),
     }),
-    col({
+    serverCol({
       id: 'accuracyPct',
       accessorFn: (r) => r.accuracyPct ?? -1,
       header: 'Accuracy',
       meta: { icon: DATA_ICONS.accuracy },
-      enableSorting: true,
       cell: ({ row }) =>
         row.original.accuracyPct !== null ? (
           <span className="tabular-nums">{row.original.accuracyPct.toFixed(1)}%</span>
@@ -219,20 +218,18 @@ export function LeaderboardPage(): React.ReactElement | null {
           <span className="text-muted-foreground">—</span>
         ),
     }),
-    col({
+    serverCol({
       id: 'deltaAccuracyPct',
       accessorFn: (r) => r.deltaAccuracyPct ?? -Infinity,
       header: 'Δ accuracy',
       meta: { icon: DATA_ICONS.delta },
-      enableSorting: true,
       cell: ({ row }) => formatDelta(row.original.deltaAccuracyPct),
     }),
-    col({
+    serverCol({
       id: 'avgRating',
       accessorFn: (r) => r.avgRating ?? -1,
       header: 'Avg rating',
       meta: { icon: DATA_ICONS.rating },
-      enableSorting: true,
       cell: ({ row }) =>
         row.original.avgRating !== null ? (
           <span className="tabular-nums">{Math.round(row.original.avgRating)}</span>
@@ -240,12 +237,11 @@ export function LeaderboardPage(): React.ReactElement | null {
           <span className="text-muted-foreground">—</span>
         ),
     }),
-    col({
+    serverCol({
       id: 'avgSolveTimeMs',
       accessorFn: (r) => r.avgSolveTimeMs ?? Infinity,
       header: 'Avg time',
       meta: { rankDesc: false, icon: DATA_ICONS.time },
-      enableSorting: true,
       cell: ({ row }) =>
         row.original.avgSolveTimeMs !== null ? (
           <span className="tabular-nums">{formatSolveTimeMs(row.original.avgSolveTimeMs)}</span>
@@ -253,12 +249,11 @@ export function LeaderboardPage(): React.ReactElement | null {
           <span className="text-muted-foreground">—</span>
         ),
     }),
-    col({
+    serverCol({
       id: 'avgTimeSolvedMs',
       accessorFn: (r) => r.avgTimeSolvedMs ?? Infinity,
       header: 'Avg time (solved)',
       meta: { rankDesc: false, icon: DATA_ICONS.time, defaultHidden: true },
-      enableSorting: true,
       cell: ({ row }) =>
         row.original.avgTimeSolvedMs !== null ? (
           <span className="tabular-nums">{formatSolveTimeMs(row.original.avgTimeSolvedMs)}</span>
@@ -266,12 +261,11 @@ export function LeaderboardPage(): React.ReactElement | null {
           <span className="text-muted-foreground">—</span>
         ),
     }),
-    col({
+    serverCol({
       id: 'avgTimeFailedMs',
       accessorFn: (r) => r.avgTimeFailedMs ?? Infinity,
       header: 'Avg time (failed)',
       meta: { rankDesc: false, icon: DATA_ICONS.time, defaultHidden: true },
-      enableSorting: true,
       cell: ({ row }) =>
         row.original.avgTimeFailedMs !== null ? (
           <span className="tabular-nums">{formatSolveTimeMs(row.original.avgTimeFailedMs)}</span>
@@ -279,12 +273,11 @@ export function LeaderboardPage(): React.ReactElement | null {
           <span className="text-muted-foreground">—</span>
         ),
     }),
-    col({
+    serverCol({
       id: 'resolvedCount',
       accessorFn: (r) => r.resolvedCount,
       header: 'Attempts completed',
       meta: { icon: DATA_ICONS.attempts },
-      enableSorting: true,
       cell: ({ row }) => (
         <span className="tabular-nums">
           {formatNumber(row.original.resolvedCount)} / {formatNumber(row.original.totalPuzzles)}
@@ -293,10 +286,9 @@ export function LeaderboardPage(): React.ReactElement | null {
     }),
   ], [user?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const weeklyColumns = useMemo<ColumnDef<StockFeatures, WeeklyLeaderboardRow>[]>(() => [
-    actionCol({
+  const weeklyColumns = useMemo<ServerColumn<WeeklyLeaderboardRow>[]>(() => [
+    serverActionCol({
       id: 'position',
-      enableSorting: false,
       header: '',
       meta: { className: 'w-12' },
       cell: ({ row, table }) => {
@@ -304,12 +296,11 @@ export function LeaderboardPage(): React.ReactElement | null {
         return <PositionBadge position={(page - 1) * pageSize + getGlobalPosition(row, table)} />
       },
     }),
-    col({
+    serverCol({
       id: 'user',
       accessorFn: (r) => r.user.displayName,
       header: 'User',
       meta: { icon: DATA_ICONS.user },
-      enableSorting: false,
       cell: ({ row }) => (
         <span className="flex items-center gap-2">
           <UserAvatar user={row.original.user} />
@@ -320,11 +311,10 @@ export function LeaderboardPage(): React.ReactElement | null {
         </span>
       ),
     }),
-    col({
+    serverCol({
       id: 'schedules',
       header: 'Schedules',
       meta: { icon: CONCEPT_ICONS.Schedule, defaultHidden: true },
-      enableSorting: false,
       cell: ({ row }) => {
         const names = row.original.scheduleNames
         if (names.length === 0) return <span className="text-muted-foreground">—</span>
@@ -338,22 +328,20 @@ export function LeaderboardPage(): React.ReactElement | null {
         )
       },
     }),
-    col({
+    serverCol({
       id: 'puzzlesAttempted',
       accessorFn: (r) => r.puzzlesAttempted,
       header: 'Puzzles',
       meta: { icon: DATA_ICONS.puzzles },
-      enableSorting: true,
       cell: ({ row }) => (
         <span className="tabular-nums font-medium">{row.original.puzzlesAttempted}</span>
       ),
     }),
-    col({
+    serverCol({
       id: 'lichessTacticPct',
       accessorFn: (r) => r.lichessTacticPct ?? -1,
       header: 'Tactical',
       meta: { icon: DATA_ICONS.tactical },
-      enableSorting: true,
       cell: ({ row }) =>
         row.original.lichessTacticPct !== null ? (
           <span className="tabular-nums">{Math.round(row.original.lichessTacticPct)}%</span>
@@ -361,12 +349,11 @@ export function LeaderboardPage(): React.ReactElement | null {
           <span className="text-muted-foreground">—</span>
         ),
     }),
-    col({
+    serverCol({
       id: 'scrapedPositionalPct',
       accessorFn: (r) => r.scrapedPositionalPct ?? -1,
       header: 'Positional',
       meta: { icon: DATA_ICONS.positional },
-      enableSorting: true,
       cell: ({ row }) =>
         row.original.scrapedPositionalPct !== null ? (
           <span className="tabular-nums">{Math.round(row.original.scrapedPositionalPct)}%</span>
@@ -374,12 +361,11 @@ export function LeaderboardPage(): React.ReactElement | null {
           <span className="text-muted-foreground">—</span>
         ),
     }),
-    col({
+    serverCol({
       id: 'decoyPct',
       accessorFn: (r) => r.decoyPct ?? -1,
       header: 'Decoy',
       meta: { icon: ScarecrowIcon },
-      enableSorting: true,
       cell: ({ row }) =>
         row.original.decoyPct !== null ? (
           <span className="tabular-nums">{Math.round(row.original.decoyPct)}%</span>
@@ -387,12 +373,11 @@ export function LeaderboardPage(): React.ReactElement | null {
           <span className="text-muted-foreground">—</span>
         ),
     }),
-    col({
+    serverCol({
       id: 'avgRating',
       accessorFn: (r) => r.avgRating ?? -1,
       header: 'Avg rating',
       meta: { icon: DATA_ICONS.rating },
-      enableSorting: true,
       cell: ({ row }) =>
         row.original.avgRating !== null ? (
           <span className="tabular-nums">{Math.round(row.original.avgRating)}</span>
@@ -400,12 +385,11 @@ export function LeaderboardPage(): React.ReactElement | null {
           <span className="text-muted-foreground">—</span>
         ),
     }),
-    col({
+    serverCol({
       id: 'avgAccuracyPct',
       accessorFn: (r) => r.avgAccuracyPct ?? -1,
       header: 'Accuracy',
       meta: { icon: DATA_ICONS.accuracy },
-      enableSorting: true,
       cell: ({ row }) =>
         row.original.avgAccuracyPct !== null ? (
           <span className="tabular-nums">{row.original.avgAccuracyPct.toFixed(1)}%</span>
@@ -413,12 +397,11 @@ export function LeaderboardPage(): React.ReactElement | null {
           <span className="text-muted-foreground">—</span>
         ),
     }),
-    col({
+    serverCol({
       id: 'avgSolveTimeMs',
       accessorFn: (r) => r.avgSolveTimeMs ?? Infinity,
       header: 'Avg solve time',
       meta: { rankDesc: false, icon: DATA_ICONS.time },
-      enableSorting: true,
       cell: ({ row }) =>
         row.original.avgSolveTimeMs !== null ? (
           <span className="tabular-nums">{formatSolveTimeMs(row.original.avgSolveTimeMs)}</span>
@@ -446,8 +429,7 @@ export function LeaderboardPage(): React.ReactElement | null {
           columns={weeklyColumns}
           filters={weeklyFilters}
           pageSize={WEEKLY_PAGE_SIZE}
-          fetchData={fetchWeeklyData}
-          initialSorting={[{ id: 'puzzlesAttempted', desc: true }]}
+          source={weeklySource}
           getRowClassName={(r) => user.id === r.user.id ? 'bg-muted/50' : ''}
           emptyMessage="No activity in the last 7 days."
         />
@@ -465,8 +447,7 @@ export function LeaderboardPage(): React.ReactElement | null {
           columns={runColumns}
           filters={runFilters}
           pageSize={PAGE_SIZE}
-          fetchData={fetchRunData}
-          initialSorting={[{ id: 'accuracyPct', desc: true }]}
+          source={runSource}
           onRowClick={(r) =>
             void navigate({
               to: '/app/training/$trainingId',
