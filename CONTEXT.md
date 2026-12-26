@@ -297,7 +297,10 @@ Every paginated list in the app uses two paired components:
 
 **ServerDataTable** (`frontend/src/components/ServerDataTable.tsx`) — the standard React component for all server-side tables. Owns filter state, URL sync, debouncing, pagination, and async entity hydration. All filter/page state lives in the URL, enabling deep links and browser-back. Every new table with server pagination must use this component rather than building its own state.
 
-**TableQuery** (`backend/app/table_query.py`) — the Flask-side counterpart. Parses the wire format emitted by ServerDataTable from `request.args`: `page`, `pageSize`, `q` (search), and typed filter methods (`str_filter`, `int_filter`, `date_filter`, `range_filter`, `set_filter`). Calling a filter method on the instance IS the declaration that the endpoint supports that filter — no registration step. All new list endpoints must use `TableQuery`.
+**TableQuery** (`backend/app/table_query.py`) — the Flask-side counterpart. Parses the wire format emitted by ServerDataTable from `request.args`: `page`, `pageSize`, `q` (search), and typed filter methods (`str_filter`, `int_filter`, `date_filter`, `range_filter`, `set_filter`). `TableQuery` only parses what the endpoint's TableContract declares. All new list endpoints must use `TableQuery`.
+
+**TableContract** — the single source of truth for what one server-paginated list endpoint supports: whether it is searchable, which filters it accepts (key, type, allowed operators, allowed values), which columns it can sort by, and its default sort. The frontend table can only offer the filters, operators and sorts its TableContract declares.
+_Avoid_: filter contract, table spec, table schema
 
 Wire format: repeated query params with an op-prefix token (`userId=is&userId=1&userId=2`). The frontend emits this automatically; the backend parses it via the filter methods. Sort is a single param: `sort=colId:asc` or `sort=colId:desc`.
 
