@@ -86,6 +86,10 @@ _Avoid_: tag, category, topic
 The semantic classification of a Theme, indicating its training utility. Values: `PATTERN` (genuine transferable tactical pattern — e.g. fork, pin, back rank mate), `MECHANICAL` (forced/goal-defined outcome with no pattern to learn — e.g. mateIn3), `META` (game-context label unrelated to the position — e.g. masterVsMaster, middlegame), `NOISE` (no training signal — e.g. eval-threshold labels like advantage, puzzle-length descriptors like long). Applies to Lichess Tactic Themes only; Scraped Positional Themes are all genuine patterns and carry no category.
 _Avoid_: theme type, theme class
 
+**Theme Weight**:
+A per-Theme preference in a Lichess Tactic Source config that biases how likely puzzles carrying that Theme are to be sampled during Fill. Intermediate weights are soft preferences. The two endpoints are strict: an **Excluded Theme** (minimum weight) makes every puzzle carrying it ineligible; a **Required Theme** (maximum weight) restricts eligibility to puzzles carrying at least one of the Required Themes (OR, not AND). Excluded Themes win over Required Themes when a puzzle carries both.
+_Avoid_: theme filter (for intermediate weights), theme priority
+
 **ECO code**:
 A standardized encyclopedia code identifying a chess opening by its initial move sequence (e.g. `A00`, `D30`). Used by the `openings` Pipeline source.
 _Avoid_: opening code
@@ -99,8 +103,16 @@ An entry in the SourceComposition that draws TrainingItems from an existing lock
 _Avoid_: subset reference, source subset
 
 **ExcludedSubsets**:
-A list of locked Subset IDs stored at the top level of the Subset config (`excludeSubsets: [id, ...]`). Any TrainingItem already present in any listed Subset is ineligible during sampling, regardless of which Source or SubsetRef would have produced it. Applied across all Sources and SubsetRefs during every fill and refill.
+A list of locked Subset IDs stored at the top level of the Subset config (`excludeSubsets: [id, ...]`). Any TrainingItem already present in any listed Subset is ineligible during sampling, regardless of which Source or SubsetRef would have produced it. Applied across all Sources and SubsetRefs during every Fill.
 _Avoid_: exclusion list, blocked subsets
+
+**Fill**:
+Sampling TrainingItems into an unlocked Subset according to its config until it reaches its target puzzle count. Fill only ever adds — it never removes or replaces TrainingItems already in the Subset. A Subset's config and its TrainingItems are independent: saving a changed config leaves the existing TrainingItems untouched, so they may no longer match the config.
+_Avoid_: refill, generate, regenerate
+
+**Clear**:
+Removing all TrainingItems from an unlocked Subset while keeping its config. The way to start over before a fresh Fill.
+_Avoid_: reset, wipe
 
 **Mixed-source Subset**:
 A Subset whose SourceComposition references more than one Source (e.g. 60% Lichess Tactics, 40% Scraped Positional). Within a single Run a user may encounter any source type. The solving loop, overview stats, and attempt history are source-agnostic; only the TrainingItem metadata display varies.

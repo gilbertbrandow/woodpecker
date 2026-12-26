@@ -102,11 +102,11 @@ def fill(subset_id: int) -> tuple[Response, int]:
     return jsonify({"filled": filled, "requested": requested}), 200
 
 
-@subsets_bp.post("/<int:subset_id>/refill")
+@subsets_bp.delete("/<int:subset_id>/puzzles")
 @login_required
-def refill(subset_id: int) -> tuple[Response, int]:
-    filled, needed = subset_svc.refill(subset_id, session["user_id"])
-    return jsonify({"filled": filled, "needed": needed}), 200
+def clear_puzzles(subset_id: int) -> tuple[Response, int]:
+    subset_svc.clear_puzzles(subset_id, session["user_id"])
+    return jsonify(), 204
 
 
 VALID_SORT_PARAMS = {"rating", "popularity", "nb_plays"}
@@ -127,6 +127,13 @@ def get_puzzles(subset_id: int) -> tuple[Response, int] | Response:
         return jsonify({"error": "order must be 'asc' or 'desc'"}), 400
     result = subset_svc.list_active_puzzles(subset_id, session["user_id"], page, sort, order)
     return jsonify(result)
+
+
+@subsets_bp.put("/<int:subset_id>/puzzles/<int:training_item_id>")
+@login_required
+def restore_puzzle(subset_id: int, training_item_id: int) -> tuple[Response, int]:
+    subset_svc.restore_puzzle(subset_id, training_item_id, session["user_id"])
+    return jsonify(), 204
 
 
 @subsets_bp.delete("/<int:subset_id>/puzzles/<int:training_item_id>")

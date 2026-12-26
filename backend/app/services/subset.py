@@ -1,3 +1,4 @@
+import copy
 import json
 import random
 from datetime import UTC, datetime
@@ -9,6 +10,7 @@ from app.exceptions import ConflictError, ForbiddenError, NotFoundError, Validat
 from app.extensions import db
 from app.models.schedule import Schedule
 from app.models.subset import Subset, SubsetTrainingItem
+from app.models.training_item import TrainingItem
 from app.models.user import User
 from app.services.training_item_content import _ply_from_fen, lichess_analysis_url
 from app.services.user_ref import user_ref, user_ref_from_row
@@ -17,6 +19,8 @@ from app.table_query import DateFilter, FilterList, Paginator, RangeFilter, Sort
 DEFAULT_RATING_MIN = 0
 DEFAULT_RATING_MAX = 9999
 RATING_BUCKET_SIZE = 50
+THEME_WEIGHT_EXCLUDED = 0.0
+THEME_WEIGHT_REQUIRED = 4.0
 PAGE_SIZE = 25
 VALID_SORT_COLUMNS: dict[str, str] = {
     "rating": "lt.rating",
@@ -24,6 +28,15 @@ VALID_SORT_COLUMNS: dict[str, str] = {
     "nb_plays": "lt.nb_plays",
 }
 VALID_SOURCES = {"LICHESS_TACTIC", "SCRAPED_POSITIONAL", "DECOY"}
+DEFAULT_SUBSET_CONFIG: dict[str, object] = {
+    "sources": [
+        {
+            "source": "LICHESS_TACTIC",
+            "percentage": 100,
+            "config": {"rating": {"min": 1800, "max": 2600, "mean": 2200, "sigma": 100}},
+        }
+    ]
+}
 
 
 def subset_status(subset: Subset) -> str:
@@ -167,11 +180,14 @@ def _sample_lichess_tactics(
     sigma: float | None = float(sigma_raw) if sigma_raw is not None else None  # type: ignore[arg-type]
 
     theme_weights_raw = config.get("themes") or {}
-    theme_weights_json = (
-        json.dumps({k: float(v) for k, v in theme_weights_raw.items()})  # type: ignore[union-attr]
+    theme_weights: dict[str, float] = (
+        {str(k): float(v) for k, v in theme_weights_raw.items()}  # type: ignore[arg-type]
         if isinstance(theme_weights_raw, dict)
-        else "{}"
+        else {}
     )
+    theme_weights_json = json.dumps(theme_weights)
+    excluded_themes = [name for name, w in theme_weights.items() if w <= THEME_WEIGHT_EXCLUDED]
+    required_themes = [name for name, w in theme_weights.items() if w >= THEME_WEIGHT_REQUIRED]
 
     openings_cfg = config.get("openings") or {}
     opening_items: list[str] = []
@@ -206,6 +222,23 @@ def _sample_lichess_tactics(
                       WHERE subset_id = :sid
                   )
                   AND (:excl_count = 0 OR ti.id != ALL(:excl_ids))
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM lichess_tactic_theme_links etl
+                      JOIN lichess_tactic_themes et ON et.id = etl.lichess_tactic_theme_id
+                      WHERE etl.lichess_tactic_id = p.id
+                        AND et.name = ANY(:excluded_themes)
+                  )
+                  AND (
+                      cardinality(CAST(:required_themes AS text[])) = 0
+                      OR EXISTS (
+                          SELECT 1
+                          FROM lichess_tactic_theme_links rtl
+                          JOIN lichess_tactic_themes rt ON rt.id = rtl.lichess_tactic_theme_id
+                          WHERE rtl.lichess_tactic_id = p.id
+                            AND rt.name = ANY(:required_themes)
+                      )
+                  )
             ),
             theme_scores AS (
                 SELECT ltl.lichess_tactic_id,
@@ -246,6 +279,8 @@ def _sample_lichess_tactics(
             "mu": mu,
             "sigma": sigma,
             "theme_weights": theme_weights_json,
+            "excluded_themes": excluded_themes,
+            "required_themes": required_themes,
             "opening_keys": opening_items,
             "opening_strength": opening_strength,
             "count": count,
@@ -558,7 +593,12 @@ def create_subset(user_id: int, name: str, puzzle_count: int) -> Subset:
         raise ValidationError("Name required", "Please provide a name for the subset.")
     if not (5 <= puzzle_count <= 1000):
         raise ValidationError("Invalid puzzle count", "The puzzle count must be between 5 and 1,000.")
-    subset = Subset(user_id=user_id, name=name, puzzle_count=puzzle_count)
+    subset = Subset(
+        user_id=user_id,
+        name=name,
+        puzzle_count=puzzle_count,
+        config=copy.deepcopy(DEFAULT_SUBSET_CONFIG),
+    )
     db.session.add(subset)
     db.session.commit()
     return subset
@@ -577,10 +617,6 @@ def save_config(
         raise ValidationError("Invalid puzzle count", "The puzzle count must be between 5 and 1,000.")
     _validate_config(config)
 
-    db.session.execute(
-        sa.delete(SubsetTrainingItem).where(SubsetTrainingItem.subset_id == subset_id)
-    )
-
     subset.puzzle_count = puzzle_count
     subset.config = config
     db.session.commit()
@@ -588,9 +624,7 @@ def save_config(
 
 
 def fill(subset_id: int, user_id: int) -> tuple[int, int]:
-    subset = _get_owned_subset(subset_id, user_id)
-    if subset.locked_at is not None:
-        raise ConflictError("Subset is locked", "This subset has been locked and can no longer be modified.")
+    subset = _get_owned_unlocked_subset(subset_id, user_id)
     if subset.config is None or subset.puzzle_count is None:
         raise ValidationError("Configuration required", "A configuration must be set before performing this action.")
 
@@ -601,40 +635,7 @@ def fill(subset_id: int, user_id: int) -> tuple[int, int]:
     if not sources and not subset_refs:
         raise ValidationError("Configuration required", "A configuration must be set before performing this action.")
 
-    db.session.execute(
-        sa.delete(SubsetTrainingItem).where(SubsetTrainingItem.subset_id == subset_id)
-    )
-
-    filled = _sample_and_insert(
-        subset_id=subset_id,
-        sources=sources,
-        count=subset.puzzle_count,
-        subset_refs=subset_refs,
-        exclude_subset_ids=exclude_subset_ids,
-    )
-    db.session.commit()
-    return filled, subset.puzzle_count
-
-
-def refill(subset_id: int, user_id: int) -> tuple[int, int]:
-    subset = _get_owned_subset(subset_id, user_id)
-    if subset.locked_at is not None:
-        raise ConflictError("Subset is locked", "This subset has been locked and can no longer be modified.")
-    if subset.config is None or subset.puzzle_count is None:
-        raise ValidationError("Configuration required", "A configuration must be set before performing this action.")
-
-    cfg = subset.config or {}
-    sources: list[dict] = cfg.get("sources", [])  # type: ignore[assignment]
-    subset_refs: list[dict] = cfg.get("subsetRefs", [])  # type: ignore[assignment]
-    exclude_subset_ids: list[int] = cfg.get("excludeSubsets", [])  # type: ignore[assignment]
-    if not sources and not subset_refs:
-        raise ValidationError("Configuration required", "A configuration must be set before performing this action.")
-
-    active_count: int = db.session.execute(
-        db.select(db.func.count()).where(SubsetTrainingItem.subset_id == subset_id)
-    ).scalar_one()
-
-    needed = subset.puzzle_count - active_count
+    needed = subset.puzzle_count - _active_count(subset_id)
     if needed <= 0:
         return 0, 0
 
@@ -647,6 +648,56 @@ def refill(subset_id: int, user_id: int) -> tuple[int, int]:
     )
     db.session.commit()
     return filled, needed
+
+
+def clear_puzzles(subset_id: int, user_id: int) -> None:
+    _get_owned_unlocked_subset(subset_id, user_id)
+    db.session.execute(
+        sa.delete(SubsetTrainingItem).where(SubsetTrainingItem.subset_id == subset_id)
+    )
+    db.session.commit()
+
+
+def restore_puzzle(subset_id: int, training_item_id: int, user_id: int) -> None:
+    _get_owned_unlocked_subset(subset_id, user_id)
+    training_item_exists = db.session.scalar(
+        sa.select(sa.func.count()).select_from(TrainingItem).where(TrainingItem.id == training_item_id)
+    )
+    if not training_item_exists:
+        raise NotFoundError("Puzzle not found", "The requested puzzle does not exist.")
+    already_present = db.session.scalar(
+        sa.select(sa.func.count()).where(
+            SubsetTrainingItem.subset_id == subset_id,
+            SubsetTrainingItem.training_item_id == training_item_id,
+        )
+    )
+    if already_present:
+        raise ConflictError("Puzzle already in subset", "This puzzle is already part of the subset.")
+
+    existing_max: int | None = db.session.scalar(
+        sa.select(sa.func.max(SubsetTrainingItem.position)).where(SubsetTrainingItem.subset_id == subset_id)
+    )
+    db.session.add(
+        SubsetTrainingItem(
+            subset_id=subset_id,
+            training_item_id=training_item_id,
+            position=(existing_max + 1) if existing_max is not None else 0,
+        )
+    )
+    db.session.commit()
+
+
+def _active_count(subset_id: int) -> int:
+    return db.session.execute(
+        db.select(db.func.count()).where(SubsetTrainingItem.subset_id == subset_id)
+    ).scalar_one()
+
+
+def _get_owned_unlocked_subset(subset_id: int, user_id: int) -> Subset:
+    subset = _get_owned_subset(subset_id, user_id)
+    if subset.locked_at is not None:
+        raise ConflictError("Subset is locked", "This subset has been locked and can no longer be modified.")
+    return subset
 
 
 def discard_puzzle(subset_id: int, training_item_id: int, user_id: int) -> None:
@@ -1252,6 +1303,10 @@ def list_subsets(
         sa.text(f"""
             SELECT sub.id, sub.name, sub.config,
                    COALESCE(sub.locked_puzzle_count, sub.puzzle_count) AS puzzle_count,
+                   (
+                       SELECT COUNT(*) FROM subset_training_items sti_count
+                       WHERE sti_count.subset_id = sub.id
+                   ) AS active_count,
                    sub.created_at, sub.locked_at,
                    u.id AS owner_id, u.display_name, u.avatar_url, u.last_seen_at, u.country_code,
                    CASE
@@ -1276,6 +1331,7 @@ def list_subsets(
             "name": row.name,
             "status": row.status,
             "puzzleCount": row.puzzle_count,
+            "activeCount": int(row.active_count),
             "config": row.config,
             "createdAt": row.created_at.isoformat(),
             "lockedAt": row.locked_at.isoformat() if row.locked_at else None,
