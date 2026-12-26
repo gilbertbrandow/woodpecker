@@ -13,7 +13,18 @@ from app.models.user import User
 from app.services.schedule_config import RunDefinition, ScheduleConfig
 from app.services.training_state import compute_training_state
 from app.services.user_ref import user_ref, user_ref_from_row
-from app.table_query import DateFilter, FilterList, Paginator
+from app.table_contract import (
+    SqlQuery,
+    TableContract,
+    TableQuery,
+    date_filter,
+    entity,
+    multi,
+    sql_column,
+    sql_search,
+    sql_sort,
+)
+from app.table_query import FilterList
 
 
 def _get_training(training_id: int) -> Training:
@@ -356,64 +367,94 @@ _COMPUTED_STATES = frozenset({
 })
 
 
-def list_all_trainings(
-    schedule_ids: FilterList | None = None,
-    subset_ids: FilterList | None = None,
-    user_ids: FilterList | None = None,
-    status: FilterList | None = None,
-    started_at: DateFilter | None = None,
-    completed_at: DateFilter | None = None,
-    search: str | None = None,
-    paginator: Paginator | None = None,
-    tz_str: str = "UTC",
-) -> dict[str, object]:
-    if paginator is None:
-        paginator = Paginator(page=1, page_size=20)
-    conditions: list[str] = []
-    params: dict[str, object] = {}
+_TRAINING_STATUSES: tuple[str, ...] = (
+    "not_started",
+    "active_run_on_track",
+    "active_run_ahead",
+    "active_run_behind",
+    "active_run_overdue",
+    "scheduled_break",
+    "overdue_to_start_next_run",
+    "completed",
+    "aborted",
+)
 
-    if schedule_ids is not None:
-        schedule_ids.apply(conditions, params, "t.schedule_id", prefix="sch")
-    if subset_ids is not None:
-        subset_ids.apply(conditions, params, "s.subset_id", prefix="ssid")
-    if user_ids is not None:
-        user_ids.apply(conditions, params, "t.user_id", prefix="uid")
-    if started_at is not None:
-        started_at.apply(conditions, params, "DATE(t.started_at)", prefix="sa")
-    if completed_at is not None:
-        completed_at.apply(conditions, params, "DATE(t.completed_at)", prefix="ca")
 
-    # Separate SQL-filterable statuses from computed ones that need Python resolution.
-    _status_values = status.str_values if status is not None else []
-    valid_sql_statuses = [s for s in _status_values if s in _SQL_FILTERABLE]
-    has_computed_filter = status is not None and any(s in _COMPUTED_STATES for s in _status_values)
+def _has_computed_status(value: FilterList) -> bool:
+    return any(v in _COMPUTED_STATES for v in value.str_values)
 
-    if status is not None and status.op == 'is_not':
-        if has_computed_filter:
-            # Computed states can't be safely negated in SQL — fetch all and filter in Python
-            pass
-        elif valid_sql_statuses:
-            parts = [f"({_SQL_FILTERABLE[s]})" for s in valid_sql_statuses]
-            conditions.append("NOT (" + " OR ".join(parts) + ")")
-    else:
-        if valid_sql_statuses or has_computed_filter:
-            parts = [f"({_SQL_FILTERABLE[s]})" for s in valid_sql_statuses]
-            if has_computed_filter:
-                parts.append(f"({_IN_PROGRESS_SQL})")
-            conditions.append("(" + " OR ".join(parts) + ")")
 
-    if search:
-        conditions.append("s.name ILIKE :search")
-        params["search"] = f"%{search}%"
+def _training_status_sql(q: SqlQuery, value: FilterList, key: str) -> SqlQuery:
+    sql_statuses = [s for s in value.str_values if s in _SQL_FILTERABLE]
+    computed = _has_computed_status(value)
+    if value.op == "is_not":
+        if not computed and sql_statuses:
+            q.conditions.append("NOT (" + " OR ".join(f"({_SQL_FILTERABLE[s]})" for s in sql_statuses) + ")")
+        return q
+    parts = [f"({_SQL_FILTERABLE[s]})" for s in sql_statuses]
+    if computed:
+        parts.append(f"({_IN_PROGRESS_SQL})")
+    if parts:
+        q.conditions.append("(" + " OR ".join(parts) + ")")
+    return q
 
-    where = ("WHERE " + " AND ".join(conditions)) if conditions else ""
 
-    # When computed states are in the filter (is or is_not), fetch all matching rows and
-    # paginate in Python — resolved counts need Python computation, and is_not can't safely
-    # negate the computed SQL pre-filter without excluding valid candidates.
-    needs_python_pagination = has_computed_filter
+def _training_state(row: dict[str, object]) -> object:
+    state = row["trainingState"]
+    return state.get("state") if isinstance(state, dict) else None
+
+
+def _training_status_rows(rows: list[dict[str, object]], value: FilterList) -> list[dict[str, object]]:
+    if not _has_computed_status(value):
+        return rows
+    requested = set(value.str_values)
+    if value.op == "is_not":
+        return [r for r in rows if _training_state(r) not in requested]
+    return [r for r in rows if _training_state(r) in requested]
+
+
+TRAININGS_TABLE: TableContract[SqlQuery] = TableContract(
+    name="trainings",
+    path="/training/all",
+    search=sql_search("s.name"),
+    filters={
+        "userId": entity(apply=sql_column("t.user_id")),
+        "subsetId": entity(apply=sql_column("s.subset_id")),
+        "scheduleId": entity(apply=sql_column("t.schedule_id")),
+        "status": multi(_TRAINING_STATUSES, apply=_training_status_sql, rows=_training_status_rows),
+        "startedAt": date_filter(apply=sql_column("DATE(t.started_at)")),
+        "completedAt": date_filter(
+            apply=sql_column("DATE(t.completed_at)"),
+            ops=("after", "before", "between", "not_between", "set", "not_set"),
+        ),
+    },
+    sorts={
+        "progress": sql_sort(
+            "base.completed_puzzles::float"
+            " / NULLIF(base.subset_puzzle_count * COALESCE(jsonb_array_length(base.config->'runs'), 0), 0)"
+        ),
+        "schedule": sql_sort("base.schedule_name"),
+        "subset": sql_sort("base.subset_name"),
+        "startedAt": sql_sort("base.started_at"),
+        "completedAt": sql_sort("base.completed_at"),
+    },
+    default_sort=("startedAt", "desc"),
+    params={"tz": "str"},
+)
+
+
+def list_all_trainings(tq: TableQuery[SqlQuery]) -> dict[str, object]:
+    paginator = tq.paginator
+    tz_param = tq.param("tz")
+    tz_str = tz_param if isinstance(tz_param, str) else "UTC"
+    query = tq.apply(SqlQuery())
+    params = query.params
+    where = query.where
+    status = tq.filter_value("status")
+    needs_python_pagination = isinstance(status, FilterList) and _has_computed_status(status)
 
     select_sql = f"""
+        SELECT * FROM (
         SELECT t.id, t.schedule_id, t.user_id,
                t.started_at, t.completed_at, t.aborted_at,
                s.name AS schedule_name, s.subset_id, s.config,
@@ -450,7 +491,8 @@ def list_all_trainings(
         JOIN subsets sub ON sub.id = s.subset_id
         JOIN users u ON u.id = t.user_id
         {where}
-        ORDER BY t.started_at DESC
+        ) base
+        ORDER BY {query.order_by}, base.id DESC
     """
 
     if needs_python_pagination:
@@ -576,12 +618,8 @@ def list_all_trainings(
             "user": user_ref_from_row(int(row.user_id), row.display_name, row.avatar_url, row.last_seen_at, row.country_code),
         })
 
-    if needs_python_pagination and status is not None:
-        requested_states = set(status.str_values)
-        if status.op == 'is_not':
-            items = [i for i in items if i["trainingState"]["state"] not in requested_states]  # type: ignore[index]
-        else:
-            items = [i for i in items if i["trainingState"]["state"] in requested_states]  # type: ignore[index]
+    items = tq.apply_rows(items)
+    if needs_python_pagination:
         total = len(items)
         start = (paginator.page - 1) * paginator.page_size
         items = items[start : start + paginator.page_size]

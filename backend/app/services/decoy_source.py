@@ -1,4 +1,5 @@
-from sqlalchemy import func, select
+
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import selectinload
 
 from app.extensions import db
@@ -12,7 +13,8 @@ from app.models.source_import_run import (
     SourceImportStatus,
 )
 from app.services.training_item_content import _serialize_game, lichess_analysis_url
-from app.table_query import FilterList, Paginator
+from app.table_contract import OrmQuery, TableContract, TableQuery, entity, orm_sort
+from app.table_query import FilterList
 
 
 def _serialize_puzzle(dp: DecoyPuzzle) -> dict:
@@ -41,38 +43,40 @@ def _serialize_puzzle(dp: DecoyPuzzle) -> dict:
     }
 
 
-def list_items(paginator: Paginator, opening: FilterList) -> dict:
-    conditions = []
-
-    opening_name = opening.str_values[0] if opening.str_values else None
-    if opening_name:
-        opening_id_subq = (
-            select(Opening.id)
-            .where(Opening.name == opening_name)
-            .scalar_subquery()
+def _apply_opening(stmt: OrmQuery, opening: FilterList, key: str) -> OrmQuery:
+    opening_ids = select(Opening.id).where(Opening.name.in_(opening.str_values))
+    if opening.op == "is_not":
+        return stmt.where(
+            or_(SourceGame.opening_id.is_(None), SourceGame.opening_id.not_in(opening_ids))
         )
-        conditions.append(SourceGame.opening_id == opening_id_subq)
+    return stmt.where(SourceGame.opening_id.in_(opening_ids))
 
-    base_q = (
-        select(DecoyPuzzle)
-        .join(SourceGame, SourceGame.id == DecoyPuzzle.game_id, isouter=True)
-        .where(*conditions)
+
+DECOY_TABLE: TableContract[OrmQuery] = TableContract(
+    name="decoyItems",
+    path="/sources/decoys/items",
+    filters={"opening": entity(apply=_apply_opening, value_type="str")},
+    sorts={"id": orm_sort(DecoyPuzzle.id)},
+    default_sort=("id", "asc"),
+)
+
+
+def list_items(tq: TableQuery[OrmQuery]) -> dict[str, object]:
+    paginator = tq.paginator
+    stmt = tq.apply(
+        select(DecoyPuzzle).join(SourceGame, SourceGame.id == DecoyPuzzle.game_id, isouter=True)
     )
-
     total: int = db.session.execute(
-        select(func.count()).select_from(base_q.subquery())
+        select(func.count()).select_from(stmt.order_by(None).subquery())
     ).scalar_one()
 
-    offset = (paginator.page - 1) * paginator.page_size
     puzzles = list(
         db.session.execute(
-            base_q
-            .options(
+            stmt.options(
                 selectinload(DecoyPuzzle.game).selectinload(SourceGame.opening),
             )
-            .order_by(DecoyPuzzle.id)
             .limit(paginator.page_size)
-            .offset(offset)
+            .offset((paginator.page - 1) * paginator.page_size)
         ).scalars()
     )
 

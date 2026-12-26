@@ -9,9 +9,9 @@ from app.decorators import admin_required
 from app.exceptions import ConflictError, NotFoundError
 from app.extensions import db
 from app.models.user import User, WaitlistEntry, WhitelistEntry
-from app.services import waitlist_service
-from app.services.user_ref import user_ref
-from app.table_query import TableQuery
+from app.services import user as user_svc
+from app.services import waitlist_service, whitelist_service
+from app.table_contract import TableQuery
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
 
@@ -39,67 +39,13 @@ def get_stats() -> Response:
 @admin_bp.get("/users")
 @admin_required
 def list_users() -> Response:
-    tq = TableQuery(request)
-    role = tq.str_filter("role")
-    created_at = tq.date_filter("createdAt")
-    last_login_at = tq.date_filter("lastLoginAt")
-    last_seen_at = tq.date_filter("lastSeenAt")
-
-    query = sa.select(User)
-    if tq.q:
-        query = query.where(User.lichess_username.ilike(f"%{tq.q.lower()}%"))
-
-    if role.str_values:
-        valid = set(role.str_values) & {'admin', 'default'}
-        if valid:
-            role_bools = [v == 'admin' for v in valid]
-            if role.op == 'is_not':
-                query = query.where(User.is_superadmin.not_in(role_bools))
-            else:
-                query = query.where(User.is_superadmin.in_(role_bools))
-
-    query = created_at.apply_orm(query, User.created_at)
-    query = last_login_at.apply_orm(query, User.last_login_at)
-    query = last_seen_at.apply_orm(query, User.last_seen_at)
-
-    total = db.session.scalar(
-        sa.select(sa.func.count()).select_from(query.subquery())
-    ) or 0
-
-    users = db.session.scalars(
-        query.order_by(User.created_at.desc())
-        .offset((tq.page - 1) * tq.page_size)
-        .limit(tq.page_size)
-    ).all()
-
-    return jsonify({
-        "items": [
-            {
-                **user_ref(u),
-                "lichessUsername": u.lichess_username,
-                "createdAt": u.created_at.isoformat(),
-                "lastLoginAt": u.last_login_at.isoformat() if u.last_login_at else None,
-                "lastSeenAt": u.last_seen_at.isoformat() if u.last_seen_at else None,
-                "isSuperAdmin": u.is_superadmin,
-            }
-            for u in users
-        ],
-        "total": total,
-    })
+    return jsonify(user_svc.list_admin_users(TableQuery(request, user_svc.ADMIN_USERS_TABLE)))
 
 
 @admin_bp.get("/waitlist")
 @admin_required
 def list_waitlist() -> Response:
-    tq = TableQuery(request)
-    return jsonify(waitlist_service.list_waitlist(
-        page=tq.page,
-        page_size=tq.page_size,
-        search=tq.q,
-        status=tq.str_filter("status"),
-        created_at=tq.date_filter("createdAt"),
-        updated_at=tq.date_filter("updatedAt"),
-    ))
+    return jsonify(waitlist_service.list_waitlist(TableQuery(request, waitlist_service.WAITLIST_TABLE)))
 
 
 @admin_bp.delete("/waitlist/<string:username>")
@@ -120,54 +66,7 @@ def delete_waitlist(username: str) -> tuple[str, int]:
 @admin_bp.get("/whitelist")
 @admin_required
 def list_whitelist() -> Response:
-    tq = TableQuery(request)
-    status = tq.str_filter("status")
-    created_at = tq.date_filter("createdAt")
-
-    query = sa.select(WhitelistEntry)
-    if tq.q:
-        query = query.where(WhitelistEntry.lichess_username.ilike(f"%{tq.q.lower()}%"))
-
-    if status.str_values:
-        selected = set(status.str_values) & {'registered', 'pending'}
-        if selected and selected != {'registered', 'pending'}:
-            in_users = WhitelistEntry.lichess_username.in_(
-                sa.select(User.lichess_username)
-            )
-            want_registered = 'registered' in selected
-            cond = in_users if want_registered else ~in_users
-            if status.op == 'is_not':
-                cond = ~cond
-            query = query.where(cond)
-
-    query = created_at.apply_orm(query, WhitelistEntry.created_at)
-
-    total = db.session.scalar(
-        sa.select(sa.func.count()).select_from(query.subquery())
-    ) or 0
-
-    entries = db.session.scalars(
-        query.order_by(WhitelistEntry.created_at.desc())
-        .offset((tq.page - 1) * tq.page_size)
-        .limit(tq.page_size)
-    ).all()
-
-    registered_usernames: set[str] = set(
-        db.session.scalars(sa.select(User.lichess_username)).all()
-    )
-
-    return jsonify({
-        "items": [
-            {
-                "id": e.id,
-                "lichessUsername": e.lichess_username,
-                "createdAt": e.created_at.isoformat(),
-                "isRegistered": e.lichess_username in registered_usernames,
-            }
-            for e in entries
-        ],
-        "total": total,
-    })
+    return jsonify(whitelist_service.list_whitelist(TableQuery(request, whitelist_service.WHITELIST_TABLE)))
 
 
 @admin_bp.post("/whitelist")

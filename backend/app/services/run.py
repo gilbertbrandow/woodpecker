@@ -29,7 +29,17 @@ from app.services.training_item_content import (
     get_content_batch,
 )
 from app.services.user_ref import user_ref
-from app.table_query import DateFilter, FilterList, Paginator, RangeFilter
+from app.table_contract import (
+    RANGE_OPS,
+    SqlQuery,
+    TableContract,
+    TableQuery,
+    multi,
+    range_filter,
+    sql_column,
+    sql_sort,
+)
+from app.table_query import DateFilter, FilterList, Paginator
 
 
 def _get_run(run_id: int) -> Run:
@@ -1096,16 +1106,25 @@ def continue_run(run_id: int, user_id: int) -> dict[str, object]:
     }
 
 
-def list_run_puzzles(
-    run_id: int,
-    paginator: Paginator | None = None,
-    source_type: FilterList | None = None,
-    position_status: FilterList | None = None,
-    time_ms: RangeFilter | None = None,
-    rating: RangeFilter | None = None,
-) -> dict[str, object]:
-    if paginator is None:
-        paginator = Paginator(page=1, page_size=25)
+RUN_TRAINING_ITEMS_TABLE: TableContract[SqlQuery] = TableContract(
+    name="runTrainingItems",
+    path="/runs/<int:run_id>/training-items",
+    filters={
+        "sourceType": multi(["LICHESS_TACTIC", "SCRAPED_POSITIONAL", "DECOY"], apply=sql_column("source_type")),
+        "positionStatus": multi(
+            ["not_started", "in_progress", "solved", "solved_with_retries", "failed"],
+            apply=sql_column("position_status"),
+        ),
+        "timeMs": range_filter(apply=sql_column("time_ms", as_int=True), ops=RANGE_OPS),
+        "rating": range_filter(apply=sql_column("COALESCE(lichess_rating, min_rating)", as_int=True)),
+    },
+    sorts={"position": sql_sort("position")},
+    default_sort=("position", "asc"),
+)
+
+
+def list_run_puzzles(run_id: int, tq: TableQuery[SqlQuery]) -> dict[str, object]:
+    paginator = tq.paginator
     run = _get_run(run_id)
     _, config = _get_schedule_config(run)
     total_queue = config.total_queue
@@ -1161,22 +1180,12 @@ def list_run_puzzles(
         )
     """
 
-    conditions: list[str] = []
-    params: dict[str, object] = {"run_id": run_id, "total_queue": total_queue}
-
-    if source_type is not None:
-        source_type.apply(conditions, params, "source_type", "st")
-    if position_status is not None:
-        position_status.apply(conditions, params, "position_status", "ps")
-    if time_ms is not None:
-        time_ms.apply(conditions, params, "time_ms", "tms", as_int=True)
-    if rating is not None:
-        rating.apply(conditions, params, "COALESCE(lichess_rating, min_rating)", "rat", as_int=True)
-
-    where_sql = ("WHERE " + " AND ".join(conditions)) if conditions else ""
+    query = tq.apply(SqlQuery(params={"run_id": run_id, "total_queue": total_queue}))
+    params = query.params
+    where_sql = query.where
 
     rows = db.session.execute(
-        sa.text(f"{cte_sql} SELECT *, COUNT(*) OVER() AS total_count FROM base {where_sql} ORDER BY position LIMIT :page_limit OFFSET :page_offset"),
+        sa.text(f"{cte_sql} SELECT *, COUNT(*) OVER() AS total_count FROM base {where_sql} ORDER BY {query.order_by}, run_training_item_id LIMIT :page_limit OFFSET :page_offset"),
         {**params, **paginator.params},
     ).all()
 

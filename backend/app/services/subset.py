@@ -14,7 +14,19 @@ from app.models.training_item import TrainingItem
 from app.models.user import User
 from app.services.training_item_content import _ply_from_fen, lichess_analysis_url
 from app.services.user_ref import user_ref, user_ref_from_row
-from app.table_query import DateFilter, FilterList, Paginator, RangeFilter, SortParam
+from app.table_contract import (
+    SqlQuery,
+    TableContract,
+    TableQuery,
+    date_filter,
+    entity,
+    multi,
+    range_filter,
+    sql_column,
+    sql_search,
+    sql_sort,
+    sql_status,
+)
 
 DEFAULT_RATING_MIN = 0
 DEFAULT_RATING_MAX = 9999
@@ -1328,43 +1340,41 @@ _SUBSET_STATUS_SQL: dict[str, str] = {
 }
 
 
-def list_subsets(
-    user_id: int,
-    locked_only: bool = False,
-    status: FilterList | None = None,
-    search: str | None = None,
-    paginator: Paginator | None = None,
-    user_ids: FilterList | None = None,
-    date: DateFilter | None = None,
-    puzzle_count: RangeFilter | None = None,
-) -> dict[str, object]:
-    if paginator is None:
-        paginator = Paginator(page=1, page_size=20)
+SUBSETS_TABLE: TableContract[SqlQuery] = TableContract(
+    name="subsets",
+    path="/subsets",
+    search=sql_search("sub.name"),
+    filters={
+        "userId": entity(apply=sql_column("sub.user_id")),
+        "status": multi(["draft", "filled", "locked"], apply=sql_status(_SUBSET_STATUS_SQL)),
+        "date": date_filter(apply=sql_column("DATE(COALESCE(sub.locked_at, sub.created_at))")),
+        "puzzleCount": range_filter(apply=sql_column("COALESCE(sub.locked_puzzle_count, sub.puzzle_count)", as_int=True)),
+    },
+    sorts={
+        "name": sql_sort("sub.name"),
+        "puzzleCount": sql_sort("COALESCE(sub.locked_puzzle_count, sub.puzzle_count)"),
+        "date": sql_sort("COALESCE(sub.locked_at, sub.created_at)"),
+    },
+    default_sort=("date", "desc"),
+    params={"locked": "bool"},
+)
+
+
+def list_subsets(user_id: int, tq: TableQuery[SqlQuery]) -> dict[str, object]:
+    locked_only = tq.flag("locked")
+    paginator = tq.paginator
     if locked_only:
         access_clause = "sub.locked_at IS NOT NULL"
     else:
         access_clause = "(sub.user_id = :uid OR (sub.locked_at IS NOT NULL AND sub.user_id != :uid))"
 
-    params: dict[str, object] = {"uid": user_id}
-    conditions: list[str] = [access_clause]
+    query = tq.apply(SqlQuery(conditions=[access_clause], params={"uid": user_id}))
+    params = query.params
 
-    if search:
-        conditions.append("sub.name ILIKE :search")
-        params["search"] = f"%{search}%"
-    if user_ids is not None:
-        user_ids.apply(conditions, params, "sub.user_id", prefix="uid")
-    if date is not None:
-        date.apply(conditions, params, "DATE(COALESCE(sub.locked_at, sub.created_at))", prefix="date")
-    if puzzle_count is not None:
-        puzzle_count.apply(conditions, params, "COALESCE(sub.locked_puzzle_count, sub.puzzle_count)", prefix="pc", as_int=True)
-    if status is not None and not locked_only:
-        status.apply_status(conditions, _SUBSET_STATUS_SQL)
-
-    where_sql = "WHERE " + " AND ".join(conditions)
     base_sql = f"""
         FROM subsets sub
         JOIN users u ON u.id = sub.user_id
-        {where_sql}
+        {query.where}
     """
 
     if locked_only:
@@ -1406,7 +1416,7 @@ def list_subsets(
                        ELSE 'draft'
                    END AS status{has_trained_col}
             {base_sql}
-            ORDER BY sub.created_at DESC
+            ORDER BY {query.order_by}, sub.id DESC
             {limit_clause}
         """),
         params,
@@ -1436,27 +1446,28 @@ def list_subsets(
     return {"items": items, "total": total if total is not None else len(items)}
 
 
-def list_subset_runs(
-    subset_id: int,
-    paginator: Paginator,
-    user_ids: FilterList | None = None,
-    schedule_ids: FilterList | None = None,
-    search: str | None = None,
-    sort: SortParam | None = None,
-) -> dict[str, object]:
-    params: dict[str, object] = {"subset_id": subset_id}
-    conditions: list[str] = ["s.subset_id = :subset_id", "r.aborted_at IS NULL"]
+SUBSET_RUNS_TABLE: TableContract[SqlQuery] = TableContract(
+    name="subsetRuns",
+    path="/subsets/<int:subset_id>/runs",
+    search=sql_search("u.display_name", "s.name"),
+    filters={
+        "userId": entity(apply=sql_column("t.user_id")),
+        "scheduleId": entity(apply=sql_column("t.schedule_id")),
+    },
+    sorts={"startedAt": sql_sort("r.started_at")},
+    default_sort=("startedAt", "desc"),
+)
 
-    if search:
-        conditions.append("(u.display_name ILIKE :search OR s.name ILIKE :search)")
-        params["search"] = f"%{search}%"
-    if user_ids is not None:
-        user_ids.apply(conditions, params, "t.user_id", prefix="uid")
-    if schedule_ids is not None:
-        schedule_ids.apply(conditions, params, "t.schedule_id", prefix="sid")
 
-    where_sql = "WHERE " + " AND ".join(conditions)
-    order_by = sort.order_by_clause() if sort else "r.started_at DESC NULLS LAST"
+def list_subset_runs(subset_id: int, tq: TableQuery[SqlQuery]) -> dict[str, object]:
+    paginator = tq.paginator
+    query = tq.apply(SqlQuery(
+        conditions=["s.subset_id = :subset_id", "r.aborted_at IS NULL"],
+        params={"subset_id": subset_id},
+    ))
+    params = query.params
+    where_sql = query.where
+    order_by = f"{query.order_by}, r.id DESC"
 
     count_sql = f"""
         SELECT COUNT(*)

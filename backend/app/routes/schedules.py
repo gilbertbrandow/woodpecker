@@ -8,7 +8,7 @@ from app.models.schedule import Schedule
 from app.models.user import User
 from app.services import schedule as schedule_svc
 from app.services import training as training_svc
-from app.table_query import TableQuery
+from app.table_contract import TableQuery
 
 schedules_bp = Blueprint("schedules", __name__, url_prefix="/schedules")
 
@@ -65,19 +65,8 @@ def create_schedule() -> tuple[Response, int]:
 @schedules_bp.get("")
 @login_required
 def list_schedules() -> Response:
-    q = TableQuery(request)
-    result = schedule_svc.list_schedules(
-        session["user_id"],
-        subset_ids=q.int_filter("subsetId"),
-        locked_only=q.flag("locked"),
-        status=q.str_filter("status"),
-        search=q.q,
-        paginator=q.paginator,
-        user_ids=q.int_filter("userId"),
-        date=q.date_filter("date"),
-        run_count=q.range_filter("runCount"),
-        puzzle_count=q.range_filter("puzzleCount"),
-    )
+    tq = TableQuery(request, schedule_svc.SCHEDULES_TABLE)
+    result = schedule_svc.list_schedules(session["user_id"], tq)
     return jsonify(result)
 
 

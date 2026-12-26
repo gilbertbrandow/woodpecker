@@ -10,7 +10,19 @@ from app.models.subset import Subset
 from app.models.user import User
 from app.services.schedule_config import ScheduleConfig
 from app.services.user_ref import user_ref, user_ref_from_row
-from app.table_query import DateFilter, FilterList, Paginator, RangeFilter
+from app.table_contract import (
+    SqlQuery,
+    TableContract,
+    TableQuery,
+    date_filter,
+    entity,
+    multi,
+    range_filter,
+    sql_column,
+    sql_search,
+    sql_sort,
+    sql_status,
+)
 
 DEFAULT_CONFIG: dict[str, object] = {
     "runs": [
@@ -193,45 +205,48 @@ _SCHEDULE_STATUS_SQL: dict[str, str] = {
 }
 
 
-def list_schedules(
-    user_id: int,
-    subset_ids: FilterList | None = None,
-    locked_only: bool = False,
-    status: FilterList | None = None,
-    search: str | None = None,
-    paginator: Paginator | None = None,
-    user_ids: FilterList | None = None,
-    date: DateFilter | None = None,
-    run_count: RangeFilter | None = None,
-    puzzle_count: RangeFilter | None = None,
-) -> dict[str, object]:
-    if paginator is None:
-        paginator = Paginator(page=1, page_size=20)
+_SCHEDULE_RUN_COUNT_SQL = "COALESCE(jsonb_array_length(s.config->'runs'), 0)"
+_SCHEDULE_PUZZLE_COUNT_SQL = "COALESCE(sub.locked_puzzle_count, sub.puzzle_count)"
+_SCHEDULE_TOTAL_HOURS_SQL = (
+    "(SELECT COALESCE(SUM(COALESCE((run->>'target_hours')::int, 0) + COALESCE((run->>'break_after_hours')::int, 0)), 0)"
+    " FROM jsonb_array_elements(CASE WHEN jsonb_typeof(s.config->'runs') = 'array' THEN s.config->'runs' ELSE '[]'::jsonb END) AS run)"
+)
+
+SCHEDULES_TABLE: TableContract[SqlQuery] = TableContract(
+    name="schedules",
+    path="/schedules",
+    search=sql_search("s.name"),
+    filters={
+        "userId": entity(apply=sql_column("s.user_id")),
+        "subsetId": entity(apply=sql_column("s.subset_id")),
+        "status": multi(["draft", "locked"], apply=sql_status(_SCHEDULE_STATUS_SQL)),
+        "date": date_filter(apply=sql_column("DATE(COALESCE(s.locked_at, s.created_at))")),
+        "runCount": range_filter(apply=sql_column(_SCHEDULE_RUN_COUNT_SQL, as_int=True)),
+        "puzzleCount": range_filter(apply=sql_column(_SCHEDULE_PUZZLE_COUNT_SQL, as_int=True)),
+    },
+    sorts={
+        "name": sql_sort("s.name"),
+        "subsetPuzzleCount": sql_sort(_SCHEDULE_PUZZLE_COUNT_SQL),
+        "runCount": sql_sort(_SCHEDULE_RUN_COUNT_SQL),
+        "totalHours": sql_sort(_SCHEDULE_TOTAL_HOURS_SQL),
+        "date": sql_sort("COALESCE(s.locked_at, s.created_at)"),
+    },
+    default_sort=("date", "desc"),
+    params={"locked": "bool"},
+)
+
+
+def list_schedules(user_id: int, tq: TableQuery[SqlQuery]) -> dict[str, object]:
+    locked_only = tq.flag("locked")
+    paginator = tq.paginator
     if locked_only:
         access_clause = "s.locked_at IS NOT NULL"
     else:
         access_clause = "(s.locked_at IS NOT NULL OR s.user_id = :uid)"
 
-    params: dict[str, object] = {"uid": user_id}
-    conditions: list[str] = [access_clause]
-
-    if subset_ids is not None:
-        subset_ids.apply(conditions, params, "s.subset_id", prefix="ssid")
-    if search:
-        conditions.append("s.name ILIKE :search")
-        params["search"] = f"%{search}%"
-    if user_ids is not None:
-        user_ids.apply(conditions, params, "s.user_id", prefix="uid")
-    if status is not None and not locked_only:
-        status.apply_status(conditions, _SCHEDULE_STATUS_SQL)
-    if date is not None:
-        date.apply(conditions, params, "DATE(COALESCE(s.locked_at, s.created_at))", prefix="date")
-    if run_count is not None:
-        run_count.apply(conditions, params, "COALESCE(jsonb_array_length(s.config->'runs'), 0)", prefix="rc", as_int=True)
-    if puzzle_count is not None:
-        puzzle_count.apply(conditions, params, "COALESCE(sub.locked_puzzle_count, sub.puzzle_count)", prefix="pc", as_int=True)
-
-    where_sql = "WHERE " + " AND ".join(conditions)
+    query = tq.apply(SqlQuery(conditions=[access_clause], params={"uid": user_id}))
+    params = query.params
+    where_sql = query.where
     base_sql = f"""
         FROM schedules s
         JOIN users u ON u.id = s.user_id
@@ -255,7 +270,7 @@ def list_schedules(
                    sub.name AS subset_name,
                    COALESCE(sub.locked_puzzle_count, sub.puzzle_count) AS subset_puzzle_count
             {base_sql}
-            ORDER BY s.created_at DESC
+            ORDER BY {query.order_by}, s.id DESC
             {limit_clause}
         """),
         params,

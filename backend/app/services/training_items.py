@@ -15,34 +15,18 @@ from app.services.chess_board import build_pgn, compute_attempt_board
 from app.services.schedule_config import ScheduleConfig
 from app.services.training_item_content import get_content
 from app.services.user_ref import user_ref
-from app.table_query import FilterList, Paginator, RangeFilter
-
-
-def _range_matches(f: RangeFilter, value: float | None) -> bool:
-    if not f.is_set:
-        return True
-    if f.op == 'set':
-        return value is not None
-    if f.op == 'not_set':
-        return value is None
-    if value is None or f.from_val is None:
-        return False
-    if f.op == 'is':
-        return value == f.from_val
-    if f.op == 'is_not':
-        return value != f.from_val
-    if f.op == 'gt':
-        return value > f.from_val
-    if f.op == 'gte':
-        return value >= f.from_val
-    if f.op == 'lt':
-        return value < f.from_val
-    if f.op == 'lte':
-        return value <= f.from_val
-    if f.op in ('between', 'not_between') and f.to_val is not None:
-        inside = f.from_val <= value <= f.to_val
-        return not inside if f.op == 'not_between' else inside
-    return True
+from app.table_contract import (
+    OrmQuery,
+    TableContract,
+    TableQuery,
+    entity,
+    multi,
+    orm_column,
+    range_filter,
+    row_in,
+    row_range,
+    row_sort,
+)
 
 
 def _require_own_attempt(training_item_id: int, user_id: int) -> None:
@@ -66,24 +50,32 @@ def _require_own_attempt(training_item_id: int, user_id: int) -> None:
         )
 
 
-def get_attempt_history(
-    training_item_id: int,
-    user_id: int,
-    paginator: Paginator | None = None,
-    user_ids: FilterList | None = None,
-    result: FilterList | None = None,
-    schedule_ids: FilterList | None = None,
-    subset_ids: FilterList | None = None,
-    run_number: RangeFilter | None = None,
-    try_number: RangeFilter | None = None,
-    time_spent_ms: RangeFilter | None = None,
-) -> dict[str, object]:
-    if paginator is None:
-        paginator = Paginator(page=1, page_size=20)
+ATTEMPT_HISTORY_TABLE: TableContract[OrmQuery] = TableContract(
+    name="attemptHistory",
+    path="/training-items/<int:training_item_id>/attempt-history",
+    filters={
+        "userId": entity(apply=orm_column(Training.user_id)),
+        "scheduleId": entity(apply=orm_column(Schedule.id)),
+        "subsetId": entity(apply=orm_column(Subset.id)),
+        "result": multi(["solved", "failed"], rows=row_in(lambda r: r["result"])),
+        "runNumber": range_filter(rows=row_range(lambda r: cast(int, r["runIndex"]) + 1)),
+        "tryNumber": range_filter(rows=row_range(lambda r: cast(int, r["tryNumber"]))),
+        "timeSpentMs": range_filter(rows=row_range(lambda r: cast("int | None", r["timeSpentMs"]))),
+    },
+    sorts={
+        "runLabel": row_sort(lambda r: r["runIndex"]),
+        "timeSpentMs": row_sort(lambda r: r["timeSpentMs"]),
+        "startedAt": row_sort(lambda r: r["_started_at"]),
+    },
+    default_sort=("startedAt", "desc"),
+)
+
+
+def get_attempt_history(training_item_id: int, user_id: int, tq: TableQuery[OrmQuery]) -> dict[str, object]:
+    paginator = tq.paginator
     _require_own_attempt(training_item_id, user_id)
 
-    # Single join query — replaces N×4 individual session.get() calls.
-    context_stmt = (
+    context_stmt = tq.apply(
         sa.select(RunTrainingItem, Run, Training, User, Schedule, Subset)
         .join(Run, RunTrainingItem.run_id == Run.id)
         .join(Training, Run.training_id == Training.id)
@@ -92,15 +84,10 @@ def get_attempt_history(
         .join(Subset, Schedule.subset_id == Subset.id)
         .where(RunTrainingItem.training_item_id == training_item_id)
     )
-    if user_ids is not None:
-        context_stmt = user_ids.apply_orm(context_stmt, Training.user_id)
-    if schedule_ids is not None:
-        context_stmt = schedule_ids.apply_orm(context_stmt, Schedule.id)
-    if subset_ids is not None:
-        context_stmt = subset_ids.apply_orm(context_stmt, Subset.id)
 
     context_rows = db.session.execute(context_stmt).all()
     if not context_rows:
+        tq.apply_rows([])
         return {"attempts": [], "total": 0}
 
     # Batch-load all non-in-progress attempts for the matched RunTrainingItems.
@@ -129,20 +116,7 @@ def get_attempt_history(
         total_queue = config.total_queue
 
         sorted_attempts = sorted(attempts_by_rp.get(rp.id, []), key=lambda a: a.try_number)
-        run_num = run.run_index + 1
         for a in sorted_attempts:
-            if result is not None and result.str_values:
-                matches = a.status in result.str_values
-                if result.op == 'is_not':
-                    matches = not matches
-                if not matches:
-                    continue
-            if run_number is not None and run_number.is_set and not _range_matches(run_number, run_num):
-                continue
-            if try_number is not None and try_number.is_set and not _range_matches(try_number, a.try_number):
-                continue
-            if time_spent_ms is not None and time_spent_ms.is_set and not _range_matches(time_spent_ms, a.time_spent_ms):
-                continue
             type_data = attempt_type_fields(sorted_attempts, a.try_number, total_queue)
             rows.append({
                 "attemptId": a.id,
@@ -161,7 +135,7 @@ def get_attempt_history(
                 "_started_at": a.started_at,
             })
 
-    rows.sort(key=lambda r: cast(datetime, r["_started_at"]), reverse=True)
+    rows = tq.apply_rows(rows)
     total = len(rows)
     start = (paginator.page - 1) * paginator.page_size
     page_rows = rows[start : start + paginator.page_size]

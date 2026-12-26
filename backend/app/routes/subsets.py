@@ -4,7 +4,7 @@ from app.decorators import login_required
 from app.extensions import db
 from app.models.user import User
 from app.services import subset as subset_svc
-from app.table_query import TableQuery
+from app.table_contract import TableQuery
 
 subsets_bp = Blueprint("subsets", __name__, url_prefix="/subsets")
 
@@ -34,18 +34,8 @@ def create_subset() -> tuple[Response, int]:
 @subsets_bp.get("")
 @login_required
 def list_subsets() -> Response:
-    q = TableQuery(request)
-    result = subset_svc.list_subsets(
-        session["user_id"],
-        locked_only=q.flag("locked"),
-        status=q.str_filter("status"),
-        search=q.q,
-        paginator=q.paginator,
-        user_ids=q.int_filter("userId"),
-        date=q.date_filter("date"),
-        puzzle_count=q.range_filter("puzzleCount"),
-    )
-    return jsonify(result)
+    tq = TableQuery(request, subset_svc.SUBSETS_TABLE)
+    return jsonify(subset_svc.list_subsets(session["user_id"], tq))
 
 
 @subsets_bp.get("/<int:subset_id>")
@@ -129,17 +119,8 @@ def discard_puzzle(subset_id: int, training_item_id: int) -> tuple[Response, int
 @subsets_bp.get("/<int:subset_id>/runs")
 @login_required
 def list_subset_runs(subset_id: int) -> tuple[Response, int] | Response:
-    q = TableQuery(request)
-    sort = q.sort_param({"startedAt": "r.started_at"})
-    result = subset_svc.list_subset_runs(
-        subset_id,
-        paginator=q.paginator,
-        user_ids=q.int_filter("userId"),
-        schedule_ids=q.int_filter("scheduleId"),
-        search=q.q,
-        sort=sort,
-    )
-    return jsonify(result)
+    tq = TableQuery(request, subset_svc.SUBSET_RUNS_TABLE)
+    return jsonify(subset_svc.list_subset_runs(subset_id, tq))
 
 
 @subsets_bp.get("/<int:subset_id>/stats")

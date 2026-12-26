@@ -1,6 +1,7 @@
 import json
 import time
 from datetime import UTC
+from pathlib import Path
 from urllib.parse import urlsplit
 
 import chess
@@ -9,8 +10,32 @@ import requests
 import sqlalchemy as sa
 from flask import Flask
 
+TABLE_CONTRACTS_TS = Path(__file__).resolve().parents[2] / "frontend" / "src" / "generated" / "tableContracts.ts"
+
+
+def _register_table_contract_commands(app: Flask) -> None:
+    @app.cli.command("table-contracts-export")
+    @click.option("--check", is_flag=True, help="Fail if the generated file is out of date instead of writing it")
+    def table_contracts_export(check: bool) -> None:
+        from app.table_contract import render_typescript
+
+        rendered = render_typescript()
+        current = TABLE_CONTRACTS_TS.read_text() if TABLE_CONTRACTS_TS.exists() else None
+        if check:
+            if current != rendered:
+                raise click.ClickException(
+                    f"{TABLE_CONTRACTS_TS} is out of date. Run `make table-contracts` and commit the result."
+                )
+            click.echo("Table contracts are up to date.")
+            return
+        TABLE_CONTRACTS_TS.parent.mkdir(parents=True, exist_ok=True)
+        TABLE_CONTRACTS_TS.write_text(rendered)
+        click.echo(f"Wrote {TABLE_CONTRACTS_TS}")
+
 
 def register_commands(app: Flask) -> None:
+    _register_table_contract_commands(app)
+
     @app.cli.command("whitelist-add")
     @click.option("--username", required=True, help="Lichess username to whitelist")
     def whitelist_add(username: str) -> None:

@@ -2,7 +2,7 @@ from flask import Blueprint, Response, jsonify, request, session
 
 from app.decorators import login_required
 from app.services import training_items as training_items_svc
-from app.table_query import TableQuery
+from app.table_contract import TableQuery
 
 training_items_bp = Blueprint("training_items", __name__, url_prefix="/training-items")
 
@@ -10,19 +10,8 @@ training_items_bp = Blueprint("training_items", __name__, url_prefix="/training-
 @training_items_bp.get("/<int:training_item_id>/attempt-history")
 @login_required
 def get_attempt_history(training_item_id: int) -> tuple[Response, int] | Response:
-    q = TableQuery(request)
-    result = training_items_svc.get_attempt_history(
-        training_item_id,
-        session["user_id"],
-        paginator=q.paginator,
-        user_ids=q.int_filter("userId"),
-        result=q.str_filter("result"),
-        schedule_ids=q.int_filter("scheduleId"),
-        subset_ids=q.int_filter("subsetId"),
-        run_number=q.range_filter("runNumber"),
-        try_number=q.range_filter("tryNumber"),
-        time_spent_ms=q.range_filter("timeSpentMs"),
-    )
+    tq = TableQuery(request, training_items_svc.ATTEMPT_HISTORY_TABLE)
+    result = training_items_svc.get_attempt_history(training_item_id, session["user_id"], tq)
     return jsonify(result)
 
 
