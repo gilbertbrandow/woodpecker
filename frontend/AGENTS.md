@@ -86,38 +86,35 @@ always reach for this component.
 
 ### Minimal wiring
 
+The table reads what it can offer from the backend `TableContract`, exported to `src/generated/tableContracts.ts` (never edit it; run `make table-contracts`). An API method returns a `source` built with `tableSource`, which carries the contract and the fetcher:
+
 ```typescript
-<ServerDataTable
-  columns={columns}
-  pageSize={20}
-  initialSorting={[{ id: 'createdAt', desc: true }]}
-  fetchData={async ({ filters, page, pageSize }) =>
-    api.things.list({ ...filters, page, pageSize })
-  }
-/>
+// src/lib/api.ts
+list: () => tableSource<Thing>()(tableContracts.things),
+
+// component
+const SOURCE = api.things.list()
+const FILTERS: FiltersOf<typeof SOURCE> = [
+  { type: 'search', key: 'q' },
+  { type: 'multi', key: 'status', label: 'Status', icon: DATA_ICONS.status, options: {
+    active: { label: 'Active', icon: <Activity /> },
+    done: { label: 'Done', icon: <Check /> },
+  } },
+]
+
+<ServerDataTable source={SOURCE} columns={columns} filters={FILTERS} pageSize={20} />
 ```
 
-`fetchData` receives `{ filters: Record<string, string[]>, page, pageSize }`.
-Pass it straight to the API layer — never parse filters in the component.
-
-### Filter specs → backend methods
-
-Declare filters as `FilterSpec[]` on the `filters` prop. Each type maps to a specific backend `TableQuery` method:
-
-| Frontend `type` | Value type | Backend method |
-| --------------- | ---------- | -------------- |
-| `'search'` — key **must** be `'q'` | `string` | `q.q` (not a filter method) |
-| `'multi'` | `MultiVal` (`op` + `values: string[]`) | `q.str_filter(key)` |
-| `'entity'` | `EntityVal` (`op` + `items: T[]`) | `q.int_filter(key)` |
-| `'set'` | `SetVal` (`op` + `items: T[]`) | `q.set_filter(key)` |
-| `'date'` | `DateVal` (`op` + `from`/`to`) | `q.date_filter(key)` |
-| `'range'` | `RangeVal` (`op` + `from`/`to`) | `q.range_filter(key)` |
-| `'custom'` | `T[]` | `q.str_filter(key)` or `q.int_filter(key)` (depends on `serialize`) |
+- Columns are built with `serverCol` / `serverActionCol`. A column is sortable when its `id` or `accessorKey` is a sort in the contract; `enableSorting` is a type error.
+- The default sort comes from the contract. URL params the contract does not declare (sorts, operators, values) are dropped when the table hydrates.
+- `filters` only type-checks for keys, kinds and values the contract declares. Multi filters need a label for every contract value. Operator menus only show the contract's operators, including `set` / `not_set`.
+- Fixed filters and params (e.g. `subsetId`, `locked`, `tz`) go into `tableSource` options, typed against the contract. Use `select` to map a response that is not `{ items, total }`, and `observeFetch` to watch page changes.
 
 ### Key props
 
 | Prop | Purpose |
 | ---- | ------- |
+| `source` | The contract-carrying fetcher from `src/lib/api.ts` |
 | `tableId` | Namespaces URL params when multiple tables share a page — e.g. `"run"` → `?run_userId=…` |
 | `initialData` | Pre-seeds data to skip the first fetch; the component only re-fetches when filters/page change |
 | `refreshKey` | Increment to imperatively trigger a re-fetch (e.g. after a delete) |

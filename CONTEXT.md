@@ -297,16 +297,14 @@ Every paginated list in the app uses two paired components:
 
 **ServerDataTable** (`frontend/src/components/ServerDataTable.tsx`) — the standard React component for all server-side tables. Owns filter state, URL sync, debouncing, pagination, and async entity hydration. All filter/page state lives in the URL, enabling deep links and browser-back. Every new table with server pagination must use this component rather than building its own state.
 
-**TableQuery** (`backend/app/table_query.py`) — the Flask-side counterpart. Parses the wire format emitted by ServerDataTable from `request.args`: `page`, `pageSize`, `q` (search), and typed filter methods (`str_filter`, `int_filter`, `date_filter`, `range_filter`, `set_filter`). `TableQuery` only parses what the endpoint's TableContract declares. All new list endpoints must use `TableQuery`.
+**TableQuery** (`backend/app/table_contract.py`) — the Flask-side counterpart. Parses the wire format emitted by ServerDataTable from `request.args` against the endpoint's TableContract: `page`, `pageSize`, `q` (search), `sort` and the declared filters and params. Anything the contract does not declare is rejected with a 400. All new list endpoints must use `TableQuery`.
 
 **TableContract** — the single source of truth for what one server-paginated list endpoint supports: whether it is searchable, which filters it accepts (key, type, allowed operators, allowed values), which columns it can sort by, and its default sort. The frontend table can only offer the filters, operators and sorts its TableContract declares.
 _Avoid_: filter contract, table spec, table schema
 
-Wire format: repeated query params with an op-prefix token (`userId=is&userId=1&userId=2`). The frontend emits this automatically; the backend parses it via the filter methods. Sort is a single param: `sort=colId:asc` or `sort=colId:desc`.
+Wire format: repeated query params with an op-prefix token (`userId=is&userId=1&userId=2`). The operator is required. The frontend emits this automatically; the backend parses it against the TableContract. Sort is a single param: `sort=colId:asc` or `sort=colId:desc`.
 
 **Paginator** — a dataclass (`backend/app/table_query.py`) that replaces the `page: int, page_size: int` pair in every service signature. Exposes `paginator.params` (a dict with `:page_limit` and `:page_offset` named params ready to merge into a query's params dict) and `paginator.paginate(rows, mapper)` (extracts `total` from the `total_count` window column and maps rows to dicts). All raw-SQL services must use it; ORM-based services use `paginator.page_size` and `paginator.page` in ORM calls and return directly. Routes obtain it via `q.paginator`.
-
-**SortParam** — a dataclass (`backend/app/table_query.py`) returned by `q.sort_param(allowlist)`. The `allowlist` maps frontend column IDs to safe server-side SQL expressions (injection prevention — the column name from the request is never interpolated directly). `sort.order_by_clause()` emits a single `expr DIR NULLS LAST` fragment. Services append their own stable tiebreaker after it. Returns `None` when no sort param is present; callers fall back to their default ORDER BY.
 
 SQL pagination standard for raw-SQL services:
 
@@ -324,5 +322,5 @@ Key non-obvious constraints:
 - Filter specs passed to `ServerDataTable` are frozen at mount and must be stable references.
 - `instanceKey` forces a re-fetch when a parent prop (e.g. `scheduleId`) changes without the component unmounting.
 - Search is always the `q` param — never `search`. Rename when migrating existing endpoints.
-- `ServerDataTable` owns sort state (initialized from URL `?sort=` param, falling back to `initialSorting`). It passes `serverSorting={{ sorting, onSortingChange }}` to `DataTable`, which sets `manualSorting: true` and defers sort state to the caller. Sort changes trigger re-fetches via the fetch effect dependency.
+- `ServerDataTable` owns sort state (initialized from URL `?sort=` param when the TableContract declares that sort, falling back to the contract's default sort). It passes `serverSorting={{ sorting, onSortingChange }}` to `DataTable`, which sets `manualSorting: true` and defers sort state to the caller. Sort changes trigger re-fetches via the fetch effect dependency.
 - `COUNT(*) OVER()` in PostgreSQL is computed before `LIMIT`/`OFFSET`, so the window total is always the full matching count regardless of the page slice.
