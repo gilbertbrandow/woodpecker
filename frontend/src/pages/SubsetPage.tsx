@@ -1,9 +1,9 @@
 import { PageWrapper } from '../components/PageWrapper'
 import * as React from "react";
-import { useState, useEffect, useCallback } from "react";
-import { useNavigate, useParams } from "@tanstack/react-router";
+import { useState, useEffect, useCallback, useRef } from "react";
+import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { toast } from "../lib/toast";
-import { ChevronDown, Lock, Trash2 } from "lucide-react";
+import { CalendarPlus, ChevronDown, Eraser, Lock, MoreHorizontal, Trash2 } from "lucide-react";
 import { useAuth } from "../context/auth";
 import {
   api,
@@ -11,8 +11,9 @@ import {
   type SubsetConfig,
   type SubsetStats as SubsetStatsType,
 } from "../lib/api";
+import { cn } from "../lib/utils";
 import { SchedulesTable } from "../components/schedules/SchedulesTable";
-import { Button } from "../components/ui/button";
+import { Button, buttonVariants } from "../components/ui/button";
 import {
   Tooltip,
   TooltipTrigger,
@@ -27,7 +28,6 @@ import {
 } from "../components/ui/tabs";
 import {
   AlertDialog,
-  AlertDialogTrigger,
   AlertDialogContent,
   AlertDialogHeader,
   AlertDialogTitle,
@@ -36,6 +36,12 @@ import {
   AlertDialogCancel,
   AlertDialogAction,
 } from "../components/ui/alert-dialog";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "../components/ui/dropdown-menu";
 import { useSetBreadcrumbTitle } from "../hooks/useSetBreadcrumbTitle";
 import { SubsetStats } from "../components/subsets/SubsetStats";
 import { PuzzleTable } from "../components/subsets/PuzzleTable";
@@ -49,10 +55,16 @@ import {
   CollapsibleContent,
 } from "../components/ui/collapsible";
 import { ConceptIcon } from "../components/ConceptIcon";
-
-const MIN_LOCK_PUZZLES = 5;
+import {
+  MIN_LOCK_PUZZLES,
+  primaryAction,
+  statusHint,
+  type PrimaryAction,
+} from "../components/subsets/subsetActionState";
 
 const DEFAULT_CONFIG: SubsetConfig = { sources: [DEFAULT_LICHESS_ENTRY] };
+
+type PendingDialog = "clear" | "lock" | "delete" | null;
 
 function configFromSubset(s: Subset): SubsetConfig {
   if (!s.config) return DEFAULT_CONFIG;
@@ -61,6 +73,28 @@ function configFromSubset(s: Subset): SubsetConfig {
     subsetRefs: s.config.subsetRefs,
     excludeSubsets: s.config.excludeSubsets,
   };
+}
+
+function plural(n: number, word: string): string {
+  return `${n} ${word}${n === 1 ? "" : "s"}`;
+}
+
+function WithTooltip({
+  tip,
+  children,
+}: {
+  tip: string | null;
+  children: React.ReactElement;
+}): React.ReactElement {
+  if (!tip) return children;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span tabIndex={0}>{children}</span>
+      </TooltipTrigger>
+      <TooltipContent>{tip}</TooltipContent>
+    </Tooltip>
+  );
 }
 
 function UsedBySchedules({ subsetId }: { subsetId: number }): React.ReactElement {
@@ -76,8 +110,10 @@ function UsedBySchedules({ subsetId }: { subsetId: number }): React.ReactElement
         >
           <span className="flex items-center gap-2 text-sm font-medium">
             <ChevronDown
-              className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200"
-              style={{ transform: open ? "rotate(180deg)" : "rotate(0deg)" }}
+              className={cn(
+                "h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200",
+                open && "rotate-180",
+              )}
             />
             Used by{count !== null && count > 0 ? ` (${count})` : ""}
           </span>
@@ -106,11 +142,14 @@ export function SubsetPage(): React.ReactElement | null {
   const [activeTab, setActiveTab] = useState<string>("configuration");
 
   const [config, setConfig] = useState<SubsetConfig>(DEFAULT_CONFIG);
-  const [savedConfig, setSavedConfig] = useState<SubsetConfig>(DEFAULT_CONFIG);
-  const isDirty = JSON.stringify(config) !== JSON.stringify(savedConfig);
+  const [savedConfig, setSavedConfig] = useState<SubsetConfig | null>(null);
+  const isDirty = savedConfig === null || JSON.stringify(config) !== JSON.stringify(savedConfig);
 
   const [isSaving, setIsSaving] = useState(false);
   const [isFilling, setIsFilling] = useState(false);
+  const [isClearing, setIsClearing] = useState(false);
+  const [poolExhausted, setPoolExhausted] = useState(false);
+  const [pendingDialog, setPendingDialog] = useState<PendingDialog>(null);
 
   const [total, setTotal] = useState(0);
   const [stats, setStats] = useState<SubsetStatsType | null>(null);
@@ -129,12 +168,23 @@ export function SubsetPage(): React.ReactElement | null {
     setTotal(s.totalActive);
   }, []);
 
+  const refreshSubset = useCallback(async (): Promise<void> => {
+    const updated = await api.subsets.get(id);
+    setSubset(updated);
+  }, [id]);
+
+  const totalRef = useRef(total);
+  totalRef.current = total;
+
   const handleTotalChange = useCallback(
     (n: number): void => {
+      if (n === totalRef.current) return;
       setTotal(n);
+      setPoolExhausted(false);
       void loadStats(id);
+      void refreshSubset();
     },
-    [id, loadStats],
+    [id, loadStats, refreshSubset],
   );
 
   useEffect(() => {
@@ -143,9 +193,8 @@ export function SubsetPage(): React.ReactElement | null {
       .get(id)
       .then(async (s) => {
         setSubset(s);
-        const initial = configFromSubset(s);
-        setConfig(initial);
-        setSavedConfig(initial);
+        setConfig(configFromSubset(s));
+        setSavedConfig(s.config ? configFromSubset(s) : null);
         setActiveTab(s.status === "locked" ? "insights" : "configuration");
         if (s.status !== "draft") {
           await loadStats(id);
@@ -162,12 +211,11 @@ export function SubsetPage(): React.ReactElement | null {
       const updated = await api.subsets.saveConfig(id, subset.puzzleCount, config);
       setSubset(updated);
       setSavedConfig(config);
-      if (updated.status === "draft") {
-        setStats(null);
-        setTotal(0);
-      }
+      setPoolExhausted(false);
       toast.success("Configuration saved", {
-        description: "Your settings have been saved.",
+        description: total > 0
+          ? "Existing puzzles are kept. Fill samples new puzzles from this configuration."
+          : "Fill to sample puzzles from this configuration.",
       });
     } catch {
     } finally {
@@ -175,44 +223,44 @@ export function SubsetPage(): React.ReactElement | null {
     }
   };
 
-  const handleFillOrRefill = async (): Promise<void> => {
+  const handleFill = async (): Promise<void> => {
     if (!subset) return;
     setIsFilling(true);
     try {
-      if (isDirty) {
-        const updated = await api.subsets.saveConfig(id, subset.puzzleCount, config);
-        setSubset(updated);
-        setSavedConfig(config);
-        setStats(null);
-        setTotal(0);
-      }
-      if (total === 0) {
-        const result = await api.subsets.fill(id);
-        const updated = await api.subsets.get(id);
-        setSubset(updated);
-        await loadStats(id);
-        if (result.filled < result.requested) {
-          toast.success("Fill complete", {
-            description: `Filled ${result.filled} of ${result.requested} requested puzzles.`,
-          });
-        } else {
-          toast.success("Fill complete", {
-            description: `${result.filled} puzzles added.`,
-          });
-        }
+      const result = await api.subsets.fill(id);
+      await refreshSubset();
+      await loadStats(id);
+      const short = result.filled < result.requested;
+      setPoolExhausted(short);
+      if (short) {
+        toast.warning("Not enough eligible puzzles", {
+          description: `Added ${result.filled} of ${result.requested} requested puzzles.`,
+        });
       } else {
-        const result = await api.subsets.refill(id);
-        await loadStats(id);
-        toast.success("Refill complete", {
-          description:
-            result.filled === 0
-              ? "Subset is already full."
-              : `Added ${result.filled} puzzle${result.filled === 1 ? "" : "s"}.`,
+        toast.success("Fill complete", {
+          description: `Added ${plural(result.filled, "puzzle")}.`,
         });
       }
     } catch {
     } finally {
       setIsFilling(false);
+    }
+  };
+
+  const handleClear = async (): Promise<void> => {
+    setIsClearing(true);
+    try {
+      await api.subsets.clearTrainingItems(id);
+      await refreshSubset();
+      setStats(null);
+      setTotal(0);
+      setPoolExhausted(false);
+      toast.success("Puzzles cleared", {
+        description: "The configuration is kept. Fill to sample a fresh set.",
+      });
+    } catch {
+    } finally {
+      setIsClearing(false);
     }
   };
 
@@ -256,122 +304,126 @@ export function SubsetPage(): React.ReactElement | null {
 
   const locked = subset.status === "locked";
   const isOwn = subset.ownedBy.id === user.id;
-  const isBusy = isSaving || isFilling;
-  const puzzleCount = subset.puzzleCount;
-  const isFull = total >= puzzleCount;
-  const fillLabel = total === 0 ? "Fill" : "Refill";
+  const isBusy = isSaving || isFilling || isClearing;
+  const target = subset.puzzleCount;
+  const isFull = total >= target;
+  const primary = primaryAction({ locked, isOwn, isDirty, total, target, poolExhausted });
+  const hint = isOwn || locked ? statusHint({ locked, isDirty, total, target, poolExhausted }) : null;
+
+  const variantFor = (action: Exclude<PrimaryAction, null>): "default" | "outline" =>
+    primary === action ? "default" : "outline";
+
+  const fillTip = isDirty
+    ? "Save your changes first"
+    : isFull
+      ? "Subset is already at its target count"
+      : null;
+  const lockTip = total < MIN_LOCK_PUZZLES ? `Need at least ${MIN_LOCK_PUZZLES} puzzles to lock` : null;
 
   return (
     <PageWrapper>
       <div className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-1">
         <h1 className="flex items-center gap-2 text-xl font-semibold"><ConceptIcon concept="Subset" />{subset.name}</h1>
         <StatusBadge status={subset.status} />
-        <span className="text-sm text-muted-foreground">
-          {subset.puzzleCount} puzzles
+        <span className="text-sm text-muted-foreground" aria-live="polite">
+          <span className="tabular-nums">{locked ? plural(total, "puzzle") : `${total} / ${target} puzzles`}</span>
+          {hint && ` — ${hint}`}
         </span>
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <TabsList className="mb-6">
-            <TabsTrigger value="configuration">Configuration</TabsTrigger>
-            <TabsTrigger value="puzzles">
-              Puzzles{total > 0 ? ` (${total})` : ""}
-            </TabsTrigger>
-            <TabsTrigger value="insights">Insights</TabsTrigger>
-          </TabsList>
+        <TabsList className="mb-4">
+          <TabsTrigger value="configuration">Configuration</TabsTrigger>
+          <TabsTrigger value="puzzles">
+            Puzzles{total > 0 ? ` (${total})` : ""}
+          </TabsTrigger>
+          <TabsTrigger value="insights">Insights</TabsTrigger>
+        </TabsList>
 
-          {!locked && isOwn && (
-            <div className="flex items-center gap-2">
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => void handleSave()}
-                disabled={!isDirty || isBusy}
-              >
-                {isSaving ? "Saving…" : "Save"}
-              </Button>
-
-              <AlertDialog>
-                <AlertDialogTrigger asChild>
-                  <Button size="sm" variant="outline" disabled={isBusy}>
-                    <Trash2 className="mr-1.5 h-3.5 w-3.5" />
-                    Delete
+        {(isOwn || locked) && (
+          <div className="sticky top-0 z-20 -mx-4 mb-6 border-b bg-background px-4 py-3 sm:-mx-6 sm:px-6">
+            <div className="flex flex-wrap items-center gap-2">
+              {!locked && isOwn && (
+                <>
+                  <Button
+                    size="sm"
+                    variant={variantFor("save")}
+                    onClick={() => void handleSave()}
+                    disabled={!isDirty || isBusy}
+                  >
+                    {isSaving ? "Saving…" : "Save"}
                   </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>Delete this subset?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      "{subset.name}" and all its puzzles will be permanently removed. This cannot be undone.
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction onClick={() => void handleDelete()}>
-                      Delete
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
 
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => void handleFillOrRefill()}
-                disabled={isBusy || isFull}
-              >
-                {isFilling ? `${fillLabel}ing…` : fillLabel}
-              </Button>
+                  <WithTooltip tip={fillTip}>
+                    <Button
+                      size="sm"
+                      variant={variantFor("fill")}
+                      onClick={() => void handleFill()}
+                      disabled={isDirty || isBusy || isFull}
+                    >
+                      {isFilling ? "Filling…" : "Fill"}
+                    </Button>
+                  </WithTooltip>
 
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span>
-                    <AlertDialog>
-                      <AlertDialogTrigger asChild>
-                        <Button
-                          size="sm"
-                          disabled={total < MIN_LOCK_PUZZLES || isBusy}
-                        >
-                          <Lock className="mr-1.5 h-3.5 w-3.5" />
-                          Lock in
-                        </Button>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>Lock this subset?</AlertDialogTitle>
-                          <AlertDialogDescription>
-                            Locking is permanent. The subset will be frozen with
-                            its current {total} puzzle{total !== 1 ? "s" : ""}{" "}
-                            and cannot be modified.
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>Cancel</AlertDialogCancel>
-                          <AlertDialogAction onClick={() => void handleLock()}>
-                            Lock
-                          </AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
-                  </span>
-                </TooltipTrigger>
-                {total < MIN_LOCK_PUZZLES && (
-                  <TooltipContent>
-                    Need at least {MIN_LOCK_PUZZLES} puzzles to lock
-                  </TooltipContent>
-                )}
-              </Tooltip>
+                  <WithTooltip tip={lockTip}>
+                    <Button
+                      size="sm"
+                      variant={variantFor("lock")}
+                      onClick={() => setPendingDialog("lock")}
+                      disabled={total < MIN_LOCK_PUZZLES || isBusy}
+                    >
+                      <Lock className="mr-1.5 h-3.5 w-3.5" />
+                      Lock in
+                    </Button>
+                  </WithTooltip>
+
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button size="sm" variant="ghost" className="px-2" aria-label="More actions" disabled={isBusy}>
+                        <MoreHorizontal className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem
+                        onSelect={() => setPendingDialog("clear")}
+                        disabled={total === 0}
+                      >
+                        <Eraser className="mr-2 h-3.5 w-3.5" />
+                        Clear puzzles
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onSelect={() => setPendingDialog("delete")}
+                        className="text-destructive focus:text-destructive"
+                      >
+                        <Trash2 className="mr-2 h-3.5 w-3.5" />
+                        Delete subset
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </>
+              )}
+
+              {locked && (
+                <Link
+                  to="/app/schedules/new"
+                  search={{ subsetId: subset.id }}
+                  className={cn(buttonVariants({ size: "sm" }), "gap-1.5")}
+                >
+                  <CalendarPlus className="h-3.5 w-3.5" />
+                  Create schedule
+                </Link>
+              )}
             </div>
-          )}
-        </div>
+          </div>
+        )}
 
         <TabsContent value="configuration">
           {!locked && isOwn && (
             <div className="flex flex-col gap-3 pb-5">
               <p className="rounded-md border bg-muted/50 px-4 py-3 text-xs text-muted-foreground">
-                Configuration is a set of preferences where we sample training items best effort, not hard guarantees.
-                We always try to fill to your target count; if the eligible pool is smaller, you get however many puzzles match.
+                Weights and distributions are preferences: we sample best effort and always try to fill to your target count.
+                Excluded and Required themes are strict filters. If the eligible pool is smaller than the target, you get however many puzzles match.
+                Saving a changed configuration keeps the puzzles you already have.
               </p>
             </div>
           )}
@@ -433,6 +485,51 @@ export function SubsetPage(): React.ReactElement | null {
           </div>
         </TabsContent>
       </Tabs>
+
+      <AlertDialog open={pendingDialog === "clear"} onOpenChange={(open) => !open && setPendingDialog(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Clear all puzzles?</AlertDialogTitle>
+            <AlertDialogDescription>
+              All {plural(total, "puzzle")} will be removed from "{subset.name}". The configuration is kept, so you can fill a fresh set afterwards.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void handleClear()}>Clear puzzles</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={pendingDialog === "lock"} onOpenChange={(open) => !open && setPendingDialog(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Lock this subset?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Locking is permanent. The subset will be frozen with its current {plural(total, "puzzle")} and cannot be modified.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void handleLock()}>Lock</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={pendingDialog === "delete"} onOpenChange={(open) => !open && setPendingDialog(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this subset?</AlertDialogTitle>
+            <AlertDialogDescription>
+              "{subset.name}" and all its puzzles will be permanently removed. This cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void handleDelete()}>Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </PageWrapper>
   );
 }

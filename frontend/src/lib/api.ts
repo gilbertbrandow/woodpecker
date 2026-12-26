@@ -125,6 +125,7 @@ export type Subset = {
   name: string
   status: 'draft' | 'filled' | 'locked'
   puzzleCount: number
+  activeCount?: number
   config: SubsetConfig | null
   createdAt: string
   lockedAt: string | null
@@ -1207,8 +1208,8 @@ export const api = {
       }),
     fill: (id: number): Promise<{ filled: number; requested: number }> =>
       request(`/subsets/${id}/fill`, { method: 'POST' }),
-    refill: (id: number): Promise<{ filled: number; needed: number }> =>
-      request(`/subsets/${id}/refill`, { method: 'POST' }),
+    clearTrainingItems: (id: number): Promise<void> =>
+      request(`/subsets/${id}/puzzles`, { method: 'DELETE' }),
     delete: (id: number): Promise<void> => request(`/subsets/${id}`, { method: 'DELETE' }),
     lock: (id: number): Promise<Subset> => request(`/subsets/${id}/lock`, { method: 'POST' }),
     listRuns: (subsetId: number, params: TableParams): Promise<{ items: SubsetRunRow[]; total: number }> =>
@@ -1228,6 +1229,8 @@ export const api = {
     },
     discardTrainingItem: (id: number, trainingItemId: number): Promise<void> =>
       request(`/subsets/${id}/puzzles/${trainingItemId}`, { method: 'DELETE' }),
+    restoreTrainingItem: (id: number, trainingItemId: number): Promise<void> =>
+      request(`/subsets/${id}/puzzles/${trainingItemId}`, { method: 'PUT' }),
     getStats: (id: number): Promise<SubsetStats> => request(`/subsets/${id}/stats`),
   },
   schedules: {

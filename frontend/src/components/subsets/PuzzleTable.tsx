@@ -14,6 +14,7 @@ import {
 } from '@tanstack/react-table'
 import { ChevronUp, ChevronDown, ChevronsUpDown, Trash2, Loader2, ExternalLink } from 'lucide-react'
 import { api, type TrainingItemRow, type SortColumn, type SortOrder } from '../../lib/api'
+import { toast } from '../../lib/toast'
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '../ui/tooltip'
 import { Button } from '../ui/button'
 import { Badge } from '../ui/badge'
@@ -27,6 +28,8 @@ import {
   TableHead,
   TableCell,
 } from '../ui/table'
+
+const UNDO_TOAST_DURATION_MS = 8000
 
 const _features = {
   ...stockFeatures,
@@ -161,18 +164,41 @@ export function PuzzleTable({ subsetId, locked, onTotalChange }: PuzzleTableProp
     void fetchPage(pageIndex, sorting, puzzles.length > 0)
   }, [fetchPage, pageIndex, sorting])
 
+  const refreshAfterRemoval = async (removedCount: number): Promise<void> => {
+    setRowSelection({})
+    const remaining = puzzles.length - removedCount
+    const newPageIndex = remaining <= 0 && pageIndex > 0 ? pageIndex - 1 : pageIndex
+    if (newPageIndex !== pageIndex) {
+      setPageIndex(newPageIndex)
+    } else {
+      await fetchPage(pageIndex, sorting, true)
+    }
+  }
+
+  const undoRemoval = async (trainingItemIds: number[]): Promise<void> => {
+    try {
+      await Promise.all(trainingItemIds.map((id) => api.subsets.restoreTrainingItem(subsetId, id)))
+      await fetchPage(pageIndex, sorting, true)
+      toast.success('Puzzles restored', {
+        description: `${trainingItemIds.length} puzzle${trainingItemIds.length === 1 ? '' : 's'} put back.`,
+      })
+    } catch {
+    }
+  }
+
+  const announceRemoval = (trainingItemIds: number[]): void => {
+    toast.success(trainingItemIds.length === 1 ? 'Puzzle removed' : `${trainingItemIds.length} puzzles removed`, {
+      duration: UNDO_TOAST_DURATION_MS,
+      action: { label: 'Undo', onClick: () => void undoRemoval(trainingItemIds) },
+    })
+  }
+
   const handleDiscard = async (trainingItemId: number): Promise<void> => {
     setDiscarding(trainingItemId)
     try {
       await api.subsets.discardTrainingItem(subsetId, trainingItemId)
-      const isLastOnPage = puzzles.length === 1
-      const newPageIndex = isLastOnPage && pageIndex > 0 ? pageIndex - 1 : pageIndex
-      setRowSelection({})
-      if (newPageIndex !== pageIndex) {
-        setPageIndex(newPageIndex)
-      } else {
-        await fetchPage(pageIndex, sorting, true)
-      }
+      await refreshAfterRemoval(1)
+      announceRemoval([trainingItemId])
     } catch {
     } finally {
       setDiscarding(null)
@@ -180,19 +206,13 @@ export function PuzzleTable({ subsetId, locked, onTotalChange }: PuzzleTableProp
   }
 
   const handleDiscardSelected = async (): Promise<void> => {
-    const ids = Object.keys(rowSelection).filter((id) => rowSelection[id])
+    const ids = Object.keys(rowSelection).filter((id) => rowSelection[id]).map(Number)
     if (ids.length === 0) return
     setDiscardingSelected(true)
     try {
-      await Promise.all(ids.map((id) => api.subsets.discardTrainingItem(subsetId, Number(id))))
-      setRowSelection({})
-      const remaining = puzzles.length - ids.length
-      const newPageIndex = remaining === 0 && pageIndex > 0 ? pageIndex - 1 : pageIndex
-      if (newPageIndex !== pageIndex) {
-        setPageIndex(newPageIndex)
-      } else {
-        await fetchPage(pageIndex, sorting, true)
-      }
+      await Promise.all(ids.map((id) => api.subsets.discardTrainingItem(subsetId, id)))
+      await refreshAfterRemoval(ids.length)
+      announceRemoval(ids)
     } catch {
     } finally {
       setDiscardingSelected(false)
