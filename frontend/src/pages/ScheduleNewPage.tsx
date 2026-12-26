@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { useState } from 'react'
-import { useNavigate } from '@tanstack/react-router'
+import { useNavigate, useSearch } from '@tanstack/react-router'
 import { useAuth } from '../context/auth'
 import { api, type Subset } from '../lib/api'
 import { Button } from '../components/ui/button'
@@ -14,6 +14,17 @@ export function ScheduleNewPage(): React.ReactElement | null {
   const [selectedSubset, setSelectedSubset] = useState<Subset | null>(null)
   const [subsetsTotal, setSubsetsTotal] = useState<number | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const { subsetId: preselectedSubsetId } = useSearch({ from: '/app/app-shell/schedules/new' })
+
+  React.useEffect(() => {
+    if (preselectedSubsetId === undefined) return
+    api.subsets
+      .get(preselectedSubsetId)
+      .then((subset) => {
+        if (subset.status === 'locked') setSelectedSubset(subset)
+      })
+      .catch(() => {})
+  }, [preselectedSubsetId])
 
   React.useEffect(() => {
     if (!loading && !user) {
@@ -67,6 +78,11 @@ export function ScheduleNewPage(): React.ReactElement | null {
               onSelect={(subset) => setSelectedSubset(subset)}
               onCountChange={(total) => setSubsetsTotal(total)}
             />
+            {selectedSubset !== null && (
+              <p className="text-xs text-muted-foreground">
+                Selected: <span className="font-medium text-foreground">{selectedSubset.name}</span>
+              </p>
+            )}
           </div>
 
           <Button type="submit" disabled={!canSubmit} className="self-start">

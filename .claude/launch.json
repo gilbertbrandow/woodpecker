@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "woodpecker",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": ["-c", "docker compose -f docker-compose.yml -f docker-compose-local.yml up -d db backend && exec docker compose -f docker-compose.yml -f docker-compose-local.yml up --no-deps frontend"],
+      "port": 5173
+    }
+  ]
+}

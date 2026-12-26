@@ -5,6 +5,7 @@ type ThemeSliderProps = {
   value: number
   onChange: (v: number) => void
   disabled?: boolean
+  ariaLabel?: string
 }
 
 const INTERNAL_MID = 50
@@ -24,7 +25,7 @@ function snapWeight(weight: number): number {
   return Math.abs(weight - 1) <= SNAP_THRESHOLD ? 1 : Math.round(weight * 100) / 100
 }
 
-export function ThemeSlider({ value, onChange, disabled = false }: ThemeSliderProps): React.ReactElement {
+export function ThemeSlider({ value, onChange, disabled = false, ariaLabel }: ThemeSliderProps): React.ReactElement {
   const internal = Math.round(weightToInternal(value) * 2) / 2
 
   return (
@@ -50,7 +51,7 @@ export function ThemeSlider({ value, onChange, disabled = false }: ThemeSliderPr
           className="pointer-events-none absolute h-2.5 w-px -translate-x-1/2 bg-muted-foreground/40"
           style={{ left: `${INTERNAL_MID}%` }}
         />
-        <SliderPrimitive.Thumb className="block h-3.5 w-3.5 cursor-grab rounded-full bg-foreground shadow-sm transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:cursor-grabbing active:shadow-md disabled:pointer-events-none disabled:opacity-50" />
+        <SliderPrimitive.Thumb aria-label={ariaLabel} className="block h-3.5 w-3.5 cursor-grab rounded-full bg-foreground shadow-sm transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:cursor-grabbing active:shadow-md disabled:pointer-events-none disabled:opacity-50" />
       </SliderPrimitive.Root>
     </div>
   )

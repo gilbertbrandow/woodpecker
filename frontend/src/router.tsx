@@ -63,6 +63,15 @@ export type RunTrainingItemOverviewSearch = {
   attempt?: number
 }
 
+export type ScheduleNewSearch = { subsetId?: number }
+
+function validateScheduleNewSearch(search: Record<string, unknown>): ScheduleNewSearch {
+  const raw = search.subsetId
+  if (raw === undefined || raw === null || raw === '') return {}
+  const n = typeof raw === 'number' ? raw : Number.parseInt(String(raw), 10)
+  return Number.isInteger(n) && n > 0 ? { subsetId: n } : {}
+}
+
 function validateTableSearch(search: Record<string, unknown>): Record<string, string | undefined> {
   const result: Record<string, string | undefined> = {}
   for (const [k, v] of Object.entries(search)) {
@@ -201,6 +210,7 @@ const scheduleNewRoute = createRoute({
   getParentRoute: () => appShellRoute,
   path: '/schedules/new',
   staticData: { crumb: { group: 'Setup', parents: [{ label: 'Schedules', to: '/app/schedules' }], leaf: 'New Schedule' } },
+  validateSearch: validateScheduleNewSearch,
   component: ScheduleNewPage,
 })
 

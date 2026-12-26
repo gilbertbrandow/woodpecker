@@ -594,7 +594,7 @@ class TestPatchConfig:
 
         assert resp.status_code == 422
 
-    def test_clears_existing_training_items_on_save(self, client: FlaskClient, db_session) -> None:
+    def test_keeps_existing_training_items_on_save(self, client: FlaskClient, db_session) -> None:
         from app.models.subset import SubsetTrainingItem
         user = _make_user(db_session, "pc_clear")
         _login(client, user.id)
@@ -610,7 +610,7 @@ class TestPatchConfig:
         count = db_session.execute(
             sa.select(sa.func.count()).where(SubsetTrainingItem.subset_id == subset.id)
         ).scalar_one()
-        assert count == 0
+        assert count == 1
 
 
 # ── Route: DELETE /subsets/{id}/puzzles/{training_item_id} ───────────────────────
@@ -1184,7 +1184,7 @@ class TestFillRoute:
 
         assert resp.status_code == 422
 
-    def test_second_fill_replaces_not_appends(self, client: FlaskClient, db_session) -> None:
+    def test_second_fill_does_not_duplicate(self, client: FlaskClient, db_session) -> None:
         from app.models.subset import SubsetTrainingItem
         user = _make_user(db_session, "fr_replace")
         _login(client, user.id)
@@ -1253,16 +1253,11 @@ class TestFillRoute:
         assert item_ref_only.id in inserted_ids
 
 
-# ── Route: POST /subsets/<id>/refill ─────────────────────────────────────────────
+# ── Route: POST /subsets/<id>/fill — top-up semantics ────────────────────────────
 
 @pytest.mark.integration
-class TestRefillRoute:
-    def test_requires_login(self, client: FlaskClient, db_session) -> None:
-        user = _make_user(db_session, "rfr_unauth")
-        subset = _make_subset(db_session, user, puzzle_count=5)
-        assert client.post(f"/subsets/{subset.id}/refill").status_code == 401
-
-    def test_refills_only_the_gap(self, client: FlaskClient, db_session) -> None:
+class TestFillTopUp:
+    def test_keeps_existing_items_and_fills_only_the_gap(self, client: FlaskClient, db_session) -> None:
         from app.models.subset import SubsetTrainingItem
         user = _make_user(db_session, "rfr_gap")
         _login(client, user.id)
@@ -1275,13 +1270,18 @@ class TestRefillRoute:
         )
         _add_item_to_subset(db_session, subset, t_existing, position=0)
 
-        resp = client.post(f"/subsets/{subset.id}/refill")
+        resp = client.post(f"/subsets/{subset.id}/fill")
 
         assert resp.status_code == 200
         body = resp.get_json()
-        assert body["needed"] == 4
+        assert body["requested"] == 4
         assert body["filled"] == 1
-        assert db_session.query(SubsetTrainingItem).filter_by(subset_id=subset.id).count() == 2
+        inserted_ids = {
+            row.training_item_id
+            for row in db_session.query(SubsetTrainingItem).filter_by(subset_id=subset.id).all()
+        }
+        assert len(inserted_ids) == 2
+        assert t_existing.id in inserted_ids
 
     def test_returns_zero_when_already_full(self, client: FlaskClient, db_session) -> None:
         from app.models.subset import SubsetTrainingItem
@@ -1296,15 +1296,15 @@ class TestRefillRoute:
         for i, t in enumerate(tactics):
             _add_item_to_subset(db_session, subset, t, position=i)
 
-        resp = client.post(f"/subsets/{subset.id}/refill")
+        resp = client.post(f"/subsets/{subset.id}/fill")
 
         assert resp.status_code == 200
         body = resp.get_json()
         assert body["filled"] == 0
-        assert body["needed"] == 0
+        assert body["requested"] == 0
         assert db_session.query(SubsetTrainingItem).filter_by(subset_id=subset.id).count() == 5
 
-    def test_refill_honours_exclude_subsets(self, client: FlaskClient, db_session) -> None:
+    def test_top_up_honours_exclude_subsets(self, client: FlaskClient, db_session) -> None:
         from app.models.subset import SubsetTrainingItem
         user = _make_user(db_session, "rfr_excl")
         _login(client, user.id)
@@ -1323,7 +1323,7 @@ class TestRefillRoute:
             json={"puzzleCount": 5, "config": config},
         )
 
-        resp = client.post(f"/subsets/{target.id}/refill")
+        resp = client.post(f"/subsets/{target.id}/fill")
 
         assert resp.status_code == 200
         inserted_ids = [
@@ -1333,28 +1333,217 @@ class TestRefillRoute:
         assert excluded.id not in inserted_ids
         assert kept.id in inserted_ids
 
-    def test_rejects_refill_on_locked_subset(self, client: FlaskClient, db_session) -> None:
-        user = _make_user(db_session, "rfr_locked")
+# ── Route: DELETE /subsets/<id>/puzzles ──────────────────────────────────────────
+
+@pytest.mark.integration
+class TestClearPuzzlesRoute:
+    def test_requires_login(self, client: FlaskClient, db_session) -> None:
+        user = _make_user(db_session, "clr_unauth")
+        subset = _make_subset(db_session, user)
+        assert client.delete(f"/subsets/{subset.id}/puzzles").status_code == 401
+
+    def test_removes_all_items_and_keeps_config(self, client: FlaskClient, db_session) -> None:
+        from app.models.subset import Subset, SubsetTrainingItem
+        user = _make_user(db_session, "clr_all")
         _login(client, user.id)
-        subset = _make_subset(db_session, user, puzzle_count=5)
-        client.patch(
-            f"/subsets/{subset.id}/config",
-            json={"puzzleCount": 5, "config": _LICHESS_CONFIG},
-        )
+        subset = _make_subset(db_session, user, config=_LICHESS_CONFIG)
+        for i in range(3):
+            _add_item_to_subset(db_session, subset, _make_tactic(db_session, f"clr_all_{i}"), position=i)
+
+        resp = client.delete(f"/subsets/{subset.id}/puzzles")
+
+        assert resp.status_code == 204
+        assert db_session.query(SubsetTrainingItem).filter_by(subset_id=subset.id).count() == 0
+        assert db_session.get(Subset, subset.id).config == _LICHESS_CONFIG
+
+    def test_rejects_locked_subset(self, client: FlaskClient, db_session) -> None:
+        user = _make_user(db_session, "clr_locked")
+        _login(client, user.id)
+        subset = _make_subset(db_session, user, config=_LICHESS_CONFIG)
+        _add_item_to_subset(db_session, subset, _make_tactic(db_session, "clr_locked_t"))
         _lock_subset(db_session, subset)
 
-        resp = client.post(f"/subsets/{subset.id}/refill")
+        assert client.delete(f"/subsets/{subset.id}/puzzles").status_code == 409
 
-        assert resp.status_code == 409
+    def test_rejects_other_users_subset(self, client: FlaskClient, db_session) -> None:
+        owner = _make_user(db_session, "clr_owner")
+        other = _make_user(db_session, "clr_other")
+        _login(client, other.id)
+        subset = _make_subset(db_session, owner, config=_LICHESS_CONFIG)
 
-    def test_rejects_refill_without_config(self, client: FlaskClient, db_session) -> None:
-        user = _make_user(db_session, "rfr_noconfig")
+        assert client.delete(f"/subsets/{subset.id}/puzzles").status_code in (403, 404)
+
+
+# ── Route: PUT /subsets/<id>/puzzles/<training_item_id> ──────────────────────────
+
+@pytest.mark.integration
+class TestRestorePuzzleRoute:
+    def test_re_adds_discarded_item_at_end(self, client: FlaskClient, db_session) -> None:
+        from app.models.subset import SubsetTrainingItem
+        user = _make_user(db_session, "rst_ok")
         _login(client, user.id)
-        subset = _make_subset(db_session, user, puzzle_count=5)
+        subset = _make_subset(db_session, user, config=_LICHESS_CONFIG)
+        kept = _make_tactic(db_session, "rst_ok_kept")
+        discarded = _make_tactic(db_session, "rst_ok_disc")
+        _add_item_to_subset(db_session, subset, kept, position=0)
+        _add_item_to_subset(db_session, subset, discarded, position=1)
+        client.delete(f"/subsets/{subset.id}/puzzles/{discarded.id}")
 
-        resp = client.post(f"/subsets/{subset.id}/refill")
+        resp = client.put(f"/subsets/{subset.id}/puzzles/{discarded.id}")
 
-        assert resp.status_code == 422
+        assert resp.status_code == 204
+        row = db_session.query(SubsetTrainingItem).filter_by(
+            subset_id=subset.id, training_item_id=discarded.id
+        ).one()
+        assert row.position == 1
+
+    def test_rejects_item_already_in_subset(self, client: FlaskClient, db_session) -> None:
+        user = _make_user(db_session, "rst_dup")
+        _login(client, user.id)
+        subset = _make_subset(db_session, user, config=_LICHESS_CONFIG)
+        item = _make_tactic(db_session, "rst_dup_t")
+        _add_item_to_subset(db_session, subset, item)
+
+        assert client.put(f"/subsets/{subset.id}/puzzles/{item.id}").status_code == 409
+
+    def test_404_for_unknown_training_item(self, client: FlaskClient, db_session) -> None:
+        user = _make_user(db_session, "rst_404")
+        _login(client, user.id)
+        subset = _make_subset(db_session, user, config=_LICHESS_CONFIG)
+
+        assert client.put(f"/subsets/{subset.id}/puzzles/999999999").status_code == 404
+
+    def test_rejects_locked_subset(self, client: FlaskClient, db_session) -> None:
+        user = _make_user(db_session, "rst_locked")
+        _login(client, user.id)
+        subset = _make_subset(db_session, user, config=_LICHESS_CONFIG)
+        _add_item_to_subset(db_session, subset, _make_tactic(db_session, "rst_locked_in"))
+        _lock_subset(db_session, subset)
+        item = _make_tactic(db_session, "rst_locked_t")
+
+        assert client.put(f"/subsets/{subset.id}/puzzles/{item.id}").status_code == 409
+
+
+# ── Route: POST /subsets ─────────────────────────────────────────────────────────
+
+@pytest.mark.integration
+class TestCreateSubsetDefaultConfig:
+    def test_new_subset_is_immediately_fillable(self, client: FlaskClient, db_session) -> None:
+        from app.models.subset import SubsetTrainingItem
+        user = _make_user(db_session, "cr_default")
+        _login(client, user.id)
+        _make_tactic(db_session, "cr_default_t", rating=2200)
+
+        created = client.post("/subsets", json={"name": "Fresh", "puzzleCount": 5}).get_json()
+        resp = client.post(f"/subsets/{created['id']}/fill")
+
+        assert created["config"]["sources"][0]["source"] == "LICHESS_TACTIC"
+        assert resp.status_code == 200
+        assert db_session.query(SubsetTrainingItem).filter_by(subset_id=created["id"]).count() == 1
+
+
+# ── Service: _sample_lichess_tactics strict theme endpoints ──────────────────────
+
+def _tag_tactic(session, training_item, theme_name: str) -> None:  # type: ignore[misc]
+    from app.models.lichess_tactic import LichessTactic, lichess_tactic_theme_links
+    from app.models.lichess_tactic_theme import LichessTacticTheme
+    from app.models.theme_category import ThemeCategory
+    theme = session.execute(
+        sa.select(LichessTacticTheme).where(LichessTacticTheme.name == theme_name)
+    ).scalar_one_or_none()
+    if theme is None:
+        theme = LichessTacticTheme(
+            name=theme_name,
+            display_name=theme_name,
+            description=theme_name,
+            category=ThemeCategory.PATTERN,
+        )
+        session.add(theme)
+        session.flush()
+    tactic = session.execute(
+        sa.select(LichessTactic).where(LichessTactic.training_item_id == training_item.id)
+    ).scalar_one()
+    session.execute(
+        lichess_tactic_theme_links.insert().values(
+            lichess_tactic_id=tactic.id, lichess_tactic_theme_id=theme.id
+        )
+    )
+    session.flush()
+
+
+@pytest.mark.integration
+class TestSampleLichessTacticsThemeEndpoints:
+    def _sample(self, user, db_session, themes: dict[str, float]) -> set[int]:  # type: ignore[misc]
+        from app.services.subset import _sample_lichess_tactics
+        subset = _make_subset(db_session, user)
+        return set(
+            _sample_lichess_tactics(
+                {"rating": {"min": 1000, "max": 1100}, "themes": themes}, subset.id, 50
+            )
+        )
+
+    def test_required_theme_restricts_to_puzzles_with_it(self, db_session) -> None:
+        user = _make_user(db_session, "th_req")
+        fork = _make_tactic(db_session, "th_req_fork", rating=1050)
+        pin = _make_tactic(db_session, "th_req_pin", rating=1050)
+        _tag_tactic(db_session, fork, "th_fork")
+        _tag_tactic(db_session, pin, "th_pin")
+
+        sampled = self._sample(user, db_session, {"th_fork": 4.0})
+
+        assert fork.id in sampled
+        assert pin.id not in sampled
+
+    def test_multiple_required_themes_are_or(self, db_session) -> None:
+        user = _make_user(db_session, "th_or")
+        fork = _make_tactic(db_session, "th_or_fork", rating=1050)
+        pin = _make_tactic(db_session, "th_or_pin", rating=1050)
+        other = _make_tactic(db_session, "th_or_other", rating=1050)
+        _tag_tactic(db_session, fork, "th_fork")
+        _tag_tactic(db_session, pin, "th_pin")
+        _tag_tactic(db_session, other, "th_skewer")
+
+        sampled = self._sample(user, db_session, {"th_fork": 4.0, "th_pin": 4.0})
+
+        assert {fork.id, pin.id} <= sampled
+        assert other.id not in sampled
+
+    def test_excluded_theme_removes_puzzles_with_it(self, db_session) -> None:
+        user = _make_user(db_session, "th_excl")
+        fork_and_pin = _make_tactic(db_session, "th_excl_both", rating=1050)
+        pin_only = _make_tactic(db_session, "th_excl_pin", rating=1050)
+        _tag_tactic(db_session, fork_and_pin, "th_fork")
+        _tag_tactic(db_session, fork_and_pin, "th_pin")
+        _tag_tactic(db_session, pin_only, "th_pin")
+
+        sampled = self._sample(user, db_session, {"th_fork": 0.0})
+
+        assert fork_and_pin.id not in sampled
+        assert pin_only.id in sampled
+
+    def test_excluded_wins_over_required(self, db_session) -> None:
+        user = _make_user(db_session, "th_win")
+        both = _make_tactic(db_session, "th_win_both", rating=1050)
+        required_only = _make_tactic(db_session, "th_win_req", rating=1050)
+        _tag_tactic(db_session, both, "th_fork")
+        _tag_tactic(db_session, both, "th_pin")
+        _tag_tactic(db_session, required_only, "th_fork")
+
+        sampled = self._sample(user, db_session, {"th_fork": 4.0, "th_pin": 0.0})
+
+        assert both.id not in sampled
+        assert required_only.id in sampled
+
+    def test_intermediate_weights_do_not_filter(self, db_session) -> None:
+        user = _make_user(db_session, "th_soft")
+        fork = _make_tactic(db_session, "th_soft_fork", rating=1050)
+        pin = _make_tactic(db_session, "th_soft_pin", rating=1050)
+        _tag_tactic(db_session, fork, "th_fork")
+        _tag_tactic(db_session, pin, "th_pin")
+
+        sampled = self._sample(user, db_session, {"th_fork": 3.5, "th_pin": 0.1})
+
+        assert {fork.id, pin.id} <= sampled
 
 
 # ── Service: _resolve_excluded_ti_ids ────────────────────────────────────────────
@@ -1420,6 +1609,26 @@ class TestListSubsetsLockedOnly:
 
         assert resp.status_code == 200
         assert resp.get_json()["items"] == []
+
+    def test_reports_active_count_separately_from_locked_count(self, client: FlaskClient, db_session) -> None:
+        from app.models.subset import SubsetTrainingItem
+        user = _make_user(db_session, "ls_active_count")
+        _login(client, user.id)
+        subset = _make_subset(db_session, user)
+        items = [_make_tactic(db_session, f"ls_active_{i}") for i in range(3)]
+        for i, item in enumerate(items):
+            _add_item_to_subset(db_session, subset, item, position=i)
+        _lock_subset(db_session, subset)
+        subset.locked_puzzle_count = 3
+        db_session.query(SubsetTrainingItem).filter_by(
+            subset_id=subset.id, training_item_id=items[0].id
+        ).delete()
+        db_session.flush()
+
+        row = client.get("/subsets?locked=true").get_json()["items"][0]
+
+        assert row["puzzleCount"] == 3
+        assert row["activeCount"] == 2
 
 
 # ── Route: GET /subsets — date and puzzleCount filters ───────────────────────────

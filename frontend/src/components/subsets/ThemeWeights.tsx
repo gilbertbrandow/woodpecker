@@ -2,7 +2,39 @@ import * as React from 'react'
 import { useState, useEffect } from 'react'
 import { api, type Theme } from '../../lib/api'
 import { Input } from '../ui/input'
+import { cn } from '../../lib/utils'
 import { ThemeSlider } from './ThemeSlider'
+
+export const THEME_WEIGHT_EXCLUDED = 0
+export const THEME_WEIGHT_REQUIRED = 4
+
+export function isExcludedWeight(weight: number): boolean {
+  return weight <= THEME_WEIGHT_EXCLUDED
+}
+
+export function isRequiredWeight(weight: number): boolean {
+  return weight >= THEME_WEIGHT_REQUIRED
+}
+
+export function summarizeThemeWeights(weights: Record<string, number>): string {
+  const values = Object.values(weights)
+  if (values.length === 0) return 'All equal'
+  const required = values.filter(isRequiredWeight).length
+  const excluded = values.filter(isExcludedWeight).length
+  const adjusted = values.length - required - excluded
+  const parts = [
+    required > 0 ? `${required} required` : null,
+    excluded > 0 ? `${excluded} excluded` : null,
+    adjusted > 0 ? `${adjusted} adjusted` : null,
+  ].filter((p): p is string => p !== null)
+  return parts.join(' · ')
+}
+
+function weightLabel(weight: number): string {
+  if (isExcludedWeight(weight)) return 'Excluded'
+  if (isRequiredWeight(weight)) return 'Required'
+  return weight.toFixed(1)
+}
 
 type ThemeWeightsProps = {
   value: Record<string, number>
@@ -23,7 +55,13 @@ function ThemeRow({
   disabled: boolean
 }): React.ReactElement {
   return (
-    <div className="flex items-center gap-8 rounded-md bg-muted/50 px-3 py-2.5">
+    <div
+      className={cn(
+        'flex items-center gap-4 rounded-md bg-muted/50 px-3 py-2.5 sm:gap-8',
+        isRequiredWeight(weight) && 'bg-primary/10 ring-1 ring-primary/40',
+        isExcludedWeight(weight) && 'opacity-60',
+      )}
+    >
       <div className="group relative min-w-0 flex-1 cursor-default">
         <p className="text-sm">{theme.displayName ?? theme.name}</p>
         {theme.description && (
@@ -32,13 +70,29 @@ function ThemeRow({
           </div>
         )}
       </div>
-      <div className="flex w-[45%] shrink-0 items-center gap-2">
-        <div className="flex-1">
-          <ThemeSlider value={weight} onChange={onChange} disabled={disabled} />
+      <div className="flex w-1/2 shrink-0 flex-col gap-0.5 sm:w-[45%]">
+        <div className="flex items-center gap-2">
+          <div className="flex-1">
+            <ThemeSlider
+              value={weight}
+              onChange={onChange}
+              disabled={disabled}
+              ariaLabel={`Weight for ${theme.displayName ?? theme.name}`}
+            />
+          </div>
+          <span
+            className={cn(
+              'w-16 shrink-0 text-right text-xs tabular-nums text-muted-foreground',
+              isRequiredWeight(weight) && 'font-medium text-primary',
+            )}
+          >
+            {weightLabel(weight)}
+          </span>
         </div>
-        <span className="w-6 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
-          {weight.toFixed(1)}
-        </span>
+        <div className="mr-[4.5rem] flex justify-between text-[10px] uppercase tracking-wide text-muted-foreground/70">
+          <span>Excluded</span>
+          <span>Required</span>
+        </div>
       </div>
     </div>
   )
@@ -91,6 +145,9 @@ export function ThemeWeights({ value, onChange, disabled = false }: ThemeWeights
         disabled={disabled}
         className="h-9"
       />
+      <p className="text-xs text-muted-foreground">
+        Drag a theme fully left to exclude it, fully right to require it. Puzzles must have at least one Required theme; puzzles with an Excluded theme are never picked.
+      </p>
       <div className="flex flex-col gap-1.5">
         {filtered.map((t) => (
           <ThemeRow

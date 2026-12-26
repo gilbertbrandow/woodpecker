@@ -34,11 +34,11 @@ import type {
 } from "../../lib/api";
 import { api } from "../../lib/api";
 import { RatingChart, type RatingValue } from "./RatingChart";
-import { ThemeWeights } from "./ThemeWeights";
+import { ThemeWeights, summarizeThemeWeights } from "./ThemeWeights";
 import { OpeningSelector, type OpeningValue } from "./OpeningSelector";
 import { ScrapedPositionalConfig } from "./ScrapedPositionalConfig";
 import { TrainingItemTypeBadge } from "../TrainingItemTypeBadge";
-import { SubsetSelector } from "./SubsetSelector";
+import { SubsetSelector, SubsetPickerSurface } from "./SubsetSelector";
 import { SubsetIdentifier, formatLockedDate } from "./SubsetIdentifier";
 import { UserAvatar } from "../UserAvatar";
 import { ServerDataTable } from "../ServerDataTable";
@@ -303,9 +303,7 @@ function LichessTacticConfigEditor({
               Tactical themes
             </span>
             <span className="text-xs text-muted-foreground">
-              {Object.keys(themes).length > 0
-                ? `${Object.keys(themes).length} adjusted`
-                : "All equal"}
+              {summarizeThemeWeights(themes)}
             </span>
           </button>
         </CollapsibleTrigger>
@@ -463,7 +461,7 @@ function ExcludedSubsetsTable({
       {
         id: "creator",
         header: "Creator",
-        meta: { icon: DATA_ICONS.user },
+        meta: { icon: DATA_ICONS.user, className: "hidden sm:table-cell" },
         enableSorting: false,
         cell: ({ row }) => (
           <UserAvatar user={row.original.ownedBy} />
@@ -485,14 +483,14 @@ function ExcludedSubsetsTable({
         enableSorting: false,
         cell: ({ row }) => (
           <span className="tabular-nums text-muted-foreground">
-            {row.original.puzzleCount}
+            {row.original.activeCount ?? row.original.puzzleCount}
           </span>
         ),
       },
       {
         accessorKey: "lockedAt",
         header: "Locked at",
-        meta: { icon: DATA_ICONS.started },
+        meta: { icon: DATA_ICONS.started, className: "hidden sm:table-cell" },
         enableSorting: false,
         cell: ({ row }) => (
           <span className="text-muted-foreground">
@@ -513,7 +511,7 @@ function ExcludedSubsetsTable({
                 onRemove(row.original.id);
               }}
               className="flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground ml-auto"
-              aria-label="Remove"
+              aria-label={`Stop excluding ${row.original.name}`}
             >
               <Trash2 className="h-3.5 w-3.5" />
             </button>
@@ -523,8 +521,8 @@ function ExcludedSubsetsTable({
     [disabled, onRemove],
   );
 
-  return (
-    <>
+  const table = (
+    <div>
       <ServerDataTable
         tableId="excluded-subsets"
         columns={columns}
@@ -535,22 +533,24 @@ function ExcludedSubsetsTable({
         footerRow={!disabled ? <span className="text-sm text-muted-foreground">+ Add subset</span> : undefined}
         onFooterRowClick={!disabled ? () => setSelectorOpen(true) : undefined}
       />
-      {!disabled && (
-        <SubsetSelector
-          options={options}
-          value={[]}
-          onChange={(selected) => {
-            const added = selected[0];
-            if (added) {
-              onAdd(added);
-              setSelectorOpen(false);
-            }
-          }}
-          open={selectorOpen}
-          onOpenChange={setSelectorOpen}
-        />
-      )}
-    </>
+    </div>
+  );
+
+  if (disabled) return table;
+
+  return (
+    <SubsetPickerSurface
+      open={selectorOpen}
+      onOpenChange={setSelectorOpen}
+      anchor={table}
+      anchorIsTrigger={false}
+      options={options}
+      value={[]}
+      onToggle={(added) => {
+        onAdd(added);
+        setSelectorOpen(false);
+      }}
+    />
   );
 }
 
@@ -765,6 +765,7 @@ export function SourceCompositionEditor({
                         onClick={(e) => e.stopPropagation()}
                       >
                         <Switch
+                          aria-label={`Include ${SOURCE_LABELS[source]}`}
                           checked={isActive}
                           onCheckedChange={() => toggleSource(source)}
                           disabled={disabled || isLast}
@@ -855,6 +856,7 @@ export function SourceCompositionEditor({
                     onClick={(e) => e.stopPropagation()}
                   >
                     <Switch
+                      aria-label="Include existing subsets"
                       checked={refsEnabled}
                       onCheckedChange={toggleSubsetRefs}
                       disabled={disabled || isRefsLast}
