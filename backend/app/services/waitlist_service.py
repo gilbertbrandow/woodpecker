@@ -1,10 +1,20 @@
-from typing import Literal
+from typing import Literal, cast
 
 import sqlalchemy as sa
 
 from app.extensions import db
 from app.models.user import WaitlistEntry, WhitelistEntry
-from app.table_query import DateFilter, FilterList
+from app.table_contract import (
+    OrmQuery,
+    TableContract,
+    TableQuery,
+    date_filter,
+    multi,
+    orm_column,
+    orm_search,
+    orm_sort,
+)
+from app.table_query import FilterList
 
 WaitlistStatus = Literal["joined", "whitelisted", "pending"]
 
@@ -22,35 +32,41 @@ def _status_expr() -> sa.ColumnElement[str]:
     )
 
 
-def list_waitlist(
-    page: int,
-    page_size: int,
-    search: str | None,
-    status: FilterList,
-    created_at: DateFilter,
-    updated_at: DateFilter,
-) -> dict[str, object]:
-    status_col = _status_expr().label("status")
-    query = sa.select(WaitlistEntry, status_col)
-    if search:
-        query = query.where(WaitlistEntry.lichess_username.ilike(f"%{search.lower()}%"))
+def _apply_waitlist_status(stmt: OrmQuery, status: FilterList, key: str) -> OrmQuery:
+    return cast(OrmQuery, status.apply_orm(stmt, _status_expr()))
 
-    status_filter = FilterList(
-        op=status.op,
-        str_values=[v for v in status.str_values if v in WAITLIST_STATUSES],
-    )
-    query = status_filter.apply_orm(query, _status_expr())
-    query = created_at.apply_orm(query, WaitlistEntry.created_at)
-    query = updated_at.apply_orm(query, WaitlistEntry.updated_at)
+
+WAITLIST_TABLE: TableContract[OrmQuery] = TableContract(
+    name="adminWaitlist",
+    path="/admin/waitlist",
+    search=orm_search(WaitlistEntry.lichess_username),
+    filters={
+        "status": multi(WAITLIST_STATUSES, apply=_apply_waitlist_status),
+        "createdAt": date_filter(apply=orm_column(WaitlistEntry.created_at)),
+        "updatedAt": date_filter(apply=orm_column(WaitlistEntry.updated_at)),
+    },
+    sorts={
+        "lichessUsername": orm_sort(WaitlistEntry.lichess_username),
+        "email": orm_sort(WaitlistEntry.email),
+        "createdAt": orm_sort(WaitlistEntry.created_at),
+        "updatedAt": orm_sort(WaitlistEntry.updated_at),
+    },
+    default_sort=("createdAt", "desc"),
+)
+
+
+def list_waitlist(tq: TableQuery[OrmQuery]) -> dict[str, object]:
+    status_col = _status_expr().label("status")
+    query = tq.apply(sa.select(WaitlistEntry, status_col))
 
     total = db.session.scalar(
-        sa.select(sa.func.count()).select_from(query.subquery())
+        sa.select(sa.func.count()).select_from(query.order_by(None).subquery())
     ) or 0
 
     rows = db.session.execute(
-        query.order_by(WaitlistEntry.created_at.desc())
-        .offset((page - 1) * page_size)
-        .limit(page_size)
+        query.order_by(WaitlistEntry.id.desc())
+        .offset((tq.page - 1) * tq.page_size)
+        .limit(tq.page_size)
     ).all()
 
     return {

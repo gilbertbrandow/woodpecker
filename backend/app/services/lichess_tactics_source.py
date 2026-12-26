@@ -1,4 +1,5 @@
-from sqlalchemy import exists, func, or_, select
+
+from sqlalchemy import exists, func, select
 from sqlalchemy.orm import selectinload
 
 from app.extensions import db
@@ -16,7 +17,17 @@ from app.models.source_import_run import (
     SourceImportStatus,
 )
 from app.services.training_item_content import _ply_from_fen, lichess_analysis_url
-from app.table_query import FilterList, Paginator, RangeFilter, SetFilter
+from app.table_contract import (
+    OrmQuery,
+    TableContract,
+    TableQuery,
+    entity,
+    orm_column,
+    orm_sort,
+    range_filter,
+    set_filter,
+)
+from app.table_query import FilterList, SetFilter
 
 TOP_THEMES_LIMIT = 25
 
@@ -47,102 +58,81 @@ def _serialize_tactic(t: LichessTactic) -> dict:
     }
 
 
-def list_items(
-    paginator: Paginator,
-    rating: RangeFilter,
-    theme: SetFilter,
-    opening: FilterList,
-) -> dict:
-    conditions = []
+def _lichess_theme_subq(names: list[str]) -> OrmQuery:
+    return (
+        select(lichess_tactic_theme_links.c.lichess_tactic_id)
+        .join(LichessTacticTheme, LichessTacticTheme.id == lichess_tactic_theme_links.c.lichess_tactic_theme_id)
+        .where(
+            lichess_tactic_theme_links.c.lichess_tactic_id == LichessTactic.id,
+            LichessTacticTheme.name.in_(names),
+        )
+    )
 
-    if rating.is_set and rating.op not in ('set', 'not_set') and rating.from_val is not None:
-        if rating.op in ('between', 'not_between') and rating.to_val is not None:
-            if rating.op == 'between':
-                conditions.append(LichessTactic.rating >= int(rating.from_val))
-                conditions.append(LichessTactic.rating <= int(rating.to_val))
-            else:
-                conditions.append(
-                    or_(
-                        LichessTactic.rating < int(rating.from_val),
-                        LichessTactic.rating > int(rating.to_val),
-                    )
-                )
-        elif rating.op == 'is':
-            conditions.append(LichessTactic.rating == int(rating.from_val))
-        elif rating.op == 'is_not':
-            conditions.append(LichessTactic.rating != int(rating.from_val))
-        elif rating.op == 'gt':
-            conditions.append(LichessTactic.rating > int(rating.from_val))
-        elif rating.op == 'gte':
-            conditions.append(LichessTactic.rating >= int(rating.from_val))
-        elif rating.op == 'lt':
-            conditions.append(LichessTactic.rating < int(rating.from_val))
-        elif rating.op == 'lte':
-            conditions.append(LichessTactic.rating <= int(rating.from_val))
 
-    if theme.is_set and theme.str_values:
-        def _theme_subq(names: list[str]):
-            return (
-                select(lichess_tactic_theme_links.c.lichess_tactic_id)
-                .join(LichessTacticTheme, LichessTacticTheme.id == lichess_tactic_theme_links.c.lichess_tactic_theme_id)
-                .where(
-                    lichess_tactic_theme_links.c.lichess_tactic_id == LichessTactic.id,
-                    LichessTacticTheme.name.in_(names),
-                )
-            )
-        if theme.op == 'overlaps':
-            # has at least one of the selected themes
-            conditions.append(exists(_theme_subq(theme.str_values)))
-        elif theme.op == 'disjoint':
-            # has none of the selected themes
-            conditions.append(~exists(_theme_subq(theme.str_values)))
-        elif theme.op == 'superset':
-            # has all selected themes (one subquery per name)
-            for name in theme.str_values:
-                conditions.append(exists(_theme_subq([name])))
-        elif theme.op == 'subset':
-            # all puzzle themes are within the selection (no theme outside the selection)
-            conditions.append(
-                ~exists(
-                    select(lichess_tactic_theme_links.c.lichess_tactic_id)
-                    .join(LichessTacticTheme, LichessTacticTheme.id == lichess_tactic_theme_links.c.lichess_tactic_theme_id)
-                    .where(
-                        lichess_tactic_theme_links.c.lichess_tactic_id == LichessTactic.id,
-                        LichessTacticTheme.name.notin_(theme.str_values),
-                    )
-                )
-            )
-
-    opening_names = opening.str_values
-    if opening_names:
-        conditions.append(
-            exists(
-                select(lichess_tactic_openings.c.lichess_tactic_id)
-                .join(Opening, Opening.id == lichess_tactic_openings.c.opening_id)
-                .where(
-                    lichess_tactic_openings.c.lichess_tactic_id == LichessTactic.id,
-                    Opening.name.in_(opening_names),
-                )
+def _apply_theme(stmt: OrmQuery, theme: SetFilter, key: str) -> OrmQuery:
+    names = theme.str_values
+    if theme.op == "overlaps":
+        return stmt.where(exists(_lichess_theme_subq(names)))
+    if theme.op == "disjoint":
+        return stmt.where(~exists(_lichess_theme_subq(names)))
+    if theme.op == "superset":
+        for name in names:
+            stmt = stmt.where(exists(_lichess_theme_subq([name])))
+        return stmt
+    return stmt.where(
+        ~exists(
+            select(lichess_tactic_theme_links.c.lichess_tactic_id)
+            .join(LichessTacticTheme, LichessTacticTheme.id == lichess_tactic_theme_links.c.lichess_tactic_theme_id)
+            .where(
+                lichess_tactic_theme_links.c.lichess_tactic_id == LichessTactic.id,
+                LichessTacticTheme.name.notin_(names),
             )
         )
+    )
 
+
+def _apply_opening(stmt: OrmQuery, opening: FilterList, key: str) -> OrmQuery:
+    has_opening = exists(
+        select(lichess_tactic_openings.c.lichess_tactic_id)
+        .join(Opening, Opening.id == lichess_tactic_openings.c.opening_id)
+        .where(
+            lichess_tactic_openings.c.lichess_tactic_id == LichessTactic.id,
+            Opening.name.in_(opening.str_values),
+        )
+    )
+    return stmt.where(~has_opening if opening.op == "is_not" else has_opening)
+
+
+LICHESS_TACTICS_TABLE: TableContract[OrmQuery] = TableContract(
+    name="lichessTacticsItems",
+    path="/sources/lichess-tactics/items",
+    filters={
+        "rating": range_filter(apply=orm_column(LichessTactic.rating)),
+        "theme": set_filter(apply=_apply_theme, value_type="str"),
+        "opening": entity(apply=_apply_opening, value_type="str"),
+    },
+    sorts={"rating": orm_sort(LichessTactic.rating)},
+    default_sort=("rating", "asc"),
+)
+
+
+def list_items(tq: TableQuery[OrmQuery]) -> dict[str, object]:
+    paginator = tq.paginator
+    stmt = tq.apply(select(LichessTactic))
     total: int = db.session.execute(
-        select(func.count()).select_from(LichessTactic).where(*conditions)
+        select(func.count()).select_from(stmt.order_by(None).subquery())
     ).scalar_one()
 
-    offset = (paginator.page - 1) * paginator.page_size
     tactics = list(
         db.session.execute(
-            select(LichessTactic)
-            .where(*conditions)
+            stmt.order_by(LichessTactic.id)
             .options(
                 selectinload(LichessTactic.themes),
                 selectinload(LichessTactic.openings),
                 selectinload(LichessTactic.game),
             )
-            .order_by(LichessTactic.rating)
             .limit(paginator.page_size)
-            .offset(offset)
+            .offset((paginator.page - 1) * paginator.page_size)
         ).scalars()
     )
 

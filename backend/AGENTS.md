@@ -10,6 +10,7 @@ All user-facing errors must be raised as `AppError` subclasses from `app/excepti
 | `NotFoundError` | 404 | A resource the user requested does not exist |
 | `ConflictError` | 409 | The action conflicts with current resource state |
 | `ForbiddenError` | 403 | The authenticated user lacks permission |
+| `UnsupportedParameterError` | 400 | A table request uses a parameter its TableContract does not declare (raised by `TableQuery`) |
 
 Both `title` and `detail` are required — no optional fields. `title` is the short label shown in the toast; `detail` is the user-facing sentence explaining what went wrong. Both are shown verbatim in the frontend.
 
@@ -47,80 +48,49 @@ Do not add `sentry_sdk.capture_exception()` calls anywhere in route handlers or 
 
 ## Table endpoints
 
-All server-paginated list endpoints use `TableQuery` from `app/table_query.py` — never read pagination or filter params from `request.args` directly.
-
-```python
-# route
-from app.table_query import TableQuery
-
-@bp.get('/things')
-@login_required
-def list_things() -> Response:
-    q = TableQuery(request)
-    result = things_svc.list_things(
-        page=q.page,
-        page_size=q.page_size,
-        search=q.q,
-        user_ids=q.int_filter('userId'),
-        status=q.str_filter('status'),
-        created_at=q.date_filter('createdAt'),
-        count=q.range_filter('count'),
-        tag_ids=q.set_filter('tagIds'),
-    )
-    return jsonify(result)
-```
+Every server-paginated list endpoint declares a `TableContract` (`app/table_contract.py`) in its service. The contract is the only place that says what the table can search, filter and sort by; `TableQuery` parses the request strictly against it and the frontend types are generated from it (ADR 0035). Never read pagination, filter or sort params from `request.args` directly.
 
 ```python
 # service
-from app.table_query import FilterList, DateFilter, RangeFilter, SetFilter
+THINGS_TABLE: TableContract[SqlQuery] = TableContract(
+    name="things",
+    path="/things",
+    search=sql_search("t.name"),
+    filters={
+        "userId": entity(apply=sql_column("t.user_id", as_int=True)),
+        "status": multi(["active", "done"], apply=sql_status(_STATUS_SQL)),
+        "createdAt": date_filter(apply=sql_column("DATE(t.created_at)")),
+    },
+    sorts={"name": sql_sort("t.name"), "createdAt": sql_sort("t.created_at")},
+    default_sort=("createdAt", "desc"),
+    params={"locked": "bool"},
+)
 
-def list_things(
-    page: int, page_size: int, search: str | None,
-    user_ids: FilterList, status: FilterList,
-    created_at: DateFilter, count: RangeFilter, tag_ids: SetFilter,
-) -> dict:
-    conditions: list[str] = []
-    params: dict[str, object] = {}
 
-    if search:
-        conditions.append('name ILIKE :search')
-        params['search'] = f'%{search}%'
-
-    user_ids.apply(conditions, params, 'things.user_id', prefix='uid')
-    status.apply(conditions, params, 'things.status', prefix='st')
-    created_at.apply(conditions, params, 'DATE(things.created_at)', prefix='ca')
-    count.apply(conditions, params, 'things.count', prefix='cnt')
-    tag_ids.apply(conditions, params, 'things.tag_ids', prefix='tags')
-
-    where = ('WHERE ' + ' AND '.join(conditions)) if conditions else ''
+def list_things(tq: TableQuery[SqlQuery]) -> dict[str, object]:
+    query = tq.apply(SqlQuery())
+    if tq.flag("locked"):
+        query.conditions.append("t.locked_at IS NOT NULL")
     rows = db.session.execute(sa.text(
-        f'SELECT * FROM things {where} ORDER BY created_at DESC'
-        ' LIMIT :limit OFFSET :offset'
-    ), {**params, 'limit': page_size, 'offset': (page - 1) * page_size}).all()
-    total = db.session.execute(sa.text(f'SELECT COUNT(*) FROM things {where}'), params).scalar_one()
-    return {'items': [...], 'total': total}
+        f"SELECT ..., COUNT(*) OVER() AS total_count FROM things t {query.where}"
+        f" ORDER BY {query.order_by}, t.id DESC LIMIT :page_limit OFFSET :page_offset"
+    ), {**query.params, **tq.paginator.params}).all()
+    items, total = tq.paginator.paginate(rows, _row_to_dict)
+    return {"items": items, "total": total}
+
+
+# route
+@bp.get("/things")
+@login_required
+def list_things() -> Response:
+    return jsonify(things_svc.list_things(TableQuery(request, things_svc.THINGS_TABLE)))
 ```
 
-**`TableQuery` attributes and methods**
-
-| Member | Type | Purpose |
-| ------ | ---- | ------- |
-| `q.page` | `int` | Current page (1-based, clamped ≥ 1) |
-| `q.page_size` | `int` | Rows per page (clamped 1–100) |
-| `q.q` | `str \| None` | Full-text search string (from `?q=`) |
-| `q.str_filter(key)` | `FilterList` | String enum / status filters (`multi` spec) |
-| `q.int_filter(key)` | `FilterList` | Integer ID filters (`entity` spec) |
-| `q.date_filter(key)` | `DateFilter` | Date/timestamp filters (`date` spec) |
-| `q.range_filter(key)` | `RangeFilter` | Numeric range filters (`range` spec) |
-| `q.set_filter(key)` | `SetFilter` | PostgreSQL array set-ops (`set` spec) |
-| `q.flag(key)` | `bool` | One-off boolean toggles (`?key=true`) — not for table filter UI |
-
-Every method returns a no-op object when the param is absent — always call
-`.apply()` unconditionally; `apply` is a no-op when the filter has no value.
-
-**`prefix` must be unique per call site** — it names the SQL bind params
-(`:{prefix}_0`, `:{prefix}_from`, etc.). Two filters sharing a prefix will
-collide and produce incorrect SQL.
+- A contract has one target type: `SqlQuery` (raw SQL), an ORM `sa.Select` (`orm_column`, `orm_search`, `orm_sort`), or rows. A filter may also have a `rows=` stage for values computed after the query; call `tq.apply_rows(items)` for those. A sort has exactly one stage.
+- Filter and sort functions take the parsed value and return the updated target. Use the helpers, or write your own function when the SQL is special.
+- Undeclared keys, operators, values, sorts and malformed values raise `UnsupportedParameterError` (400).
+- After changing a contract run `make table-contracts` to regenerate `frontend/src/generated/tableContracts.ts`. CI fails when it is stale.
+- `tests/test_table_contract_conformance.py` calls every registered contract with every declared filter operator and sort, and fails if a declared filter, sort or param is never applied. For `SqlQuery` targets it also fails when the service never reads `query.where` (while conditions exist) or `query.order_by`, so always build SQL from those two properties rather than from `query.conditions` directly. If a new contract has a path param or param the test has no seed value for, add one to its `world` fixture.
 
 ## Services own errors, routes own HTTP
 

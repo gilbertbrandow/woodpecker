@@ -4,12 +4,10 @@ import { useServerTable } from "../../hooks/useServerTable";
 import { useNavigate, Link } from "@tanstack/react-router";
 import { Loader2, Trash2, PencilLine, Lock, Activity } from "lucide-react";
 import { formatDate } from "../../lib/utils";
-import { type ColumnDef, type StockFeatures } from "@tanstack/react-table";
 import { UserAvatar } from "../UserAvatar";
 import { StatusBadge } from "../StatusBadge";
 import { useAuth } from "../../context/auth";
-import { ServerDataTable } from "../ServerDataTable";
-import { col, actionCol } from "../DataTable";
+import { ServerDataTable, serverCol, serverActionCol, type ServerColumn } from "../ServerDataTable";
 import {
   AlertDialog,
   AlertDialogTrigger,
@@ -31,10 +29,10 @@ import { CONCEPT_ICONS, DATA_ICONS } from "../../lib/icons";
 
 const PAGE_SIZE = 20;
 
-const STATUS_OPTIONS = [
-  { label: "Draft",  value: "draft",  icon: <PencilLine className="h-3.5 w-3.5 text-muted-foreground" /> },
-  { label: "Locked", value: "locked", icon: <Lock className="h-3.5 w-3.5 text-violet-600" /> },
-]
+const STATUS_OPTIONS = {
+  draft: { label: "Draft", icon: <PencilLine className="h-3.5 w-3.5 text-muted-foreground" /> },
+  locked: { label: "Locked", icon: <Lock className="h-3.5 w-3.5 text-violet-600" /> },
+}
 
 type SchedulesTableProps = {
   subsetId?: number;
@@ -81,14 +79,13 @@ export function SchedulesTable({
   const handleDeleteRef = useRef(handleDelete);
   handleDeleteRef.current = handleDelete;
 
-  const columns = React.useMemo<ColumnDef<StockFeatures, ScheduleSummary>[]>(() => {
-    const cols: ColumnDef<StockFeatures, ScheduleSummary>[] = []
+  const columns = React.useMemo<ServerColumn<ScheduleSummary>[]>(() => {
+    const cols: ServerColumn<ScheduleSummary>[] = []
 
     if (pickerMode) {
-      cols.push(actionCol({
+      cols.push(serverActionCol({
         id: "select",
         header: "",
-        enableSorting: false,
         cell: ({ row }) => (
           <div className="h-4 w-4 shrink-0 rounded-full border border-primary flex items-center justify-center">
             {row.original.id === selectedId && (
@@ -99,18 +96,17 @@ export function SchedulesTable({
       }))
     }
 
-    cols.push(col({
+    cols.push(serverCol({
       id: "creator",
       accessorFn: (row) => row.createdBy.displayName,
       header: "Creator",
       meta: { icon: DATA_ICONS.user },
-      enableSorting: false,
       cell: ({ row }) => (
         <UserAvatar user={row.original.createdBy} />
       ),
     }))
 
-    cols.push(col({
+    cols.push(serverCol({
       accessorKey: "name",
       header: "Name",
       meta: { icon: DATA_ICONS.name },
@@ -118,21 +114,19 @@ export function SchedulesTable({
     }))
 
     if (!pickerMode) {
-      cols.push(col({
+      cols.push(serverCol({
         accessorKey: "status",
         header: "Status",
         meta: { icon: DATA_ICONS.status },
-        enableSorting: false,
         cell: ({ row }) => <StatusBadge status={row.original.status} />,
       }))
     }
 
-    cols.push(col({
+    cols.push(serverCol({
       id: "subset",
       accessorFn: (row) => row.subsetName,
       header: "Subset",
       meta: { icon: CONCEPT_ICONS.Subset },
-      enableSorting: false,
       cell: ({ row }) => (
         <Link
           to="/app/subsets/$subsetId"
@@ -146,7 +140,7 @@ export function SchedulesTable({
       ),
     }))
 
-    cols.push(col({
+    cols.push(serverCol({
       accessorKey: "subsetPuzzleCount",
       header: "Puzzles",
       meta: { icon: DATA_ICONS.puzzles },
@@ -155,7 +149,7 @@ export function SchedulesTable({
       ),
     }))
 
-    cols.push(col({
+    cols.push(serverCol({
       accessorKey: "runCount",
       header: "Runs",
       meta: { icon: CONCEPT_ICONS.Run },
@@ -166,7 +160,7 @@ export function SchedulesTable({
       ),
     }))
 
-    cols.push(col({
+    cols.push(serverCol({
       accessorKey: "totalHours",
       header: "Duration",
       meta: { icon: DATA_ICONS.time },
@@ -177,7 +171,7 @@ export function SchedulesTable({
       ),
     }))
 
-    cols.push(col({
+    cols.push(serverCol({
       id: "date",
       accessorFn: (row) =>
         row.lockedAt ? new Date(row.lockedAt).getTime() : new Date(row.createdAt).getTime(),
@@ -191,10 +185,9 @@ export function SchedulesTable({
     }))
 
     if (!pickerMode) {
-      cols.push(actionCol({
+      cols.push(serverActionCol({
         id: "actions",
         header: "",
-        enableSorting: false,
         cell: ({ row }) => {
           const canDelete = row.original.createdBy.id === user?.id && row.original.status !== 'locked';
           if (!canDelete) return null;
@@ -240,6 +233,8 @@ export function SchedulesTable({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, selectedId, pickerMode]);
 
+  const source = React.useMemo(() => api.schedules.list({ locked: pickerMode, subsetId }), [pickerMode, subsetId]);
+
   return (
     <ServerDataTable
       tableId={pickerMode ? false : tableId}
@@ -251,19 +246,14 @@ export function SchedulesTable({
         userFilterSpec,
         ...(subsetId === undefined && !pickerMode ? [subsetFilterSpec] : []),
         ...(!pickerMode ? [
-          { type: 'multi' as const, key: 'status', label: 'Status', options: STATUS_OPTIONS, icon: Activity },
+          { type: 'multi' as const, key: 'status' as const, label: 'Status', options: STATUS_OPTIONS, icon: Activity },
         ] : []),
         { type: 'date', key: 'date', label: 'Date', icon: DATA_ICONS.started },
         { type: 'range', key: 'runCount', label: 'Runs', min: 0, max: 10, step: 1, icon: CONCEPT_ICONS.Run, formatValue: (v: number) => v >= 10 ? '10+' : String(v) },
         { type: 'range', key: 'puzzleCount', label: 'Puzzles', min: 0, max: 1000, step: 25, icon: DATA_ICONS.puzzles, formatValue: (v: number) => v >= 1000 ? '1000+' : String(v) },
         { type: 'search', key: 'q' },
       ]}
-      fetchData={(params) =>
-        api.schedules.list(params, {
-          ...(pickerMode && { locked: 'true' }),
-          ...(subsetId !== undefined && { subsetId }),
-        })
-      }
+      source={source}
       onDataChange={(_, total) => onCountChange?.(total)}
       onRowClick={(schedule) => {
         if (pickerMode) {
@@ -277,7 +267,6 @@ export function SchedulesTable({
         });
       }}
       getRowClassName={pickerMode ? (row) => row.id === selectedId ? 'bg-muted' : '' : undefined}
-      initialSorting={[{ id: 'date', desc: true }]}
       emptyMessage={pickerMode ? 'No locked schedules match your filters.' : 'No schedules match your filters.'}
     />
   );

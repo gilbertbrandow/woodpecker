@@ -1,5 +1,6 @@
 import * as React from "react";
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo } from "react";
+import { DataTable } from "../DataTable";
 import { ChevronDown, CircleHelp, CircleOff, Plus, Trash2 } from "lucide-react";
 import {
   ALL_SOURCE_TYPES,
@@ -41,8 +42,6 @@ import { TrainingItemTypeBadge } from "../TrainingItemTypeBadge";
 import { SubsetSelector, SubsetPickerSurface } from "./SubsetPicker";
 import { SubsetIdentifier, formatLockedDate } from "./SubsetIdentifier";
 import { UserAvatar } from "../UserAvatar";
-import { ServerDataTable } from "../ServerDataTable";
-import type { FetchParams } from "../ServerDataTable";
 import type { ColumnDef, StockFeatures } from "@tanstack/react-table";
 import { DATA_ICONS } from "../../lib/icons";
 import { cn } from "../../lib/utils";
@@ -448,14 +447,6 @@ function ExcludedSubsetsTable({
 }): React.ReactElement {
   const [selectorOpen, setSelectorOpen] = useState(false);
 
-  const instanceKey = excluded.map((s) => s.id).join(",");
-  const fetchData = useCallback(
-    (_params: FetchParams) =>
-      Promise.resolve({ items: excluded, total: excluded.length }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [instanceKey],
-  );
-
   const columns = useMemo<ColumnDef<StockFeatures, Subset>[]>(
     () => [
       {
@@ -523,13 +514,12 @@ function ExcludedSubsetsTable({
 
   const table = (
     <div>
-      <ServerDataTable
+      <DataTable
         tableId="excluded-subsets"
         columns={columns}
-        fetchData={fetchData}
-        instanceKey={instanceKey}
+        data={excluded}
+        hideSearch
         pageSize={50}
-        initialSorting={[]}
         footerRow={!disabled ? <span className="text-sm text-muted-foreground">+ Add subset</span> : undefined}
         onFooterRowClick={!disabled ? () => setSelectorOpen(true) : undefined}
       />

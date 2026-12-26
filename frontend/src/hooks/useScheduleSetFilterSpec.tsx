@@ -4,8 +4,8 @@ import { api, type SelectableSchedule } from '../lib/api'
 import type { SetFilterSpec } from '../components/filters'
 import { CalendarDays } from 'lucide-react'
 
-export function useScheduleSetFilterSpec(urlKey: string, label = 'Schedules'): SetFilterSpec<SelectableSchedule> {
-  return useMemo<SetFilterSpec<SelectableSchedule>>(() => ({
+export function useScheduleSetFilterSpec<K extends string>(urlKey: K, label = 'Schedules'): SetFilterSpec<SelectableSchedule> & { key: K } {
+  return useMemo<SetFilterSpec<SelectableSchedule> & { key: K }>(() => ({
     type: 'set',
     key: urlKey,
     label,

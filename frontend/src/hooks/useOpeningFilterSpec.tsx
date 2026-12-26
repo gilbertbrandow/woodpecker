@@ -2,11 +2,11 @@ import { useMemo } from 'react'
 import { BookOpen } from 'lucide-react'
 import { type Opening } from '../lib/api'
 import { OpeningSelectorContent } from '../components/OpeningSelector'
-import type { CustomFilterSpec } from '../components/ServerDataTable'
+import type { EntityFilterSpec } from '../components/ServerDataTable'
 
-export function useOpeningFilterSpec(urlKey: string): CustomFilterSpec<Opening> {
-  return useMemo<CustomFilterSpec<Opening>>(() => ({
-    type: 'custom',
+export function useOpeningFilterSpec<K extends string>(urlKey: K): EntityFilterSpec<Opening> & { key: K } {
+  return useMemo<EntityFilterSpec<Opening> & { key: K }>(() => ({
+    type: 'entity',
     key: urlKey,
     label: 'Opening',
     icon: BookOpen,

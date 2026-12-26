@@ -1,6 +1,6 @@
+
 from sqlalchemy import exists, func, select
 from sqlalchemy.orm import selectinload
-from sqlalchemy.sql.elements import ColumnElement
 
 from app.extensions import db
 from app.models.opening import Opening
@@ -17,7 +17,16 @@ from app.models.source_import_run import (
     SourceImportStatus,
 )
 from app.services.training_item_content import _ply_from_fen, lichess_analysis_url
-from app.table_query import FilterList, Paginator, SetFilter
+from app.table_contract import (
+    OrmQuery,
+    TableContract,
+    TableQuery,
+    entity,
+    multi,
+    orm_sort,
+    set_filter,
+)
+from app.table_query import FilterList, SetFilter
 
 
 def _serialize_puzzle(p: ScrapedPositionalPuzzle) -> dict:
@@ -57,89 +66,94 @@ def _serialize_puzzle(p: ScrapedPositionalPuzzle) -> dict:
     }
 
 
-def list_items(
-    paginator: Paginator,
-    difficulty: FilterList,
-    theme: SetFilter,
-    opening: FilterList,
-) -> dict:
-    conditions: list[ColumnElement[bool]] = []
-
-    if difficulty.int_values:
-        difficulty_id_subq = (
-            select(ScrapedPositionalDifficulty.id)
-            .where(ScrapedPositionalDifficulty.value.in_(difficulty.int_values))
+def _scraped_theme_subq(names: list[str]) -> OrmQuery:
+    return (
+        select(scraped_positional_theme_links.c.positional_puzzle_id)
+        .join(
+            ScrapedPositionalTheme,
+            ScrapedPositionalTheme.id == scraped_positional_theme_links.c.positional_theme_id,
         )
-        if difficulty.op == 'is_not':
-            conditions.append(ScrapedPositionalPuzzle.difficulty_id.not_in(difficulty_id_subq))
-        else:
-            conditions.append(ScrapedPositionalPuzzle.difficulty_id.in_(difficulty_id_subq))
+        .where(
+            scraped_positional_theme_links.c.positional_puzzle_id == ScrapedPositionalPuzzle.id,
+            ScrapedPositionalTheme.name.in_(names),
+        )
+    )
 
-    if theme.is_set and theme.str_values:
-        def _theme_subq(names: list[str]):
-            return (
-                select(scraped_positional_theme_links.c.positional_puzzle_id)
-                .join(
-                    ScrapedPositionalTheme,
-                    ScrapedPositionalTheme.id == scraped_positional_theme_links.c.positional_theme_id,
-                )
-                .where(
-                    scraped_positional_theme_links.c.positional_puzzle_id == ScrapedPositionalPuzzle.id,
-                    ScrapedPositionalTheme.name.in_(names),
-                )
-            )
-        if theme.op == 'overlaps':
-            conditions.append(exists(_theme_subq(theme.str_values)))
-        elif theme.op == 'disjoint':
-            conditions.append(~exists(_theme_subq(theme.str_values)))
-        elif theme.op == 'superset':
-            for name in theme.str_values:
-                conditions.append(exists(_theme_subq([name])))
-        elif theme.op == 'subset':
-            conditions.append(
-                ~exists(
-                    select(scraped_positional_theme_links.c.positional_puzzle_id)
-                    .join(
-                        ScrapedPositionalTheme,
-                        ScrapedPositionalTheme.id == scraped_positional_theme_links.c.positional_theme_id,
-                    )
-                    .where(
-                        scraped_positional_theme_links.c.positional_puzzle_id == ScrapedPositionalPuzzle.id,
-                        ScrapedPositionalTheme.name.notin_(theme.str_values),
-                    )
-                )
-            )
 
-    opening_names = opening.str_values
-    if opening_names:
-        conditions.append(
-            exists(
-                select(Opening.id)
-                .where(
-                    Opening.id == ScrapedPositionalPuzzle.opening_id,
-                    Opening.name.in_(opening_names),
-                )
+def _apply_theme(stmt: OrmQuery, theme: SetFilter, key: str) -> OrmQuery:
+    names = theme.str_values
+    if theme.op == "overlaps":
+        return stmt.where(exists(_scraped_theme_subq(names)))
+    if theme.op == "disjoint":
+        return stmt.where(~exists(_scraped_theme_subq(names)))
+    if theme.op == "superset":
+        for name in names:
+            stmt = stmt.where(exists(_scraped_theme_subq([name])))
+        return stmt
+    return stmt.where(
+        ~exists(
+            select(scraped_positional_theme_links.c.positional_puzzle_id)
+            .join(
+                ScrapedPositionalTheme,
+                ScrapedPositionalTheme.id == scraped_positional_theme_links.c.positional_theme_id,
+            )
+            .where(
+                scraped_positional_theme_links.c.positional_puzzle_id == ScrapedPositionalPuzzle.id,
+                ScrapedPositionalTheme.name.notin_(names),
             )
         )
+    )
 
+
+def _apply_difficulty(stmt: OrmQuery, difficulty: FilterList, key: str) -> OrmQuery:
+    difficulty_ids = select(ScrapedPositionalDifficulty.id).where(
+        ScrapedPositionalDifficulty.value.in_(difficulty.int_values)
+    )
+    if difficulty.op == "is_not":
+        return stmt.where(ScrapedPositionalPuzzle.difficulty_id.not_in(difficulty_ids))
+    return stmt.where(ScrapedPositionalPuzzle.difficulty_id.in_(difficulty_ids))
+
+
+def _apply_opening(stmt: OrmQuery, opening: FilterList, key: str) -> OrmQuery:
+    has_opening = exists(
+        select(Opening.id).where(
+            Opening.id == ScrapedPositionalPuzzle.opening_id,
+            Opening.name.in_(opening.str_values),
+        )
+    )
+    return stmt.where(~has_opening if opening.op == "is_not" else has_opening)
+
+
+SCRAPED_POSITIONAL_TABLE: TableContract[OrmQuery] = TableContract(
+    name="scrapedPositionalItems",
+    path="/sources/scraped-positional/items",
+    filters={
+        "difficulty": multi(None, apply=_apply_difficulty, value_type="int"),
+        "theme": set_filter(apply=_apply_theme, value_type="str"),
+        "opening": entity(apply=_apply_opening, value_type="str"),
+    },
+    sorts={"id": orm_sort(ScrapedPositionalPuzzle.id)},
+    default_sort=("id", "asc"),
+)
+
+
+def list_items(tq: TableQuery[OrmQuery]) -> dict[str, object]:
+    paginator = tq.paginator
+    stmt = tq.apply(select(ScrapedPositionalPuzzle))
     total: int = db.session.execute(
-        select(func.count()).select_from(ScrapedPositionalPuzzle).where(*conditions)
+        select(func.count()).select_from(stmt.order_by(None).subquery())
     ).scalar_one()
 
-    offset = (paginator.page - 1) * paginator.page_size
     puzzles = list(
         db.session.execute(
-            select(ScrapedPositionalPuzzle)
-            .where(*conditions)
-            .options(
+            stmt.options(
                 selectinload(ScrapedPositionalPuzzle.difficulty),
                 selectinload(ScrapedPositionalPuzzle.themes),
                 selectinload(ScrapedPositionalPuzzle.opening),
                 selectinload(ScrapedPositionalPuzzle.game),
             )
-            .order_by(ScrapedPositionalPuzzle.id)
             .limit(paginator.page_size)
-            .offset(offset)
+            .offset((paginator.page - 1) * paginator.page_size)
         ).scalars()
     )
 

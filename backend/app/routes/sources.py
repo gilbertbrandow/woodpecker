@@ -5,7 +5,7 @@ from app.services import decoy_source as decoy_svc
 from app.services import lichess_tactics_source as svc
 from app.services import scraped_positional_source as pos_svc
 from app.services import sources as sources_svc
-from app.table_query import TableQuery
+from app.table_contract import TableQuery
 
 sources_bp = Blueprint("sources", __name__, url_prefix="/sources")
 
@@ -19,13 +19,7 @@ def list_sources() -> Response:
 @sources_bp.get("/lichess-tactics/items")
 @login_required
 def lichess_tactics_items() -> Response:
-    q = TableQuery(request)
-    return jsonify(svc.list_items(
-        paginator=q.paginator,
-        rating=q.range_filter("rating"),
-        theme=q.str_set_filter("theme"),
-        opening=q.str_filter("opening"),
-    ))
+    return jsonify(svc.list_items(TableQuery(request, svc.LICHESS_TACTICS_TABLE)))
 
 
 @sources_bp.get("/lichess-tactics/source-run-metadata")
@@ -37,13 +31,7 @@ def lichess_tactics_source_run_metadata() -> Response:
 @sources_bp.get("/scraped-positional/items")
 @login_required
 def scraped_positional_items() -> Response:
-    q = TableQuery(request)
-    return jsonify(pos_svc.list_items(
-        paginator=q.paginator,
-        difficulty=q.int_filter("difficulty"),
-        theme=q.str_set_filter("theme"),
-        opening=q.str_filter("opening"),
-    ))
+    return jsonify(pos_svc.list_items(TableQuery(request, pos_svc.SCRAPED_POSITIONAL_TABLE)))
 
 
 @sources_bp.get("/scraped-positional/source-run-metadata")
@@ -55,11 +43,7 @@ def scraped_positional_source_run_metadata() -> Response:
 @sources_bp.get("/decoys/items")
 @login_required
 def decoy_items() -> Response:
-    q = TableQuery(request)
-    return jsonify(decoy_svc.list_items(
-        paginator=q.paginator,
-        opening=q.str_filter("opening"),
-    ))
+    return jsonify(decoy_svc.list_items(TableQuery(request, decoy_svc.DECOY_TABLE)))
 
 
 @sources_bp.get("/decoys/source-run-metadata")

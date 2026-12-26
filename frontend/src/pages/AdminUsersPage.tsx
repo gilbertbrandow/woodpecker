@@ -1,10 +1,8 @@
 import * as React from 'react'
 import { useMemo } from 'react'
 import { ShieldCheck, User } from 'lucide-react'
-import { type ColumnDef, type StockFeatures } from '@tanstack/react-table'
 import { PageWrapper } from '../components/PageWrapper'
-import { ServerDataTable } from '../components/ServerDataTable'
-import { col } from '../components/DataTable'
+import { ServerDataTable, serverCol, type ServerColumn, type FiltersOf } from '../components/ServerDataTable'
 import { UserAvatar } from '../components/UserAvatar'
 import { Badge } from '../components/ui/badge'
 import { api, type AdminUser } from '../lib/api'
@@ -14,8 +12,8 @@ import { FLAG_URL } from '../lib/countries'
 
 const PAGE_SIZE = 20
 
-const COLUMNS: ColumnDef<StockFeatures, AdminUser>[] = [
-  col({
+const COLUMNS: ServerColumn<AdminUser>[] = [
+  serverCol({
     accessorKey: 'displayName',
     header: 'User',
     meta: { icon: DATA_ICONS.user },
@@ -26,7 +24,7 @@ const COLUMNS: ColumnDef<StockFeatures, AdminUser>[] = [
       </div>
     ),
   }),
-  col({
+  serverCol({
     accessorKey: 'lichessUsername',
     header: 'Lichess username',
     meta: { icon: DATA_ICONS.lichessUsername },
@@ -34,7 +32,7 @@ const COLUMNS: ColumnDef<StockFeatures, AdminUser>[] = [
       <span className="text-muted-foreground">{row.original.lichessUsername}</span>
     ),
   }),
-  col({
+  serverCol({
     accessorKey: 'countryCode',
     header: 'Country',
     meta: { icon: DATA_ICONS.user },
@@ -52,7 +50,7 @@ const COLUMNS: ColumnDef<StockFeatures, AdminUser>[] = [
         <span className="text-muted-foreground">—</span>
       ),
   }),
-  col({
+  serverCol({
     accessorKey: 'createdAt',
     header: 'Joined',
     meta: { icon: DATA_ICONS.started },
@@ -62,7 +60,7 @@ const COLUMNS: ColumnDef<StockFeatures, AdminUser>[] = [
       </span>
     ),
   }),
-  col({
+  serverCol({
     accessorKey: 'lastLoginAt',
     header: 'Last login',
     meta: { icon: DATA_ICONS.lastLogin },
@@ -72,7 +70,7 @@ const COLUMNS: ColumnDef<StockFeatures, AdminUser>[] = [
       </span>
     ),
   }),
-  col({
+  serverCol({
     accessorKey: 'lastSeenAt',
     header: 'Last seen',
     meta: { icon: DATA_ICONS.lastSeen },
@@ -82,7 +80,7 @@ const COLUMNS: ColumnDef<StockFeatures, AdminUser>[] = [
       </span>
     ),
   }),
-  col({
+  serverCol({
     id: 'role',
     header: 'Role',
     meta: { icon: DATA_ICONS.role },
@@ -95,19 +93,21 @@ const COLUMNS: ColumnDef<StockFeatures, AdminUser>[] = [
   }),
 ]
 
+const SOURCE = api.admin.users()
+
 export function AdminUsersPage(): React.ReactElement {
-  const filters = useMemo(
+  const filters = useMemo<FiltersOf<typeof SOURCE>>(
     () => [
-      { type: 'search' as const, key: 'q' },
+      { type: 'search' as const, key: 'q' as const },
       {
         type: 'multi' as const,
         key: 'role',
         label: 'Role',
         icon: DATA_ICONS.role,
-        options: [
-          { value: 'admin', label: 'Admin', icon: <ShieldCheck className="h-3.5 w-3.5 text-blue-600" /> },
-          { value: 'default', label: 'Default', icon: <User className="h-3.5 w-3.5 text-muted-foreground" /> },
-        ],
+        options: {
+          admin: { label: 'Admin', icon: <ShieldCheck className="h-3.5 w-3.5 text-blue-600" /> },
+          default: { label: 'Default', icon: <User className="h-3.5 w-3.5 text-muted-foreground" /> },
+        },
       },
       { type: 'date' as const, key: 'createdAt', label: 'Joined', icon: DATA_ICONS.started },
       { type: 'date' as const, key: 'lastLoginAt', label: 'Last login', icon: DATA_ICONS.lastLogin },
@@ -119,12 +119,11 @@ export function AdminUsersPage(): React.ReactElement {
   return (
     <PageWrapper className="flex flex-col gap-6">
       <h1 className="text-base font-semibold">Users</h1>
-      <ServerDataTable<AdminUser>
+      <ServerDataTable
+        source={SOURCE}
         columns={COLUMNS}
         pageSize={PAGE_SIZE}
         filters={filters}
-        fetchData={(params) => api.admin.users(params)}
-        initialSorting={[{ id: 'createdAt', desc: true }]}
         emptyMessage="No users found."
       />
     </PageWrapper>

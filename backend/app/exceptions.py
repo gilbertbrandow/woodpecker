@@ -36,3 +36,9 @@ class ForbiddenError(AppError):
     """Raised when the authenticated user lacks permission (HTTP 403)."""
 
     status_code = 403
+
+
+class UnsupportedParameterError(AppError):
+    """Raised when a request uses a parameter its TableContract does not declare (HTTP 400)."""
+
+    status_code = 400

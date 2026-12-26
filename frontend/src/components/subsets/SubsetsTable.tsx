@@ -4,11 +4,9 @@ import { useServerTable } from '../../hooks/useServerTable'
 import { useNavigate } from '@tanstack/react-router'
 import { Loader2, Trash2, PencilLine, Layers, Lock, Activity } from 'lucide-react'
 import { formatDate } from '../../lib/utils'
-import { type ColumnDef, type StockFeatures } from '@tanstack/react-table'
 import { UserAvatar } from '../UserAvatar'
 import { StatusBadge } from '../StatusBadge'
-import { ServerDataTable } from '../ServerDataTable'
-import { col, actionCol } from '../DataTable'
+import { ServerDataTable, serverCol, serverActionCol, type ServerColumn } from '../ServerDataTable'
 import {
   AlertDialog,
   AlertDialogTrigger,
@@ -30,11 +28,11 @@ import { PuzzleTypeBar, RatingRangeText, formatRatingRange } from './SubsetCompo
 
 const PAGE_SIZE = 20
 
-const STATUS_OPTIONS = [
-  { label: 'Draft',  value: 'draft',  icon: <PencilLine className="h-3.5 w-3.5 text-muted-foreground" /> },
-  { label: 'Filled', value: 'filled', icon: <Layers className="h-3.5 w-3.5 text-blue-600" /> },
-  { label: 'Locked', value: 'locked', icon: <Lock className="h-3.5 w-3.5 text-violet-600" /> },
-]
+const STATUS_OPTIONS = {
+  draft: { label: 'Draft', icon: <PencilLine className="h-3.5 w-3.5 text-muted-foreground" /> },
+  filled: { label: 'Filled', icon: <Layers className="h-3.5 w-3.5 text-blue-600" /> },
+  locked: { label: 'Locked', icon: <Lock className="h-3.5 w-3.5 text-violet-600" /> },
+}
 
 type SubsetsTableProps = {
   // Picker mode: rows act as radio buttons instead of navigating.
@@ -74,14 +72,15 @@ export function SubsetsTable({ selectedId, onSelect, onCountChange }: SubsetsTab
   const handleDeleteRef = useRef(handleDelete)
   handleDeleteRef.current = handleDelete
 
-  const columns = React.useMemo<ColumnDef<StockFeatures, Subset>[]>(() => {
-    const cols: ColumnDef<StockFeatures, Subset>[] = []
+  const source = React.useMemo(() => api.subsets.list({ locked: pickerMode }), [pickerMode])
+
+  const columns = React.useMemo<ServerColumn<Subset>[]>(() => {
+    const cols: ServerColumn<Subset>[] = []
 
     if (pickerMode) {
-      cols.push(actionCol({
+      cols.push(serverActionCol({
         id: 'select',
         header: '',
-        enableSorting: false,
         cell: ({ row }) => (
           <div className="h-4 w-4 shrink-0 rounded-full border border-primary flex items-center justify-center">
             {row.original.id === selectedId && (
@@ -92,18 +91,17 @@ export function SubsetsTable({ selectedId, onSelect, onCountChange }: SubsetsTab
       }))
     }
 
-    cols.push(col({
+    cols.push(serverCol({
       id: 'creator',
       accessorFn: (row) => row.ownedBy.displayName,
       header: 'Creator',
       meta: { icon: DATA_ICONS.user },
-      enableSorting: false,
       cell: ({ row }) => (
         <UserAvatar user={row.original.ownedBy} />
       ),
     }))
 
-    cols.push(col({
+    cols.push(serverCol({
       accessorKey: 'name',
       header: 'Name',
       meta: { icon: DATA_ICONS.name },
@@ -111,16 +109,15 @@ export function SubsetsTable({ selectedId, onSelect, onCountChange }: SubsetsTab
     }))
 
     if (!pickerMode) {
-      cols.push(col({
+      cols.push(serverCol({
         accessorKey: 'status',
         header: 'Status',
         meta: { icon: DATA_ICONS.status },
-        enableSorting: false,
         cell: ({ row }) => <StatusBadge status={row.original.status} />,
       }))
     }
 
-    cols.push(col({
+    cols.push(serverCol({
       accessorKey: 'puzzleCount',
       header: 'Puzzles',
       meta: { icon: DATA_ICONS.puzzles },
@@ -129,11 +126,10 @@ export function SubsetsTable({ selectedId, onSelect, onCountChange }: SubsetsTab
       ),
     }))
 
-    cols.push(col({
+    cols.push(serverCol({
       id: 'puzzleTypes',
       header: 'Puzzle types',
       meta: { icon: DATA_ICONS.type },
-      enableSorting: false,
       cell: ({ row }) => {
         const mix = row.original.puzzleTypeMix ?? []
         return mix.length > 0
@@ -142,18 +138,17 @@ export function SubsetsTable({ selectedId, onSelect, onCountChange }: SubsetsTab
       },
     }))
 
-    cols.push(col({
+    cols.push(serverCol({
       id: 'rating',
       header: 'Rating',
       meta: { icon: DATA_ICONS.rating },
-      enableSorting: false,
       cell: ({ row }) =>
         formatRatingRange(row.original.ratingRange) === null
           ? <span className="text-muted-foreground">—</span>
           : <RatingRangeText range={row.original.ratingRange} showLabel={false} className="text-muted-foreground" />,
     }))
 
-    cols.push(col({
+    cols.push(serverCol({
       id: 'date',
       accessorFn: (row) =>
         row.lockedAt ? new Date(row.lockedAt).getTime() : new Date(row.createdAt).getTime(),
@@ -167,10 +162,9 @@ export function SubsetsTable({ selectedId, onSelect, onCountChange }: SubsetsTab
     }))
 
     if (!pickerMode) {
-      cols.push(actionCol({
+      cols.push(serverActionCol({
         id: 'actions',
         header: '',
-        enableSorting: false,
         cell: ({ row }) => {
           const canDelete = row.original.ownedBy.id === user?.id && row.original.status !== 'locked'
           if (!canDelete) return null
@@ -225,19 +219,13 @@ export function SubsetsTable({ selectedId, onSelect, onCountChange }: SubsetsTab
       filters={[
         userFilterSpec,
         ...(!pickerMode ? [
-          { type: 'multi' as const, key: 'status', label: 'Status', options: STATUS_OPTIONS, icon: Activity },
+          { type: 'multi' as const, key: 'status' as const, label: 'Status', options: STATUS_OPTIONS, icon: Activity },
         ] : []),
         { type: 'date', key: 'date', label: 'Date', icon: DATA_ICONS.started },
         { type: 'range', key: 'puzzleCount', label: 'Puzzles', min: 0, max: 1000, step: 25, icon: DATA_ICONS.puzzles, formatValue: (v: number) => v >= 1000 ? '1000+' : String(v) },
         { type: 'search', key: 'q' },
       ]}
-      fetchData={(params) =>
-        api.subsets.list(
-          pickerMode
-            ? { ...params, filters: { ...params.filters, locked: ['true'] } }
-            : params,
-        )
-      }
+      source={source}
       onDataChange={(_, total) => onCountChange?.(total)}
       onRowClick={(subset) => {
         if (pickerMode) {
@@ -248,7 +236,6 @@ export function SubsetsTable({ selectedId, onSelect, onCountChange }: SubsetsTab
         void navigate({ to: '/app/subsets/$subsetId', params: { subsetId: String(subset.id) } })
       }}
       getRowClassName={pickerMode ? (row) => row.id === selectedId ? 'bg-muted' : '' : undefined}
-      initialSorting={[{ id: 'date', desc: true }]}
       emptyMessage={pickerMode ? 'No locked subsets match your filters.' : 'No subsets match your filters.'}
     />
   )

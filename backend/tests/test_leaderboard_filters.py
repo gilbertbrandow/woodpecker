@@ -427,13 +427,13 @@ class TestLeaderboardRunSort:
         assert bob.id in user_ids
         assert user_ids.index(alice.id) < user_ids.index(bob.id)
 
-    def test_sort_unknown_column_ignored(self, client: FlaskClient, db_session) -> None:
+    def test_sort_unknown_column_rejected(self, client: FlaskClient, db_session) -> None:
         user = _make_user(db_session, "lb_sort_unk")
         _login(client, user.id)
 
         resp = client.get("/leaderboard?sort=nonexistent:desc")
 
-        assert resp.status_code == 200
+        assert resp.status_code == 400
 
     def test_pagination_with_sort_no_overlap(self, client: FlaskClient, db_session) -> None:
         user = _make_user(db_session, "lb_sort_pg")

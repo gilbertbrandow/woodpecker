@@ -1,16 +1,9 @@
 import * as React from 'react'
-import { useRef, useMemo, useCallback } from 'react'
+import { useRef, useMemo } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { Activity, CheckCircle2, XCircle } from 'lucide-react'
-import { type ColumnDef, type StockFeatures } from '@tanstack/react-table'
-import {
-  ServerDataTable,
-  type FetchParams,
-  type MultiFilterSpec,
-  type RangeFilterSpec,
-  type DateFilterSpec,
-} from '../ServerDataTable'
-import { col, actionCol } from '../DataTable'
+import { ServerDataTable, serverCol, serverActionCol, type ServerColumn, type FiltersOf } from '../ServerDataTable'
+import { observeFetch } from '../../lib/tableContract'
 import { api, type LeaderboardRun } from '../../lib/api'
 import { DATA_ICONS, CONCEPT_ICONS } from '../../lib/icons'
 import { UserAvatar } from '../UserAvatar'
@@ -20,28 +13,28 @@ import { PositionBadge, getGlobalPosition } from './PositionBadge'
 
 const PAGE_SIZE = 20
 
-const RUN_STATUS_FILTER: MultiFilterSpec = {
-  type: 'multi',
-  key: 'status',
+const RUN_STATUS_FILTER = {
+  type: 'multi' as const,
+  key: 'status' as const,
   label: 'Status',
   icon: Activity,
-  options: [
-    { value: 'active',    label: 'Active',    icon: <Activity className="h-3.5 w-3.5 text-blue-500" /> },
-    { value: 'completed', label: 'Completed', icon: <CheckCircle2 className="h-3.5 w-3.5 text-green-600" /> },
-    { value: 'aborted',   label: 'Aborted',   icon: <XCircle className="h-3.5 w-3.5 text-red-600" /> },
-  ],
+  options: {
+    active: { label: 'Active', icon: <Activity className="h-3.5 w-3.5 text-blue-500" /> },
+    completed: { label: 'Completed', icon: <CheckCircle2 className="h-3.5 w-3.5 text-green-600" /> },
+    aborted: { label: 'Aborted', icon: <XCircle className="h-3.5 w-3.5 text-red-600" /> },
+  },
 }
 
-const RUN_STARTED_FILTER: DateFilterSpec = {
-  type: 'date',
-  key: 'startedAt',
+const RUN_STARTED_FILTER = {
+  type: 'date' as const,
+  key: 'startedAt' as const,
   label: 'Started',
   icon: DATA_ICONS.started,
 }
 
-const RUN_AVG_RATING_FILTER: RangeFilterSpec = {
-  type: 'range',
-  key: 'avgRating',
+const RUN_AVG_RATING_FILTER = {
+  type: 'range' as const,
+  key: 'avgRating' as const,
   label: 'Avg rating',
   min: 1000,
   max: 3000,
@@ -49,9 +42,9 @@ const RUN_AVG_RATING_FILTER: RangeFilterSpec = {
   icon: DATA_ICONS.rating,
 }
 
-const RUN_RESOLVED_FILTER: RangeFilterSpec = {
-  type: 'range',
-  key: 'resolvedCount',
+const RUN_RESOLVED_FILTER = {
+  type: 'range' as const,
+  key: 'resolvedCount' as const,
   label: 'Attempts completed',
   min: 0,
   max: 1000,
@@ -75,8 +68,8 @@ function formatDelta(delta: number | null): React.ReactElement {
   )
 }
 
-const FILTERS = [
-  { type: 'search' as const, key: 'q' },
+const FILTERS: FiltersOf<ReturnType<typeof api.leaderboard.listRuns>> = [
+  { type: 'search' as const, key: 'q' as const },
   RUN_STATUS_FILTER,
   RUN_STARTED_FILTER,
   RUN_AVG_RATING_FILTER,
@@ -92,11 +85,10 @@ export function ScheduleRunLeaderboard({ scheduleId, currentUserId }: Props): Re
   const navigate = useNavigate()
   const pageRef = useRef({ page: 1, pageSize: PAGE_SIZE })
 
-  const columns = useMemo<ColumnDef<StockFeatures, LeaderboardRun>[]>(
+  const columns = useMemo<ServerColumn<LeaderboardRun>[]>(
     () => [
-      actionCol({
+      serverActionCol({
         id: 'position',
-        enableSorting: false,
         header: '',
         meta: { className: 'w-12' },
         cell: ({ row, table }) => {
@@ -104,12 +96,11 @@ export function ScheduleRunLeaderboard({ scheduleId, currentUserId }: Props): Re
           return <PositionBadge position={(page - 1) * pageSize + getGlobalPosition(row, table)} />
         },
       }),
-      col({
+      serverCol({
         id: 'user',
         accessorFn: (r) => r.user.displayName,
         header: 'User',
         meta: { icon: DATA_ICONS.user },
-        enableSorting: false,
         cell: ({ row }) => (
           <span className="flex items-center gap-2">
             <UserAvatar user={row.original.user} />
@@ -120,42 +111,38 @@ export function ScheduleRunLeaderboard({ scheduleId, currentUserId }: Props): Re
           </span>
         ),
       }),
-      col({
+      serverCol({
         id: 'runNumber',
         accessorFn: (r) => r.runIndex + 1,
         header: 'Run',
         meta: { icon: CONCEPT_ICONS.Run },
-        enableSorting: false,
         cell: ({ row }) => (
           <span className="tabular-nums">#{row.original.runIndex + 1}</span>
         ),
       }),
-      col({
+      serverCol({
         id: 'status',
         accessorKey: 'status',
         header: 'Status',
         meta: { icon: DATA_ICONS.status },
-        enableSorting: false,
         cell: ({ row }) => (
           <StatusBadge status={runStatusToStatusValue(row.original.status)} />
         ),
       }),
-      col({
+      serverCol({
         id: 'startedAt',
         accessorFn: (r) => new Date(r.startedAt).getTime(),
         header: 'Started',
         meta: { icon: DATA_ICONS.started },
-        enableSorting: false,
         cell: ({ row }) => (
           <span className="text-muted-foreground">{formatDate(row.original.startedAt)}</span>
         ),
       }),
-      col({
+      serverCol({
         id: 'accuracyPct',
         accessorFn: (r) => r.accuracyPct ?? -1,
         header: 'Accuracy',
         meta: { icon: DATA_ICONS.accuracy },
-        enableSorting: true,
         cell: ({ row }) =>
           row.original.accuracyPct !== null ? (
             <span className="tabular-nums">{row.original.accuracyPct.toFixed(1)}%</span>
@@ -163,20 +150,18 @@ export function ScheduleRunLeaderboard({ scheduleId, currentUserId }: Props): Re
             <span className="text-muted-foreground">—</span>
           ),
       }),
-      col({
+      serverCol({
         id: 'deltaAccuracyPct',
         accessorFn: (r) => r.deltaAccuracyPct ?? -Infinity,
         header: 'Δ accuracy',
         meta: { icon: DATA_ICONS.delta },
-        enableSorting: true,
         cell: ({ row }) => formatDelta(row.original.deltaAccuracyPct),
       }),
-      col({
+      serverCol({
         id: 'avgRating',
         accessorFn: (r) => r.avgRating ?? -1,
         header: 'Avg rating',
         meta: { icon: DATA_ICONS.rating },
-        enableSorting: true,
         cell: ({ row }) =>
           row.original.avgRating !== null ? (
             <span className="tabular-nums">{Math.round(row.original.avgRating)}</span>
@@ -184,12 +169,11 @@ export function ScheduleRunLeaderboard({ scheduleId, currentUserId }: Props): Re
             <span className="text-muted-foreground">—</span>
           ),
       }),
-      col({
+      serverCol({
         id: 'avgSolveTimeMs',
         accessorFn: (r) => r.avgSolveTimeMs ?? Infinity,
         header: 'Avg time',
         meta: { rankDesc: false, icon: DATA_ICONS.time },
-        enableSorting: true,
         cell: ({ row }) =>
           row.original.avgSolveTimeMs !== null ? (
             <span className="tabular-nums">{formatSolveTimeMs(row.original.avgSolveTimeMs)}</span>
@@ -197,12 +181,11 @@ export function ScheduleRunLeaderboard({ scheduleId, currentUserId }: Props): Re
             <span className="text-muted-foreground">—</span>
           ),
       }),
-      col({
+      serverCol({
         id: 'avgTimeSolvedMs',
         accessorFn: (r) => r.avgTimeSolvedMs ?? Infinity,
         header: 'Avg time (solved)',
         meta: { rankDesc: false, icon: DATA_ICONS.time, defaultHidden: true },
-        enableSorting: true,
         cell: ({ row }) =>
           row.original.avgTimeSolvedMs !== null ? (
             <span className="tabular-nums">{formatSolveTimeMs(row.original.avgTimeSolvedMs)}</span>
@@ -210,12 +193,11 @@ export function ScheduleRunLeaderboard({ scheduleId, currentUserId }: Props): Re
             <span className="text-muted-foreground">—</span>
           ),
       }),
-      col({
+      serverCol({
         id: 'avgTimeFailedMs',
         accessorFn: (r) => r.avgTimeFailedMs ?? Infinity,
         header: 'Avg time (failed)',
         meta: { rankDesc: false, icon: DATA_ICONS.time, defaultHidden: true },
-        enableSorting: true,
         cell: ({ row }) =>
           row.original.avgTimeFailedMs !== null ? (
             <span className="tabular-nums">{formatSolveTimeMs(row.original.avgTimeFailedMs)}</span>
@@ -223,12 +205,11 @@ export function ScheduleRunLeaderboard({ scheduleId, currentUserId }: Props): Re
             <span className="text-muted-foreground">—</span>
           ),
       }),
-      col({
+      serverCol({
         id: 'resolvedCount',
         accessorFn: (r) => r.resolvedCount,
         header: 'Attempts completed',
         meta: { icon: DATA_ICONS.attempts },
-        enableSorting: true,
         cell: ({ row }) => (
           <span className="tabular-nums">
             {formatNumber(row.original.resolvedCount)} / {formatNumber(row.original.totalPuzzles)}
@@ -239,14 +220,11 @@ export function ScheduleRunLeaderboard({ scheduleId, currentUserId }: Props): Re
     [currentUserId], // eslint-disable-line react-hooks/exhaustive-deps
   )
 
-  const fetchData = useCallback(
-    async (params: FetchParams): Promise<{ items: LeaderboardRun[]; total: number }> => {
-      pageRef.current = { page: params.page, pageSize: params.pageSize }
-      return api.leaderboard.listRuns({
-        ...params,
-        filters: { ...params.filters, scheduleId: ['is', String(scheduleId)] },
-      })
-    },
+  const source = useMemo(
+    () =>
+      observeFetch(api.leaderboard.listRuns({ scheduleId }), (params) => {
+        pageRef.current = { page: params.page, pageSize: params.pageSize }
+      }),
     [scheduleId],
   )
 
@@ -255,10 +233,9 @@ export function ScheduleRunLeaderboard({ scheduleId, currentUserId }: Props): Re
       tableId="leaderboard"
       columns={columns}
       filters={FILTERS}
-      fetchData={fetchData}
+      source={source}
       instanceKey={scheduleId}
       pageSize={PAGE_SIZE}
-      initialSorting={[{ id: 'accuracyPct', desc: true }]}
       onRowClick={(r) =>
         void navigate({
           to: '/app/training/$trainingId',

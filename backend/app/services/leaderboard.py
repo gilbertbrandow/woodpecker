@@ -2,16 +2,25 @@ from __future__ import annotations
 
 import sqlalchemy as sa
 
+from app.exceptions import ForbiddenError, NotFoundError, ValidationError
 from app.extensions import db
+from app.models.training import Training
 from app.services.user_ref import user_ref_from_row
-from app.table_query import (
-    DateFilter,
-    FilterList,
-    Paginator,
-    RangeFilter,
-    SetFilter,
-    SortParam,
+from app.table_contract import (
+    SqlQuery,
+    TableContract,
+    TableQuery,
+    date_filter,
+    entity,
+    multi,
+    range_filter,
+    set_filter,
+    sql_column,
+    sql_search,
+    sql_sort,
+    sql_status,
 )
+from app.table_query import FilterList, Paginator
 
 _EMPTY_FILTER = FilterList(op='is')
 
@@ -21,81 +30,114 @@ _STATUS_SQL = {
     'aborted':   'r.aborted_at IS NOT NULL',
 }
 
-# Sort allowlists — exported so the route can call q.sort_param(ALLOWLIST)
-RUN_BOARD_SORT_ALLOWLIST: dict[str, str] = {
-    'accuracyPct':      'accuracy_pct',
-    'deltaAccuracyPct': 'delta_accuracy_pct',
-    'avgRating':        'rs.avg_rating',
-    'avgSolveTimeMs':   'rs.avg_solve_time_ms',
-    'avgTimeSolvedMs':  'rs.avg_time_solved_ms',
-    'avgTimeFailedMs':  'rs.avg_time_failed_ms',
-    'resolvedCount':    'COALESCE(rs.resolved_count, 0)',
-}
+RUN_BOARD_TABLE: TableContract[SqlQuery] = TableContract(
+    name="runBoard",
+    path="/leaderboard",
+    search=sql_search("u.display_name", "s.name"),
+    filters={
+        "userId": entity(apply=sql_column("u.id")),
+        "scheduleId": entity(apply=sql_column("t.schedule_id")),
+        "status": multi(["active", "completed", "aborted"], apply=sql_status(_STATUS_SQL)),
+        "startedAt": date_filter(apply=sql_column("r.started_at")),
+        "avgRating": range_filter(apply=sql_column("rs.avg_rating")),
+        "resolvedCount": range_filter(apply=sql_column("COALESCE(rs.resolved_count, 0)", as_int=True)),
+    },
+    sorts={
+        "accuracyPct": sql_sort("accuracy_pct"),
+        "deltaAccuracyPct": sql_sort("delta_accuracy_pct"),
+        "avgRating": sql_sort("rs.avg_rating"),
+        "avgSolveTimeMs": sql_sort("rs.avg_solve_time_ms"),
+        "avgTimeSolvedMs": sql_sort("rs.avg_time_solved_ms"),
+        "avgTimeFailedMs": sql_sort("rs.avg_time_failed_ms"),
+        "resolvedCount": sql_sort("COALESCE(rs.resolved_count, 0)"),
+    },
+    default_sort=("accuracyPct", "desc"),
+    params={"trainingId": "int", "runIndex": "int"},
+)
 
-WEEKLY_BOARD_SORT_ALLOWLIST: dict[str, str] = {
-    'puzzlesAttempted':    'COALESCE(ws.resolved_count, 0)',
-    'lichessTacticPct':    'lichess_tactic_pct',
-    'scrapedPositionalPct': 'scraped_positional_pct',
-    'decoyPct':            'decoy_pct',
-    'avgRating':           'ws.avg_rating',
-    'avgAccuracyPct':      'avg_accuracy_pct',
-    'avgSolveTimeMs':      'ws.avg_solve_time_ms',
-}
+WEEKLY_BOARD_TABLE: TableContract[SqlQuery] = TableContract(
+    name="weeklyBoard",
+    path="/leaderboard/weekly",
+    search=sql_search("u.display_name"),
+    filters={
+        "userId": entity(apply=sql_column("u.id")),
+        "puzzles": range_filter(apply=sql_column("COALESCE(ws.resolved_count, 0)", as_int=True)),
+        "avgRating": range_filter(apply=sql_column("ws.avg_rating")),
+        "scheduleIds": set_filter(apply=sql_column("ws.schedule_ids")),
+    },
+    sorts={
+        "puzzlesAttempted": sql_sort("COALESCE(ws.resolved_count, 0)"),
+        "lichessTacticPct": sql_sort("lichess_tactic_pct"),
+        "scrapedPositionalPct": sql_sort("scraped_positional_pct"),
+        "decoyPct": sql_sort("decoy_pct"),
+        "avgRating": sql_sort("ws.avg_rating"),
+        "avgAccuracyPct": sql_sort("avg_accuracy_pct"),
+        "avgSolveTimeMs": sql_sort("ws.avg_solve_time_ms"),
+    },
+    default_sort=("puzzlesAttempted", "desc"),
+)
+
+
+def run_board_page(user_id: int, tq: TableQuery[SqlQuery]) -> dict[str, object]:
+    training_id = tq.param("trainingId")
+    run_index = tq.param("runIndex")
+    schedule_scope = tq.filter_value("scheduleId")
+    query = tq.apply(SqlQuery())
+    exclude_aborted = False
+    pinned_run_index: int | None = None
+    if training_id is not None or run_index is not None:
+        if not isinstance(training_id, int) or not isinstance(run_index, int):
+            raise ValidationError("Invalid leaderboard context", "trainingId and runIndex must be given together.")
+        training = db.session.get(Training, training_id)
+        if training is None:
+            raise NotFoundError("Training not found", "The requested training does not exist.")
+        if training.user_id != user_id:
+            raise ForbiddenError("Access denied", "You do not have permission to view this leaderboard.")
+        pinned = FilterList(op="is", int_values=[training.schedule_id])
+        pinned.apply(query.conditions, query.params, "t.schedule_id", prefix="pinned_sched")
+        schedule_scope = pinned
+        exclude_aborted = True
+        pinned_run_index = run_index
+    items, total = get_run_board(
+        query=query,
+        schedule_filter=schedule_scope if isinstance(schedule_scope, FilterList) else None,
+        run_index=pinned_run_index,
+        exclude_aborted=exclude_aborted,
+        paginator=tq.paginator,
+    )
+    return {"items": items, "total": total}
 
 
 def get_run_board(
+    query: SqlQuery | None = None,
     schedule_filter: FilterList | None = None,
-    user_filter: FilterList | None = None,
-    status_filter: FilterList | None = None,
-    started_filter: DateFilter | None = None,
-    avg_rating_filter: RangeFilter | None = None,
-    resolved_filter: RangeFilter | None = None,
     run_index: int | None = None,
     exclude_aborted: bool = False,
-    search: str | None = None,
     paginator: Paginator | None = None,
-    sort: SortParam | None = None,
 ) -> tuple[list[dict[str, object]], int]:
     if paginator is None:
         paginator = Paginator(page=1, page_size=50)
+    if query is None:
+        query = SqlQuery()
+        if schedule_filter is not None:
+            schedule_filter.apply(query.conditions, query.params, "t.schedule_id", prefix="sched")
     sch_f = schedule_filter or _EMPTY_FILTER
-    usr_f = user_filter or _EMPTY_FILTER
-    sta_f = status_filter or _EMPTY_FILTER
-
-    conditions: list[str] = []
-    params: dict[str, object] = {}
-
-    sch_f.apply(conditions, params, "t.schedule_id", prefix="sched")
-    usr_f.apply(conditions, params, "u.id", prefix="usr")
+    conditions = query.conditions
+    params = query.params
 
     if run_index is not None:
         conditions.append("r.run_index = :run_index")
         params["run_index"] = run_index
     if exclude_aborted:
         conditions.append("r.aborted_at IS NULL")
-    if search:
-        conditions.append("(u.display_name ILIKE :q OR s.name ILIKE :q)")
-        params["q"] = f"%{search}%"
-    if started_filter:
-        started_filter.apply(conditions, params, "r.started_at", prefix="started")
-    if avg_rating_filter:
-        avg_rating_filter.apply(conditions, params, "rs.avg_rating", prefix="avg_rating")
-    if resolved_filter:
-        resolved_filter.apply(conditions, params, "COALESCE(rs.resolved_count, 0)", prefix="resolved", as_int=True)
 
-    sta_f.apply_status(conditions, _STATUS_SQL)
-
-    where = ("WHERE " + " AND ".join(conditions)) if conditions else ""
-
-    if sort is not None:
-        order_by = f"{sort.order_by_clause()}, r.id ASC"
-    else:
-        order_by = "r.started_at DESC NULLS LAST, r.id ASC"
+    where = query.where
+    order_by = f"{query.order_by or 'accuracy_pct DESC NULLS LAST'}, r.id ASC"
 
     # Scope run_stats to relevant runs only — prevents the CTE from scanning all
     # run_training_items regardless of the outer schedule/run_index filters.
     target_conds: list[str] = []
-    sch_f.apply(target_conds, params, "t.schedule_id", prefix="sched")
+    sch_f.apply(target_conds, params, "t.schedule_id", prefix="scope_sched")
     if run_index is not None:
         target_conds.append("r.run_index BETWEEN :run_index_prev AND :run_index")
         params["run_index_prev"] = run_index - 1
@@ -245,37 +287,12 @@ def get_run_board(
     return paginator.paginate(rows, _mapper)
 
 
-def get_weekly_board(
-    user_filter: FilterList | None = None,
-    puzzles_filter: RangeFilter | None = None,
-    avg_rating_filter: RangeFilter | None = None,
-    schedules_filter: SetFilter | None = None,
-    search: str | None = None,
-    paginator: Paginator | None = None,
-    sort: SortParam | None = None,
-) -> tuple[list[dict[str, object]], int]:
-    if paginator is None:
-        paginator = Paginator(page=1, page_size=50)
-    usr_f = user_filter or _EMPTY_FILTER
-
-    outer_conditions: list[str] = []
-    params: dict[str, object] = {}
-    usr_f.apply(outer_conditions, params, "u.id", prefix="usr")
-    if search:
-        outer_conditions.append("u.display_name ILIKE :q")
-        params["q"] = f"%{search}%"
-    if puzzles_filter:
-        puzzles_filter.apply(outer_conditions, params, "COALESCE(ws.resolved_count, 0)", prefix="puzzles", as_int=True)
-    if avg_rating_filter:
-        avg_rating_filter.apply(outer_conditions, params, "ws.avg_rating", prefix="avg_rating")
-    if schedules_filter:
-        schedules_filter.apply(outer_conditions, params, "ws.schedule_ids", prefix="schedules")
-    outer_where = ("WHERE " + " AND ".join(outer_conditions)) if outer_conditions else ""
-
-    if sort is not None:
-        order_by = f"{sort.order_by_clause()}, u.display_name ASC NULLS LAST"
-    else:
-        order_by = "COALESCE(ws.resolved_count, 0) DESC NULLS LAST, u.display_name ASC NULLS LAST"
+def get_weekly_board(tq: TableQuery[SqlQuery]) -> dict[str, object]:
+    paginator = tq.paginator
+    query = tq.apply(SqlQuery())
+    params = query.params
+    outer_where = query.where
+    order_by = f"{query.order_by}, u.display_name ASC NULLS LAST"
 
     params.update(paginator.params)
 
@@ -366,4 +383,5 @@ def get_weekly_board(
             "scheduleNames": list(row.schedule_names) if row.schedule_names else [],  # type: ignore[attr-defined]
         }
 
-    return paginator.paginate(rows, _mapper)
+    items, total = paginator.paginate(rows, _mapper)
+    return {"items": items, "total": total}

@@ -10,15 +10,96 @@ import { useDebounce } from '../hooks/useDebounce'
 import { getHandler } from './filters'
 import type { FilterValues } from './filters'
 import { getStored, setStored } from '../lib/storage'
+import type {
+  ContractFilter,
+  ContractFilterSpec,
+  FilterKeyOf,
+  ServerColumn,
+  TableContract,
+  TableFetchParams,
+  TableSource,
+} from '../lib/tableContract'
 
-function parseSort(sortParam: string | null | undefined): SortingState {
+function parseSort(sortParam: string | null | undefined, sorts: readonly string[]): SortingState {
   if (!sortParam) return []
   const colonIdx = sortParam.lastIndexOf(':')
   if (colonIdx <= 0) return []
   const col = sortParam.slice(0, colonIdx)
   const dir = sortParam.slice(colonIdx + 1)
-  if (!col || (dir !== 'asc' && dir !== 'desc')) return []
+  if (!sorts.includes(col) || (dir !== 'asc' && dir !== 'desc')) return []
   return [{ id: col, desc: dir === 'desc' }]
+}
+
+export function serverCol<T extends RowData>(
+  def: ServerColumn<T> & { meta: { icon: React.ComponentType<{ className?: string }> } },
+): ServerColumn<T> {
+  return def
+}
+
+export function serverActionCol<T extends RowData>(def: ServerColumn<T>): ServerColumn<T> {
+  return { ...def, enableHiding: false } as ServerColumn<T>
+}
+
+function columnId(column: object): string | undefined {
+  const c = column as { id?: unknown; accessorKey?: unknown }
+  if (typeof c.id === 'string') return c.id
+  if (typeof c.accessorKey === 'string') return c.accessorKey
+  return undefined
+}
+
+function toRuntimeSpec(spec: object, contract: TableContract): FilterSpec {
+  const runtime = { ...spec } as FilterSpec & { options?: unknown }
+  if (runtime.type === 'search') return runtime
+  const declared = contract.filters[runtime.key]
+  if (!declared) throw new Error(`${contract.name}: filter ${runtime.key} is not declared in its TableContract`)
+  const withOps = { ...runtime, allowedOps: declared.ops } as FilterSpec & { options?: unknown; nullable?: boolean }
+  if (withOps.type !== 'custom') withOps.nullable = declared.ops.includes('set')
+  if (withOps.type === 'multi' && withOps.options && !Array.isArray(withOps.options)) {
+    const labels = withOps.options as Record<string, { label: string; icon: React.ReactNode }>
+    return { ...withOps, options: Object.entries(labels).map(([value, o]) => ({ value, ...o })) } as FilterSpec
+  }
+  return withOps as FilterSpec
+}
+
+const INTEGER_TOKEN = /^-?\d+$/
+const ISO_DATE_TOKEN = /^\d{4}-\d{2}-\d{2}$/
+
+function isIsoDate(token: string): boolean {
+  if (!ISO_DATE_TOKEN.test(token)) return false
+  const parsed = new Date(`${token}T00:00:00Z`)
+  return !isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === token
+}
+
+function isNumber(token: string): boolean {
+  return token.trim() !== '' && Number.isFinite(Number(token))
+}
+
+function acceptsTokens(declared: ContractFilter, tokens: string[]): boolean {
+  if (tokens.length === 0) return true
+  const [op, ...operands] = tokens
+  if (!declared.ops.includes(op)) return false
+  if (op === 'set' || op === 'not_set') return operands.length === 0
+  if (operands.length === 0) return false
+  if (declared.kind === 'date' || declared.kind === 'range') {
+    const expected = op === 'between' || op === 'not_between' ? 2 : 1
+    if (operands.length !== expected) return false
+    return operands.every(declared.kind === 'date' ? isIsoDate : isNumber)
+  }
+  const allowedValues = declared.values
+  if (allowedValues && !operands.every((v) => allowedValues.includes(v))) return false
+  return declared.valueType !== 'int' || operands.every((v) => INTEGER_TOKEN.test(v))
+}
+
+function isAllowedValue(
+  spec: FilterSpec,
+  value: unknown,
+  pendingTokens: string[] | undefined,
+  contract: TableContract,
+): boolean {
+  if (spec.type === 'search' || spec.type === 'custom') return true
+  const declared = contract.filters[spec.key]
+  if (!declared) return false
+  return acceptsTokens(declared, pendingTokens ?? getHandler(spec).getFetchParams(value, spec))
 }
 
 // ---------------------------------------------------------------------------
@@ -39,19 +120,15 @@ export type {
   FilterValues,
   FilterHandler,
 } from './filters'
+export type { ServerColumn, FiltersOf } from '../lib/tableContract'
 
 // Re-export for consumers that import filter types from this module
 import type { FilterSpec, CustomFilterSpec, EntityFilterSpec, EntityVal } from './filters'
 
-export type FetchParams = {
-  // Every filter's current value as string[]. Search filters produce a single-element array.
-  filters: Record<string, string[]>
-  page: number
-  pageSize: number
-  sort?: { key: string; dir: 'asc' | 'desc' }
-}
+export type FetchParams = TableFetchParams
 
-export type ServerDataTableProps<T extends RowData> = {
+export type ServerDataTableProps<C extends TableContract, T extends RowData> = {
+  source: TableSource<C, T>
   // Optional namespace that prefixes all URL params, e.g. "run" → ?run_userId=…
   // Use when multiple ServerDataTables appear on the same page.
   // Pass false to disable URL sync entirely (wizard/picker tables).
@@ -59,8 +136,8 @@ export type ServerDataTableProps<T extends RowData> = {
   // Pre-seed custom filter values when no URL param is present for that key.
   // Useful for "default filter" scenarios (e.g. current user pre-selected).
   // Only applied at mount; ignored if the URL already carries a value for the key.
-  initialCustomValues?: Record<string, unknown[]>
-  initialFilterTokens?: Record<string, string[]>
+  initialCustomValues?: Partial<Record<FilterKeyOf<C>, unknown[]>>
+  initialFilterTokens?: Partial<Record<FilterKeyOf<C>, string[]>>
   // Pre-populate the table with data on mount, skipping the initial fetch entirely.
   // The first fetch only runs when filters or page change after mount.
   initialData?: { items: T[]; total: number }
@@ -74,13 +151,10 @@ export type ServerDataTableProps<T extends RowData> = {
   // over initialCustomValues. Written as {} when all filters are cleared (so an explicit
   // empty state is distinguishable from "never set" on the next mount).
   persistFilters?: string
-  columns: ColumnDef<StockFeatures, T>[]
+  columns: ServerColumn<T>[]
   // Declared filter slots, rendered left-to-right in the filter bar.
-  filters?: FilterSpec[]
+  filters?: ContractFilterSpec<C>[]
   pageSize: number
-  // Called whenever filter state is settled (after hydration on mount, on every change).
-  // Receive fetchData via ref internally — identity changes don't trigger re-fetches.
-  fetchData: (params: FetchParams) => Promise<{ items: T[]; total: number }>
   // Side-effect hook for callers that need the result set (e.g. updating a count badge).
   onDataChange?: (items: T[], total: number) => void
   // Increment to imperatively trigger a re-fetch (e.g. after a delete).
@@ -88,7 +162,6 @@ export type ServerDataTableProps<T extends RowData> = {
   onRowClick?: (row: T) => void
   getRowClassName?: (row: T) => string
   emptyMessage?: React.ReactNode
-  initialSorting: SortingState
   compact?: boolean
   pageSizeOptions?: number[]
   footerRow?: React.ReactNode
@@ -100,19 +173,18 @@ export type ServerDataTableProps<T extends RowData> = {
 // Component
 // ---------------------------------------------------------------------------
 
-export function ServerDataTable<T extends RowData>({
+export function ServerDataTable<C extends TableContract, T extends RowData>({
+  source,
   tableId,
-  columns,
+  columns: columnsProp,
   filters: filtersProp,
   pageSize: pageSizeProp,
-  fetchData,
   onDataChange,
   refreshKey,
   instanceKey,
   onRowClick,
   getRowClassName,
   emptyMessage,
-  initialSorting,
   initialCustomValues,
   initialFilterTokens,
   initialData,
@@ -122,12 +194,27 @@ export function ServerDataTable<T extends RowData>({
   onFooterRowClick,
   persistFilters,
   title,
-}: ServerDataTableProps<T>): React.ReactElement {
+}: ServerDataTableProps<C, T>): React.ReactElement {
   const { getParam, getMultiParam, setParams } = useTableUrlSync(tableId)
+  const contract: TableContract = source.contract
+  const initialSorting = useMemo<SortingState>(
+    () => [{ id: contract.defaultSort.key, desc: contract.defaultSort.dir === 'desc' }],
+    [contract],
+  )
+  const columns = useMemo<ColumnDef<StockFeatures, T>[]>(
+    () =>
+      columnsProp.map((c) => {
+        const id = columnId(c)
+        return { ...(c as ColumnDef<StockFeatures, T>), enableSorting: id !== undefined && contract.sorts.includes(id) }
+      }),
+    [columnsProp, contract],
+  )
+  const initialCustomValuesByKey = initialCustomValues as Record<string, unknown[]> | undefined
+  const initialFilterTokensByKey = initialFilterTokens as Record<string, string[]> | undefined
 
   // Specs are captured once at mount. Callers must pass a stable array (defined outside render
   // or wrapped in useMemo). Mutating specs after mount is not supported.
-  const specsRef = useRef(filtersProp ?? [])
+  const specsRef = useRef<FilterSpec[]>((filtersProp ?? []).map((spec) => toRuntimeSpec(spec, contract)))
   const specs = specsRef.current
   const specMapRef = useRef(
     Object.fromEntries(
@@ -139,8 +226,8 @@ export function ServerDataTable<T extends RowData>({
 
   // fetchData and onDataChange are always-current refs — their identity never enters any
   // effect dependency array, so changing closures won't trigger spurious re-fetches.
-  const fetchDataRef = useRef(fetchData)
-  fetchDataRef.current = fetchData
+  const fetchDataRef = useRef(source.fetch)
+  fetchDataRef.current = source.fetch
   const onDataChangeRef = useRef(onDataChange)
   onDataChangeRef.current = onDataChange
 
@@ -185,8 +272,8 @@ export function ServerDataTable<T extends RowData>({
         const ids = op === tokens[0] ? tokens.slice(1) : tokens
         // Only fall back to initialCustomValues when there is no persisted state at all.
         // An empty persistedFilters ({}) means the user explicitly cleared all filters.
-        if (ids.length === 0 && initialCustomValues?.[spec.key]?.length && persistedFilters === null) {
-          filterValues[spec.key] = { op: 'is', items: initialCustomValues[spec.key] } satisfies EntityVal
+        if (ids.length === 0 && initialCustomValuesByKey?.[spec.key]?.length && persistedFilters === null) {
+          filterValues[spec.key] = { op: 'is', items: initialCustomValuesByKey?.[spec.key] ?? [] } satisfies EntityVal
           customUnresolved[spec.key] = []
         } else {
           const instant: unknown[] = []
@@ -198,14 +285,13 @@ export function ServerDataTable<T extends RowData>({
           }
           filterValues[spec.key] = { op, items: instant, pendingCount: unresolved.length || undefined } satisfies EntityVal
           customUnresolved[spec.key] = unresolved
-          // Store raw tokens so the fetch can proceed in parallel with ID resolution.
-          if (unresolved.length > 0) pendingFetchParams[spec.key] = tokens
+          if (unresolved.length > 0) pendingFetchParams[spec.key] = [op, ...ids]
         }
       } else if (spec.type === 'custom') {
         const s = spec as CustomFilterSpec<unknown>
         const ids = getTokens(spec.key)
-        if (ids.length === 0 && initialCustomValues?.[spec.key]?.length && persistedFilters === null) {
-          filterValues[spec.key] = initialCustomValues[spec.key]
+        if (ids.length === 0 && initialCustomValuesByKey?.[spec.key]?.length && persistedFilters === null) {
+          filterValues[spec.key] = initialCustomValuesByKey?.[spec.key] ?? []
           customUnresolved[spec.key] = []
         } else {
           const instant: unknown[] = []
@@ -223,10 +309,15 @@ export function ServerDataTable<T extends RowData>({
         const ownTokens = getTokens(spec.key)
         const tokens =
           ownTokens.length === 0 && persistedFilters === null
-            ? (initialFilterTokens?.[spec.key] ?? [])
+            ? (initialFilterTokensByKey?.[spec.key] ?? [])
             : ownTokens
         const val = tokens.length > 0 ? handler.fromUrl(tokens, spec) : null
         filterValues[spec.key] = val ?? handler.defaultValue(spec)
+      }
+      if (!isAllowedValue(spec, filterValues[spec.key], pendingFetchParams[spec.key], contract)) {
+        filterValues[spec.key] = handler.defaultValue(spec)
+        delete customUnresolved[spec.key]
+        delete pendingFetchParams[spec.key]
       }
     }
 
@@ -257,9 +348,14 @@ export function ServerDataTable<T extends RowData>({
 
   // Server-side sort state — initialised from URL if present
   const [sorting, setSorting] = useState<SortingState>(() => {
-    const fromUrl = parseSort(getParam('sort'))
+    const fromUrl = parseSort(getParam('sort'), contract.sorts)
     return fromUrl.length > 0 ? fromUrl : initialSorting
   })
+
+  useEffect(() => {
+    const raw = getParam('sort')
+    if (raw && parseSort(raw, contract.sorts).length === 0) setParams({ sort: null })
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------------------------------------------------------------------------
   // Async hydration for custom filters whose URL IDs weren't in memory

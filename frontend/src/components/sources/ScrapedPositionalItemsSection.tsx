@@ -1,15 +1,13 @@
 import * as React from 'react'
 import { useMemo, useState, useEffect } from 'react'
 import { Compass, ExternalLink, Gauge, X, Zap } from 'lucide-react'
-import { type ColumnDef, type StockFeatures } from '@tanstack/react-table'
 import {
   api,
   type ScrapedPositionalPuzzle,
   type ScrapedPositionalDifficultyDetail,
   type ScrapedPositionalThemeDetail,
 } from '../../lib/api'
-import { ServerDataTable, type FetchParams } from '../ServerDataTable'
-import { col, actionCol } from '../DataTable'
+import { ServerDataTable, serverCol, serverActionCol, type ServerColumn } from '../ServerDataTable'
 import { Input } from '../ui/input'
 import { Badge } from '../ui/badge'
 import type { MultiFilterSpec, SetFilterSpec } from '../filters/types'
@@ -145,26 +143,23 @@ function ThemeSelectorContent({
 // Columns
 // ---------------------------------------------------------------------------
 
-const COLUMNS: ColumnDef<StockFeatures, ScrapedPositionalPuzzle>[] = [
-  col({
+const COLUMNS: ServerColumn<ScrapedPositionalPuzzle>[] = [
+  serverCol({
     id: 'difficulty',
     header: 'Difficulty',
     meta: { icon: Gauge },
-    enableSorting: false,
     cell: ({ row }) => <PositionalDifficultyBadge difficulty={row.original.difficulty} />,
   }),
-  col({
+  serverCol({
     id: 'themes',
     header: 'Themes',
     meta: { icon: Zap },
-    enableSorting: false,
     cell: ({ row }) => <ThemeBadges themes={row.original.themes} />,
   }),
-  col({
+  serverCol({
     id: 'opening',
     header: 'Opening',
     meta: { icon: Compass },
-    enableSorting: false,
     cell: ({ row }) => {
       const opening = row.original.opening
       if (!opening) return <span className="text-xs text-muted-foreground">—</span>
@@ -175,10 +170,9 @@ const COLUMNS: ColumnDef<StockFeatures, ScrapedPositionalPuzzle>[] = [
       return <span className="text-xs text-muted-foreground">{openingLabel}</span>
     },
   }),
-  actionCol({
+  serverActionCol({
     id: 'link',
     header: '',
-    enableSorting: false,
     cell: ({ row }) => (
       <a
         href={row.original.analysisUrl}
@@ -205,8 +199,10 @@ type Props = {
   themes?: ScrapedPositionalThemeDetail[]
 }
 
+const SOURCE = api.sources.scrapedPositional.items()
+
 export function ScrapedPositionalItemsSection({ difficulties }: Props): React.ReactElement {
-  const difficultyFilterSpec = useMemo<MultiFilterSpec>(() => ({
+  const difficultyFilterSpec = useMemo<MultiFilterSpec & { key: 'difficulty' }>(() => ({
     type: 'multi',
     key: 'difficulty',
     label: 'Difficulty',
@@ -221,7 +217,7 @@ export function ScrapedPositionalItemsSection({ difficulties }: Props): React.Re
     })),
   }), [difficulties])
 
-  const themeFilterSpec = useMemo<SetFilterSpec<ScrapedPositionalThemeDetail>>(() => ({
+  const themeFilterSpec = useMemo<SetFilterSpec<ScrapedPositionalThemeDetail> & { key: 'theme' }>(() => ({
     type: 'set',
     key: 'theme',
     label: 'Theme',
@@ -251,9 +247,6 @@ export function ScrapedPositionalItemsSection({ difficulties }: Props): React.Re
     [difficultyFilterSpec, themeFilterSpec, openingFilterSpec],
   )
 
-  const fetchData = React.useCallback(async (params: FetchParams) => {
-    return api.sources.scrapedPositional.items(params)
-  }, [])
 
   return (
     <div className="flex flex-col gap-4">
@@ -263,8 +256,7 @@ export function ScrapedPositionalItemsSection({ difficulties }: Props): React.Re
         columns={COLUMNS}
         pageSize={PAGE_SIZE}
         filters={filters}
-        fetchData={fetchData}
-        initialSorting={[]}
+        source={SOURCE}
         emptyMessage="No puzzles match these filters."
       />
     </div>

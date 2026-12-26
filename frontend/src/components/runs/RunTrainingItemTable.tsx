@@ -1,44 +1,41 @@
 import * as React from 'react'
-import { useCallback, useMemo } from 'react'
+import { useMemo } from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { type ColumnDef, type StockFeatures } from '@tanstack/react-table'
 import { ExternalLink, Play, Eye, Zap, Compass, Check, CheckCheck, Timer, Clock, XCircle } from 'lucide-react'
 import { DATA_ICONS } from '../../lib/icons'
 import { StatusBadge } from '../StatusBadge'
 import { TrainingItemTypeBadge, ScarecrowIcon } from '../TrainingItemTypeBadge'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip'
-import { ServerDataTable, type FetchParams } from '../ServerDataTable'
-import { col, actionCol } from '../DataTable'
-import { type FilterSpec } from '../filters'
+import { ServerDataTable, serverCol, serverActionCol, type ServerColumn, type FiltersOf } from '../ServerDataTable'
 import { api, type RunTrainingItemListItem } from '../../lib/api'
 import { formatSolveTimeMs } from '../../lib/utils'
 
 const PAGE_SIZE = 25
 
-const FILTERS: FilterSpec[] = [
+const FILTERS: FiltersOf<ReturnType<typeof api.runs.listTrainingItems>> = [
   {
     type: 'multi',
     key: 'sourceType',
     label: 'Type',
     icon: DATA_ICONS.type,
-    options: [
-      { value: 'LICHESS_TACTIC', label: 'Tactical', icon: <Zap className="h-3.5 w-3.5" /> },
-      { value: 'SCRAPED_POSITIONAL', label: 'Positional', icon: <Compass className="h-3.5 w-3.5" /> },
-      { value: 'DECOY', label: 'Decoy', icon: <ScarecrowIcon className="h-3.5 w-3.5" /> },
-    ],
+    options: {
+      LICHESS_TACTIC: { label: 'Tactical', icon: <Zap className="h-3.5 w-3.5" /> },
+      SCRAPED_POSITIONAL: { label: 'Positional', icon: <Compass className="h-3.5 w-3.5" /> },
+      DECOY: { label: 'Decoy', icon: <ScarecrowIcon className="h-3.5 w-3.5" /> },
+    },
   },
   {
     type: 'multi',
     key: 'positionStatus',
     label: 'Status',
     icon: DATA_ICONS.status,
-    options: [
-      { value: 'not_started', label: 'Not started', icon: <Timer className="h-3.5 w-3.5" /> },
-      { value: 'in_progress', label: 'In progress', icon: <Clock className="h-3.5 w-3.5" /> },
-      { value: 'solved', label: 'Solved', icon: <Check className="h-3.5 w-3.5" /> },
-      { value: 'solved_with_retries', label: 'Solved (retries)', icon: <CheckCheck className="h-3.5 w-3.5" /> },
-      { value: 'failed', label: 'Failed', icon: <XCircle className="h-3.5 w-3.5" /> },
-    ],
+    options: {
+      not_started: { label: 'Not started', icon: <Timer className="h-3.5 w-3.5" /> },
+      in_progress: { label: 'In progress', icon: <Clock className="h-3.5 w-3.5" /> },
+      solved: { label: 'Solved', icon: <Check className="h-3.5 w-3.5" /> },
+      solved_with_retries: { label: 'Solved (retries)', icon: <CheckCheck className="h-3.5 w-3.5" /> },
+      failed: { label: 'Failed', icon: <XCircle className="h-3.5 w-3.5" /> },
+    },
   },
   {
     type: 'duration',
@@ -48,7 +45,6 @@ const FILTERS: FilterSpec[] = [
     min: 0,
     max: 600000,
     step: 5000,
-    nullable: true,
   },
   {
     type: 'range',
@@ -99,55 +95,49 @@ function ActionButton({ tooltip, onClick, disabled = false, children }: ActionBu
   )
 }
 
-const columns: ColumnDef<StockFeatures, RunTrainingItemListItem>[] = [
-  actionCol({
+const columns: ServerColumn<RunTrainingItemListItem>[] = [
+  serverActionCol({
     accessorKey: 'position',
     header: '#',
-    enableSorting: false,
     meta: { className: 'w-0' },
     cell: ({ row }) => (
       <span className="font-mono text-sm text-muted-foreground">{row.original.position + 1}</span>
     ),
   }),
-  col({
+  serverCol({
     id: 'sourceType',
     header: 'Type',
     meta: { icon: DATA_ICONS.type },
-    enableSorting: false,
     cell: ({ row }) => <TrainingItemTypeBadge source={row.original.source.sourceType} />,
   }),
-  col({
+  serverCol({
     id: 'rating',
     header: 'Rating',
     meta: { className: 'min-w-24', icon: DATA_ICONS.rating },
-    enableSorting: false,
     cell: ({ row }) => (
       <span className="tabular-nums">{row.original.ratingDisplay ?? '—'}</span>
     ),
   }),
-  col({
+  serverCol({
     accessorKey: 'positionStatus',
     header: 'Status',
     meta: { className: 'min-w-32', icon: DATA_ICONS.status },
-    enableSorting: false,
     cell: ({ row }) => <StatusBadge status={row.original.positionStatus} />,
   }),
-  col({
+  serverCol({
     accessorKey: 'timeMs',
     header: 'Time',
     meta: { className: 'min-w-28', icon: DATA_ICONS.time },
-    enableSorting: false,
     cell: ({ row }) => (
       <span className="tabular-nums">
         {row.original.timeMs !== null ? formatSolveTimeMs(row.original.timeMs) : '—'}
       </span>
     ),
   }),
-  col({
+  serverCol({
     accessorKey: 'tryCount',
     header: 'Tries',
     meta: { className: 'min-w-20 text-right', icon: DATA_ICONS.tries },
-    enableSorting: false,
     cell: ({ row }) => (
       <span className="tabular-nums">{row.original.tryCount > 0 ? row.original.tryCount : '—'}</span>
     ),
@@ -165,10 +155,10 @@ export function RunTrainingItemTable({ runId, runIdStr, isActive }: Props): Reac
     })
   }
 
-  const actionColumns = useMemo<ColumnDef<StockFeatures, RunTrainingItemListItem>[]>(
+  const actionColumns = useMemo<ServerColumn<RunTrainingItemListItem>[]>(
     () => [
     ...columns,
-    actionCol({
+    serverActionCol({
       id: 'actions',
       header: '',
       meta: { className: 'sticky right-0 bg-background w-0' },
@@ -218,21 +208,14 @@ export function RunTrainingItemTable({ runId, runIdStr, isActive }: Props): Reac
     [isActive, runIdStr, navigate], // eslint-disable-line react-hooks/exhaustive-deps
   )
 
-  const fetchData = useCallback(
-    async (params: FetchParams): Promise<{ items: RunTrainingItemListItem[]; total: number }> => {
-      const result = await api.runs.listTrainingItems(runId, params)
-      return { items: result.items, total: result.total }
-    },
-    [runId],
-  )
+  const source = useMemo(() => api.runs.listTrainingItems(runId), [runId])
 
   return (
     <ServerDataTable
       columns={actionColumns}
-      fetchData={fetchData}
+      source={source}
       instanceKey={runId}
       pageSize={PAGE_SIZE}
-      initialSorting={[]}
       filters={FILTERS}
       emptyMessage="No puzzles yet."
       onRowClick={isActive ? (item) => openSolveItem(item.runTrainingItemId) : undefined}

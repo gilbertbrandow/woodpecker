@@ -44,6 +44,10 @@ jobs:
         working-directory: backend
         run: make lint
 
+      - name: TableContract export is current
+        working-directory: backend
+        run: make table-contracts-check
+
   backend-test:
     name: Backend tests
     runs-on: ubuntu-latest

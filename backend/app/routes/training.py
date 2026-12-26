@@ -3,7 +3,7 @@ from flask import Blueprint, Response, jsonify, request, session
 from app.decorators import login_required
 from app.services import run as run_svc
 from app.services import training as training_svc
-from app.table_query import TableQuery
+from app.table_contract import TableQuery
 
 training_bp = Blueprint("training", __name__, url_prefix="/training")
 
@@ -29,19 +29,8 @@ def list_my_trainings() -> Response:
 @training_bp.get("/all")
 @login_required
 def list_all_trainings() -> Response:
-    q = TableQuery(request)
-    tz_str = request.args.get("tz", "UTC")
-    return jsonify(training_svc.list_all_trainings(
-        schedule_ids=q.int_filter("scheduleId"),
-        subset_ids=q.int_filter("subsetId"),
-        user_ids=q.int_filter("userId"),
-        status=q.str_filter("status"),
-        started_at=q.date_filter("startedAt"),
-        completed_at=q.date_filter("completedAt"),
-        search=q.q,
-        paginator=q.paginator,
-        tz_str=tz_str,
-    ))
+    tq = TableQuery(request, training_svc.TRAININGS_TABLE)
+    return jsonify(training_svc.list_all_trainings(tq))
 
 
 @training_bp.get("/<int:training_id>")

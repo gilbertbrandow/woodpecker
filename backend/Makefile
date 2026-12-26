@@ -25,4 +25,10 @@ dev-session:
 migrate:
 	.venv/bin/flask db upgrade
 
-.PHONY: setup lint test test-integration test-all dev-session migrate
+table-contracts:
+	SECRET_KEY=$${SECRET_KEY:-table-contracts} DATABASE_URL=$${DATABASE_URL:-postgresql://unused@localhost/unused} .venv/bin/flask --app app table-contracts-export
+
+table-contracts-check:
+	SECRET_KEY=$${SECRET_KEY:-table-contracts} DATABASE_URL=$${DATABASE_URL:-postgresql://unused@localhost/unused} .venv/bin/flask --app app table-contracts-export --check
+
+.PHONY: setup lint test test-integration test-all dev-session migrate table-contracts table-contracts-check

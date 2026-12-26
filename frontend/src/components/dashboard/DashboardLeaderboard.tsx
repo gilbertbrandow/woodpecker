@@ -1,10 +1,9 @@
 import * as React from 'react'
-import { useRef, useMemo, useCallback } from 'react'
-import { type ColumnDef, type StockFeatures } from '@tanstack/react-table'
+import { useRef, useMemo } from 'react'
 import { useAuth } from '../../context/auth'
-import { ServerDataTable, type FetchParams } from '../ServerDataTable'
-import { col, actionCol } from '../DataTable'
+import { ServerDataTable, serverCol, serverActionCol, type ServerColumn } from '../ServerDataTable'
 import { api, type LeaderboardRun } from '../../lib/api'
+import { observeFetch } from '../../lib/tableContract'
 import { DATA_ICONS } from '../../lib/icons'
 import { UserAvatar } from '../UserAvatar'
 import { formatSolveTimeMs, formatNumber } from '../../lib/utils'
@@ -38,11 +37,10 @@ export function DashboardLeaderboard({ trainingId, runIndex, initialRows }: Prop
   const { user } = useAuth()
   const pageRef = useRef({ page: 1, pageSize: PAGE_SIZE })
 
-  const columns = useMemo<ColumnDef<StockFeatures, LeaderboardRun>[]>(
+  const columns = useMemo<ServerColumn<LeaderboardRun>[]>(
     () => [
-      actionCol({
+      serverActionCol({
         id: 'position',
-        enableSorting: false,
         header: '',
         meta: { className: 'w-12' },
         cell: ({ row, table }) => {
@@ -50,12 +48,11 @@ export function DashboardLeaderboard({ trainingId, runIndex, initialRows }: Prop
           return <PositionBadge position={(page - 1) * pageSize + getGlobalPosition(row, table)} />
         },
       }),
-      col({
+      serverCol({
         id: 'user',
         accessorFn: (r) => r.user.displayName,
         header: 'User',
         meta: { icon: DATA_ICONS.user },
-        enableSorting: false,
         cell: ({ row }) => (
           <span className="flex items-center gap-2">
             <UserAvatar user={row.original.user} />
@@ -66,24 +63,22 @@ export function DashboardLeaderboard({ trainingId, runIndex, initialRows }: Prop
           </span>
         ),
       }),
-      col({
+      serverCol({
         id: 'resolvedCount',
         accessorFn: (r) => r.resolvedCount,
         header: 'Solved',
         meta: { icon: DATA_ICONS.puzzles },
-        enableSorting: true,
         cell: ({ row }) => (
           <span className="tabular-nums">
             {formatNumber(row.original.resolvedCount)} / {formatNumber(row.original.totalPuzzles)}
           </span>
         ),
       }),
-      col({
+      serverCol({
         id: 'accuracyPct',
         accessorFn: (r) => r.accuracyPct ?? -1,
         header: 'Accuracy',
         meta: { icon: DATA_ICONS.accuracy },
-        enableSorting: true,
         cell: ({ row }) =>
           row.original.accuracyPct !== null ? (
             <span className="tabular-nums">{row.original.accuracyPct.toFixed(1)}%</span>
@@ -91,20 +86,18 @@ export function DashboardLeaderboard({ trainingId, runIndex, initialRows }: Prop
             <span className="text-muted-foreground">—</span>
           ),
       }),
-      col({
+      serverCol({
         id: 'deltaAccuracyPct',
         accessorFn: (r) => r.deltaAccuracyPct ?? -Infinity,
         header: 'Δ accuracy',
         meta: { icon: DATA_ICONS.delta },
-        enableSorting: true,
         cell: ({ row }) => formatDelta(row.original.deltaAccuracyPct),
       }),
-      col({
+      serverCol({
         id: 'avgRating',
         accessorFn: (r) => r.avgRating ?? -1,
         header: 'Avg rating',
         meta: { icon: DATA_ICONS.rating },
-        enableSorting: true,
         cell: ({ row }) =>
           row.original.avgRating !== null ? (
             <span className="tabular-nums">{Math.round(row.original.avgRating)}</span>
@@ -112,12 +105,11 @@ export function DashboardLeaderboard({ trainingId, runIndex, initialRows }: Prop
             <span className="text-muted-foreground">—</span>
           ),
       }),
-      col({
+      serverCol({
         id: 'avgSolveTimeMs',
         accessorFn: (r) => r.avgSolveTimeMs ?? Infinity,
         header: 'Avg time',
         meta: { rankDesc: false, icon: DATA_ICONS.time },
-        enableSorting: true,
         cell: ({ row }) =>
           row.original.avgSolveTimeMs !== null ? (
             <span className="tabular-nums">{formatSolveTimeMs(row.original.avgSolveTimeMs)}</span>
@@ -135,22 +127,21 @@ export function DashboardLeaderboard({ trainingId, runIndex, initialRows }: Prop
     [],
   )
 
-  const fetchData = useCallback(
-    async (params: FetchParams): Promise<{ items: LeaderboardRun[]; total: number }> => {
-      pageRef.current = { page: params.page, pageSize: params.pageSize }
-      return api.leaderboard.listRunsByTraining(trainingId, runIndex, params)
-    },
+  const source = useMemo(
+    () =>
+      observeFetch(api.leaderboard.listRunsByTraining(trainingId, runIndex), (params) => {
+        pageRef.current = { page: params.page, pageSize: params.pageSize }
+      }),
     [trainingId, runIndex],
   )
 
   return (
     <ServerDataTable
       columns={columns}
-      fetchData={fetchData}
+      source={source}
       initialData={initialData}
       instanceKey={`${trainingId}-${runIndex}`}
       pageSize={PAGE_SIZE}
-      initialSorting={[{ id: 'accuracyPct', desc: true }]}
       getRowClassName={(r) => (user?.id === r.user.id ? 'bg-muted/50' : '')}
       emptyMessage="No runs yet."
       compact

@@ -7,8 +7,8 @@ import { LibraryBig } from 'lucide-react'
 
 // Returns a ready-made ServerDataTable EntityFilterSpec for a subset selector filter.
 // Pass the urlKey that matches the backend query param (e.g. 'subsetId').
-export function useSubsetFilterSpec(urlKey: string, label = 'Subset'): EntityFilterSpec<SubsetPickerOption> {
-  return useMemo<EntityFilterSpec<SubsetPickerOption>>(() => ({
+export function useSubsetFilterSpec<K extends string>(urlKey: K, label = 'Subset'): EntityFilterSpec<SubsetPickerOption> & { key: K } {
+  return useMemo<EntityFilterSpec<SubsetPickerOption> & { key: K }>(() => ({
     type: 'entity',
     key: urlKey,
     label,
