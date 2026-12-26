@@ -131,6 +131,8 @@ export type Subset = {
   lockedAt: string | null
   ownedBy: UserRef
   hasTrained?: boolean
+  puzzleTypeMix?: PuzzleTypeShare[]
+  ratingRange?: RatingRange | null
 }
 
 export type LichessTacticSourceConfig = {
@@ -536,10 +538,30 @@ export type SelectableSchedule = {
   status: string
 }
 
-export type SelectableSubset = {
+export type PuzzleTypeShare = {
+  source: TrainingItemSource
+  percent: number
+}
+
+export type RatingRange = {
+  min: number
+  max: number
+}
+
+export type SubsetSummary = {
+  puzzleTypeMix: PuzzleTypeShare[]
+  ratingRange: RatingRange | null
+}
+
+export type SelectableSubset = SubsetSummary & {
   id: number
   name: string
   status: 'draft' | 'filled' | 'locked'
+  puzzleCount: number
+  ownedBy: UserRef
+  createdAt: string
+  lockedAt: string | null
+  hasTrained: boolean
 }
 
 export type ParticipantInfo = UserRef & {
@@ -1192,10 +1214,6 @@ export const api = {
       request(`/subsets?${tableParamsToUrl(params)}`),
     listLocked: (limit = 20): Promise<{ items: Subset[]; total: number }> =>
       request(`/subsets?locked=true&pageSize=${limit}`),
-    suggest: (limit = 8): Promise<SelectableSubset[]> =>
-      request(`/subsets/suggest?limit=${limit}`),
-    search: (q: string, limit = 10): Promise<SelectableSubset[]> =>
-      request(`/subsets/search?q=${encodeURIComponent(q)}&limit=${limit}`),
     getByIds: (ids: number[]): Promise<SelectableSubset[]> =>
       ids.length === 0 ? Promise.resolve([]) : request(`/subsets/by-ids?ids=${ids.join(',')}`),
     get: (id: number): Promise<Subset> => request(`/subsets/${id}`),

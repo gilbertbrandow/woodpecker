@@ -16,6 +16,7 @@ import {
   CalendarClock,
 } from "lucide-react";
 import { cn } from "../lib/utils";
+import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import type { RunStatus } from "../lib/api";
 
 type SubsetStatus = "draft" | "filled" | "locked";
@@ -195,5 +196,36 @@ export function StatusBadge({
       {config.icon}
       {config.label}
     </span>
+  );
+}
+
+function textClasses(className: string): string {
+  return className
+    .split(" ")
+    .filter((c) => /(^|:)text-/.test(c) && !/text-(xs|sm|base)$/.test(c))
+    .join(" ");
+}
+
+type StatusIconProps = {
+  status: StatusValue;
+  className?: string;
+};
+
+export function StatusIcon({ status, className }: StatusIconProps): React.ReactElement | null {
+  const config = STATUS_CONFIG[status];
+  if (config.icon === null) return null;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span
+          role="img"
+          aria-label={config.label}
+          className={cn("inline-flex shrink-0 items-center", textClasses(config.className), className)}
+        >
+          {config.icon}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent side="top">{config.label}</TooltipContent>
+    </Tooltip>
   );
 }

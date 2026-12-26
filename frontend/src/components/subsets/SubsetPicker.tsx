@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useState, useCallback } from "react";
-import { Check, ChevronsUpDown, type LucideIcon } from "lucide-react";
+import { ChevronsUpDown, type LucideIcon } from "lucide-react";
 import type { Subset } from "../../lib/api";
 import { Popover, PopoverAnchor, PopoverTrigger, PopoverContent } from "../ui/popover";
 import { Drawer, DrawerContent } from "../ui/drawer";
@@ -13,27 +13,31 @@ import {
   CommandItem,
 } from "../ui/command";
 import { useAuth } from "../../context/auth";
+import { useLockedSubsets } from "../../hooks/useLockedSubsets";
 import { useIsMobile } from "../../hooks/use-mobile";
-import { SubsetIdentifier } from "./SubsetIdentifier";
+import { SubsetPickerItem, type SubsetPickerOption } from "./SubsetPickerItem";
 import { cn } from "../../lib/utils";
+import { SelectorTrigger } from "../SelectorTrigger";
 
 const DISPLAY_LIMIT = 50;
 
-type SubsetPickerListProps = {
-  options: Subset[];
-  value: Subset[];
-  disabledIds: number[];
-  onToggle: (subset: Subset) => void;
-  autoFocus: boolean;
+type SubsetPickerListProps<T extends SubsetPickerOption> = {
+  options: T[];
+  value: Pick<SubsetPickerOption, "id">[];
+  disabledIds?: number[];
+  onToggle: (subset: T) => void;
+  autoFocus?: boolean;
+  loading?: boolean;
 };
 
-function SubsetPickerList({
+export function SubsetPickerList<T extends SubsetPickerOption>({
   options,
   value,
-  disabledIds,
+  disabledIds = [],
   onToggle,
-  autoFocus,
-}: SubsetPickerListProps): React.ReactElement {
+  autoFocus = true,
+  loading = false,
+}: SubsetPickerListProps<T>): React.ReactElement {
   const { user } = useAuth();
   const [search, setSearch] = useState("");
   const [trainedOnly, setTrainedOnly] = useState(false);
@@ -83,7 +87,7 @@ function SubsetPickerList({
       </div>
       <CommandList>
         {displayed.length === 0 ? (
-          <CommandEmpty>No subsets found.</CommandEmpty>
+          <CommandEmpty>{loading ? "Loading subsets…" : "No subsets found."}</CommandEmpty>
         ) : (
           <CommandGroup>
             {displayed.map((s) => {
@@ -102,15 +106,7 @@ function SubsetPickerList({
                     isDisabled && "opacity-50 cursor-not-allowed",
                   )}
                 >
-                  <SubsetIdentifier subset={s} className="flex-1" />
-                  {s.hasTrained && (
-                    <span className="ml-2 shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
-                      trained
-                    </span>
-                  )}
-                  {isSelected && (
-                    <Check className="ml-2 h-3.5 w-3.5 shrink-0 text-foreground/60" />
-                  )}
+                  <SubsetPickerItem subset={s} selected={isSelected} />
                 </CommandItem>
               );
             })}
@@ -177,7 +173,7 @@ export function SubsetPickerSurface({
       ) : (
         <PopoverAnchor asChild>{anchor}</PopoverAnchor>
       )}
-      <PopoverContent className="w-80 p-0" align="start">
+      <PopoverContent className="w-96 max-w-[calc(100vw-2rem)] p-0" align="start">
         <SubsetPickerList
           options={options}
           value={value}
@@ -255,5 +251,50 @@ export function SubsetSelector({
         </button>
       }
     />
+  );
+}
+
+type SubsetFilterProps = {
+  value: SubsetPickerOption[];
+  onChange: (items: SubsetPickerOption[]) => void;
+};
+
+export function SubsetFilterContent({ value, onChange }: SubsetFilterProps): React.ReactElement {
+  const { subsets, loading } = useLockedSubsets();
+
+  const toggle = (subset: SubsetPickerOption): void => {
+    const isSelected = value.some((v) => v.id === subset.id);
+    onChange(isSelected ? value.filter((v) => v.id !== subset.id) : [...value, subset]);
+  };
+
+  return <SubsetPickerList options={subsets} value={value} onToggle={toggle} loading={loading} />;
+}
+
+export function SubsetFilterSelector({
+  value,
+  onChange,
+  disabled = false,
+  className,
+}: SubsetFilterProps & { disabled?: boolean; className?: string }): React.ReactElement {
+  const [open, setOpen] = useState(false);
+
+  const label =
+    value.length === 0 ? null : value.length === 1 ? value[0]!.name : `${value.length} subsets`;
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <SelectorTrigger open={open} disabled={disabled} className={className}>
+          {label ? (
+            <span className="text-foreground">{label}</span>
+          ) : (
+            <span className="text-muted-foreground">All subsets</span>
+          )}
+        </SelectorTrigger>
+      </PopoverTrigger>
+      <PopoverContent className="w-96 max-w-[calc(100vw-2rem)] p-0" align="start">
+        <SubsetFilterContent value={value} onChange={onChange} />
+      </PopoverContent>
+    </Popover>
   );
 }

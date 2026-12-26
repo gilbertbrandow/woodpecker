@@ -51,7 +51,7 @@ const baseEntityHandler: FilterHandler<EntityVal, EntityFilterSpec<unknown>> = {
   renderEditor: (value, onChange, spec) => {
     const renderFn = spec.renderContent ?? spec.render
     return (
-      <div className="w-72">
+      <div className={spec.editorClassName ?? "w-72"}>
         {renderFn(value.items, (items) => onChange({ ...value, items }))}
       </div>
     )

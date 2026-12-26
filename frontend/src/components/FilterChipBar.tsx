@@ -278,7 +278,10 @@ export function FilterChipBar({
                     <ChevronDown className="h-2.5 w-2.5 opacity-40" />
                   </button>
                 </PopoverTrigger>
-                <PopoverContent align="start" className="p-0">
+                <PopoverContent
+                  align="start"
+                  className={cn('p-0', spec.type === 'entity' && spec.editorClassName !== undefined && 'w-auto')}
+                >
                   {handler.renderEditor(rawValue, (v) => onChange(spec.key, v), spec)}
                 </PopoverContent>
               </Popover>
