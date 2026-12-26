@@ -23,6 +23,9 @@ const fixtureContract = {
   filters: {
     status: { kind: 'multi', ops: ['is', 'is_not'], valueType: 'str', values: ['joined', 'pending'] },
     createdAt: { kind: 'date', ops: ['after', 'before'], valueType: 'str' },
+    userId: { kind: 'entity', ops: ['is', 'is_not'], valueType: 'int' },
+    count: { kind: 'range', ops: ['gte', 'between'], valueType: 'str' },
+    level: { kind: 'multi', ops: ['is', 'is_not'], valueType: 'int', values: null },
   },
   sorts: ['name', 'createdAt'],
   defaultSort: { key: 'createdAt', dir: 'desc' },
@@ -49,6 +52,24 @@ const filters: FiltersOf<FixtureSource> = [
     },
   },
   { type: 'date', key: 'createdAt', label: 'Created', icon: () => <span /> },
+  {
+    type: 'entity',
+    key: 'userId',
+    label: 'User',
+    render: () => null,
+    serialize: (items: unknown[]) => items.map(String),
+    resolveIds: () => Promise.resolve([]),
+  },
+  { type: 'range', key: 'count', label: 'Count', min: 0, max: 100 },
+  {
+    type: 'multi',
+    key: 'level',
+    label: 'Level',
+    options: [
+      { value: '1', label: 'One', icon: <span /> },
+      { value: '2', label: 'Two', icon: <span /> },
+    ],
+  },
   { type: 'search', key: 'q' },
 ]
 
@@ -122,6 +143,33 @@ describe('ServerDataTable driven by a TableContract', () => {
     const { source, fetch } = fixtureSource()
     renderTable(source)
     expect((await firstFetch(fetch)).filters.status).toEqual(['is_not', 'pending'])
+  })
+
+  it.each([
+    ['userId', ['is', 'abc']],
+    ['count', ['gte', 'lots']],
+    ['count', ['gte', 'NaN']],
+    ['count', ['between', '5']],
+    ['createdAt', ['after', '2026-13-45']],
+    ['createdAt', ['after', 'yesterday']],
+    ['level', ['is', 'two']],
+  ])('drops %s %j whose values the contract cannot parse', async (key, tokens) => {
+    urlTokens[key] = tokens
+    const { source, fetch } = fixtureSource()
+    renderTable(source)
+    expect((await firstFetch(fetch)).filters[key] ?? []).toEqual([])
+  })
+
+  it.each([
+    ['userId', ['is', '7']],
+    ['count', ['between', '5', '10']],
+    ['createdAt', ['after', '2026-02-28']],
+    ['level', ['is_not', '2']],
+  ])('keeps %s %j whose values the contract accepts', async (key, tokens) => {
+    urlTokens[key] = tokens
+    const { source, fetch } = fixtureSource()
+    renderTable(source)
+    expect((await firstFetch(fetch)).filters[key]).toEqual(tokens)
   })
 
   it('applies the seeded filter on the first fetch when the URL has none', async () => {

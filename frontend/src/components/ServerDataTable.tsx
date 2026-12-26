@@ -11,6 +11,7 @@ import { getHandler } from './filters'
 import type { FilterValues } from './filters'
 import { getStored, setStored } from '../lib/storage'
 import type {
+  ContractFilter,
   ContractFilterSpec,
   FilterKeyOf,
   ServerColumn,
@@ -60,17 +61,45 @@ function toRuntimeSpec(spec: object, contract: TableContract): FilterSpec {
   return withOps as FilterSpec
 }
 
-function isAllowedValue(spec: FilterSpec, value: unknown, contract: TableContract): boolean {
-  if (spec.type === 'search' || spec.type === 'custom') return true
-  const handler = getHandler(spec)
-  if (handler.isEmpty(value)) return true
-  const op = handler.getOperator(value)
-  if (spec.allowedOps && !spec.allowedOps.includes(op)) return false
-  const allowedValues = contract.filters[spec.key]?.values
-  if (spec.type === 'multi' && allowedValues) {
-    return (value as MultiVal).values.every((v) => allowedValues.includes(v))
+const INTEGER_TOKEN = /^-?\d+$/
+const ISO_DATE_TOKEN = /^\d{4}-\d{2}-\d{2}$/
+
+function isIsoDate(token: string): boolean {
+  if (!ISO_DATE_TOKEN.test(token)) return false
+  const parsed = new Date(`${token}T00:00:00Z`)
+  return !isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === token
+}
+
+function isNumber(token: string): boolean {
+  return token.trim() !== '' && Number.isFinite(Number(token))
+}
+
+function acceptsTokens(declared: ContractFilter, tokens: string[]): boolean {
+  if (tokens.length === 0) return true
+  const [op, ...operands] = tokens
+  if (!declared.ops.includes(op)) return false
+  if (op === 'set' || op === 'not_set') return operands.length === 0
+  if (operands.length === 0) return false
+  if (declared.kind === 'date' || declared.kind === 'range') {
+    const expected = op === 'between' || op === 'not_between' ? 2 : 1
+    if (operands.length !== expected) return false
+    return operands.every(declared.kind === 'date' ? isIsoDate : isNumber)
   }
-  return true
+  const allowedValues = declared.values
+  if (allowedValues && !operands.every((v) => allowedValues.includes(v))) return false
+  return declared.valueType !== 'int' || operands.every((v) => INTEGER_TOKEN.test(v))
+}
+
+function isAllowedValue(
+  spec: FilterSpec,
+  value: unknown,
+  pendingTokens: string[] | undefined,
+  contract: TableContract,
+): boolean {
+  if (spec.type === 'search' || spec.type === 'custom') return true
+  const declared = contract.filters[spec.key]
+  if (!declared) return false
+  return acceptsTokens(declared, pendingTokens ?? getHandler(spec).getFetchParams(value, spec))
 }
 
 // ---------------------------------------------------------------------------
@@ -94,7 +123,7 @@ export type {
 export type { ServerColumn, FiltersOf } from '../lib/tableContract'
 
 // Re-export for consumers that import filter types from this module
-import type { FilterSpec, CustomFilterSpec, EntityFilterSpec, EntityVal, MultiVal } from './filters'
+import type { FilterSpec, CustomFilterSpec, EntityFilterSpec, EntityVal } from './filters'
 
 export type FetchParams = TableFetchParams
 
@@ -285,7 +314,7 @@ export function ServerDataTable<C extends TableContract, T extends RowData>({
         const val = tokens.length > 0 ? handler.fromUrl(tokens, spec) : null
         filterValues[spec.key] = val ?? handler.defaultValue(spec)
       }
-      if (!isAllowedValue(spec, filterValues[spec.key], contract)) {
+      if (!isAllowedValue(spec, filterValues[spec.key], pendingFetchParams[spec.key], contract)) {
         filterValues[spec.key] = handler.defaultValue(spec)
         delete customUnresolved[spec.key]
         delete pendingFetchParams[spec.key]
