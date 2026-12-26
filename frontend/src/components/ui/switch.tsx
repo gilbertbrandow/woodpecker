@@ -7,6 +7,7 @@ type SwitchProps = {
   disabled?: boolean
   id?: string
   className?: string
+  'aria-label'?: string
 }
 
 export function Switch({
@@ -15,12 +16,14 @@ export function Switch({
   disabled,
   id,
   className,
+  'aria-label': ariaLabel,
 }: SwitchProps): React.ReactElement {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
+      aria-label={ariaLabel}
       id={id}
       disabled={disabled}
       onClick={() => onCheckedChange(!checked)}
