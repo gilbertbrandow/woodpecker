@@ -65,11 +65,15 @@ setup:
 
 lint:
 	$(MAKE) -C backend lint
+	$(MAKE) -C backend table-contracts-check
 	$(MAKE) -C frontend lint
 	$(MAKE) -C pipeline lint
 	$(NVM) && npx --yes markdownlint-cli2 \
 		"*.md" "docs/**/*.md" "deploy/README.md" \
 		".github/**/*.md" "backend/AGENTS.md" "frontend/AGENTS.md" "pipeline/AGENTS.md" "pipeline/README.md" "pipeline/data/README.md"
+
+table-contracts:
+	$(MAKE) -C backend table-contracts
 
 test:
 	$(LOCAL_COMPOSE) build --quiet backend frontend
@@ -87,5 +91,5 @@ test-all:
 	$(MAKE) -C frontend test
 	$(TEST_COMPOSE) down -v
 
-.PHONY: up up-build down reset-db logs ps build shell-backend shell-db migrate-init migrate migrate-upgrade migrate-current migrate-history migrate-rollback seed-dev setup lint test test-integration test-all
+.PHONY: table-contracts up up-build down reset-db logs ps build shell-backend shell-db migrate-init migrate migrate-upgrade migrate-current migrate-history migrate-rollback seed-dev setup lint test test-integration test-all
 
