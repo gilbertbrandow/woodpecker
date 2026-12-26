@@ -90,7 +90,7 @@ def list_things() -> Response:
 - Filter and sort functions take the parsed value and return the updated target. Use the helpers, or write your own function when the SQL is special.
 - Undeclared keys, operators, values, sorts and malformed values raise `UnsupportedParameterError` (400).
 - After changing a contract run `make table-contracts` to regenerate `frontend/src/generated/tableContracts.ts`. CI fails when it is stale.
-- `tests/test_table_contract_conformance.py` calls every registered contract with every declared filter operator and sort, and fails if a declared filter, sort or param is never applied. If a new contract has a path param or param the test has no seed value for, add one to its `world` fixture.
+- `tests/test_table_contract_conformance.py` calls every registered contract with every declared filter operator and sort, and fails if a declared filter, sort or param is never applied. For `SqlQuery` targets it also fails when the service never reads `query.where` (while conditions exist) or `query.order_by`, so always build SQL from those two properties rather than from `query.conditions` directly. If a new contract has a path param or param the test has no seed value for, add one to its `world` fixture.
 
 ## Services own errors, routes own HTTP
 
