@@ -59,6 +59,7 @@ export type EntityFilterSpec<TItem> = {
   getChipLabel?: (items: TItem[]) => string
   renderChipValue?: (items: TItem[], pendingCount: number) => React.ReactNode
   nullable?: boolean
+  editorClassName?: string
 }
 
 export type EntityVal = { op: 'is' | 'is_not' | 'set' | 'not_set'; items: unknown[]; pendingCount?: number }

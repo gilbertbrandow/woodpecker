@@ -1203,28 +1203,116 @@ def get_stats(subset_id: int, user_id: int) -> dict[str, object]:
 
     return {"sources": sources_out, "totalActive": total}
 
-def suggest_subsets(limit: int = 8) -> list[dict[str, object]]:
-    rows = db.session.scalars(
-        sa.select(Subset).order_by(Subset.created_at.desc()).limit(limit)
+def whole_percentages(counts: list[int]) -> list[int]:
+    total = sum(counts)
+    if total == 0:
+        return [0 for _ in counts]
+    exact = [c * 100 / total for c in counts]
+    floors = [int(x) for x in exact]
+    by_remainder = sorted(range(len(counts)), key=lambda i: exact[i] - floors[i], reverse=True)
+    for i in by_remainder[: 100 - sum(floors)]:
+        floors[i] += 1
+    return floors
+
+
+def subset_summaries(subset_ids: list[int]) -> dict[int, dict[str, object]]:
+    if not subset_ids:
+        return {}
+    rows = db.session.execute(
+        sa.text("""
+            SELECT sti.subset_id, ti.source_type::text AS source_type, COUNT(*) AS cnt,
+                   MIN(lt.rating) AS min_rating, MAX(lt.rating) AS max_rating
+            FROM subset_training_items sti
+            JOIN training_items ti ON ti.id = sti.training_item_id
+            LEFT JOIN lichess_tactics lt ON lt.training_item_id = ti.id
+            WHERE sti.subset_id = ANY(:ids)
+            GROUP BY sti.subset_id, ti.source_type
+        """),
+        {"ids": subset_ids},
     ).all()
-    return [{"id": s.id, "name": s.name, "status": subset_status(s)} for s in rows]
+
+    grouped: dict[int, list[Any]] = {}
+    for row in rows:
+        grouped.setdefault(int(row.subset_id), []).append(row)
+
+    summaries: dict[int, dict[str, object]] = {}
+    for subset_id in subset_ids:
+        source_rows = sorted(grouped.get(subset_id, []), key=lambda r: (-int(r.cnt), str(r.source_type)))
+        percents = whole_percentages([int(r.cnt) for r in source_rows])
+        mins = [int(r.min_rating) for r in source_rows if r.min_rating is not None]
+        maxes = [int(r.max_rating) for r in source_rows if r.max_rating is not None]
+        summaries[subset_id] = {
+            "activeCount": sum(int(r.cnt) for r in source_rows),
+            "puzzleTypeMix": [
+                {"source": str(r.source_type), "percent": pct}
+                for r, pct in zip(source_rows, percents, strict=True)
+            ],
+            "ratingRange": {"min": min(mins), "max": max(maxes)} if mins else None,
+        }
+    return summaries
 
 
-def search_subsets(q: str, limit: int = 10) -> list[dict[str, object]]:
-    rows = db.session.scalars(
-        sa.select(Subset)
-        .where(Subset.name.ilike(f"%{q}%"))
-        .order_by(Subset.name)
-        .limit(limit)
-    ).all()
-    return [{"id": s.id, "name": s.name, "status": subset_status(s)} for s in rows]
+def trained_subset_ids(subset_ids: list[int], user_id: int) -> set[int]:
+    if not subset_ids:
+        return set()
+    rows = db.session.execute(
+        sa.text("""
+            SELECT DISTINCT s.subset_id
+            FROM schedules s
+            JOIN trainings t ON t.schedule_id = s.id
+            JOIN runs r ON r.training_id = t.id
+            WHERE s.subset_id = ANY(:ids)
+              AND t.user_id = :uid
+              AND r.completed_at IS NOT NULL
+        """),
+        {"ids": subset_ids, "uid": user_id},
+    ).scalars()
+    return {int(subset_id) for subset_id in rows}
 
 
-def get_subsets_by_ids(ids: list[int]) -> list[dict[str, object]]:
+def _selectable_subsets(subsets: list[Subset], user_id: int) -> list[dict[str, object]]:
+    owner_ids = {s.user_id for s in subsets}
+    owners = (
+        {u.id: u for u in db.session.scalars(sa.select(User).where(User.id.in_(owner_ids))).all()}
+        if owner_ids
+        else {}
+    )
+    summaries = subset_summaries([s.id for s in subsets])
+    trained_ids = trained_subset_ids([s.id for s in subsets], user_id)
+    items: list[dict[str, object]] = []
+    for s in subsets:
+        summary = summaries[s.id]
+        if s.locked_at is not None:
+            status = "locked"
+        elif summary["activeCount"]:
+            status = "filled"
+        else:
+            status = "draft"
+        items.append({
+            "id": s.id,
+            "name": s.name,
+            "status": status,
+            "puzzleCount": summary["activeCount"],
+            "ownedBy": user_ref(owners[s.user_id]),
+            "puzzleTypeMix": summary["puzzleTypeMix"],
+            "ratingRange": summary["ratingRange"],
+            "createdAt": s.created_at.isoformat(),
+            "lockedAt": s.locked_at.isoformat() if s.locked_at else None,
+            "hasTrained": s.id in trained_ids,
+        })
+    return items
+
+
+def get_subsets_by_ids(user_id: int, ids: list[int]) -> list[dict[str, object]]:
     if not ids:
         return []
-    rows = db.session.scalars(sa.select(Subset).where(Subset.id.in_(ids))).all()
-    return [{"id": s.id, "name": s.name, "status": subset_status(s)} for s in rows]
+    rows = db.session.scalars(
+        sa.select(Subset).where(
+            Subset.id.in_(ids),
+            sa.or_(Subset.locked_at.is_not(None), Subset.user_id == user_id),
+        )
+    ).all()
+    return _selectable_subsets(list(rows), user_id)
 
 
 _SUBSET_STATUS_SQL: dict[str, str] = {
@@ -1324,12 +1412,16 @@ def list_subsets(
         params,
     ).all()
 
+    summaries = subset_summaries([int(row.id) for row in rows])
     items: list[dict[str, object]] = []
     for row in rows:
+        summary = summaries[int(row.id)]
         item: dict[str, object] = {
             "id": row.id,
             "name": row.name,
             "status": row.status,
+            "puzzleTypeMix": summary["puzzleTypeMix"],
+            "ratingRange": summary["ratingRange"],
             "puzzleCount": row.puzzle_count,
             "activeCount": int(row.active_count),
             "config": row.config,

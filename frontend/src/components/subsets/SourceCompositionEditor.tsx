@@ -38,7 +38,7 @@ import { ThemeWeights, summarizeThemeWeights } from "./ThemeWeights";
 import { OpeningSelector, type OpeningValue } from "./OpeningSelector";
 import { ScrapedPositionalConfig } from "./ScrapedPositionalConfig";
 import { TrainingItemTypeBadge } from "../TrainingItemTypeBadge";
-import { SubsetSelector, SubsetPickerSurface } from "./SubsetSelector";
+import { SubsetSelector, SubsetPickerSurface } from "./SubsetPicker";
 import { SubsetIdentifier, formatLockedDate } from "./SubsetIdentifier";
 import { UserAvatar } from "../UserAvatar";
 import { ServerDataTable } from "../ServerDataTable";

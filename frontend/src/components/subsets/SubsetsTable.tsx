@@ -26,6 +26,7 @@ import { api } from '../../lib/api'
 import { toast } from '../../lib/toast'
 import { useUserFilterSpec } from '../../hooks/useUserFilterSpec'
 import { DATA_ICONS } from '../../lib/icons'
+import { PuzzleTypeBar, RatingRangeText, formatRatingRange } from './SubsetComposition'
 
 const PAGE_SIZE = 20
 
@@ -126,6 +127,30 @@ export function SubsetsTable({ selectedId, onSelect, onCountChange }: SubsetsTab
       cell: ({ row }) => (
         <span className="tabular-nums text-muted-foreground">{row.original.puzzleCount}</span>
       ),
+    }))
+
+    cols.push(col({
+      id: 'puzzleTypes',
+      header: 'Puzzle types',
+      meta: { icon: DATA_ICONS.type },
+      enableSorting: false,
+      cell: ({ row }) => {
+        const mix = row.original.puzzleTypeMix ?? []
+        return mix.length > 0
+          ? <PuzzleTypeBar mix={mix} className="w-28" />
+          : <span className="text-muted-foreground">—</span>
+      },
+    }))
+
+    cols.push(col({
+      id: 'rating',
+      header: 'Rating',
+      meta: { icon: DATA_ICONS.rating },
+      enableSorting: false,
+      cell: ({ row }) =>
+        formatRatingRange(row.original.ratingRange) === null
+          ? <span className="text-muted-foreground">—</span>
+          : <RatingRangeText range={row.original.ratingRange} showLabel={false} className="text-muted-foreground" />,
     }))
 
     cols.push(col({

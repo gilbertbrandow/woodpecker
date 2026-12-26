@@ -1,22 +1,24 @@
 import { useMemo } from 'react'
-import { SubsetSelector, SubsetSelectorContent } from '../components/SubsetSelector'
-import { api, type SelectableSubset } from '../lib/api'
+import { SubsetFilterContent, SubsetFilterSelector } from '../components/subsets/SubsetPicker'
+import { api } from '../lib/api'
+import type { SubsetPickerOption } from '../components/subsets/SubsetPickerItem'
 import type { EntityFilterSpec } from '../components/ServerDataTable'
 import { LibraryBig } from 'lucide-react'
 
 // Returns a ready-made ServerDataTable EntityFilterSpec for a subset selector filter.
 // Pass the urlKey that matches the backend query param (e.g. 'subsetId').
-export function useSubsetFilterSpec(urlKey: string, label = 'Subset'): EntityFilterSpec<SelectableSubset> {
-  return useMemo<EntityFilterSpec<SelectableSubset>>(() => ({
+export function useSubsetFilterSpec(urlKey: string, label = 'Subset'): EntityFilterSpec<SubsetPickerOption> {
+  return useMemo<EntityFilterSpec<SubsetPickerOption>>(() => ({
     type: 'entity',
     key: urlKey,
     label,
     icon: LibraryBig,
+    editorClassName: 'w-96 max-w-[calc(100vw-2rem)]',
     render: (value, onChange) => (
-      <SubsetSelector value={value} onChange={onChange} />
+      <SubsetFilterSelector value={value} onChange={onChange} />
     ),
     renderContent: (value, onChange) => (
-      <SubsetSelectorContent value={value} onChange={onChange} />
+      <SubsetFilterContent value={value} onChange={onChange} />
     ),
     serialize: (subsets) => subsets.map((s) => String(s.id)),
     resolveInstant: () => null,
