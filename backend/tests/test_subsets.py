@@ -1979,3 +1979,134 @@ class TestListActivePuzzlesSortOrder:
         resp = client.get(f"/subsets/{subset.id}/puzzles")
 
         assert resp.status_code == 200
+
+
+class TestWholePercentages:
+    def test_sums_to_100_with_uneven_split(self) -> None:
+        from app.services.subset import whole_percentages
+        assert whole_percentages([1, 1, 1]) == [34, 33, 33]
+
+    def test_largest_remainder_rounds_up(self) -> None:
+        from app.services.subset import whole_percentages
+        assert whole_percentages([7, 3]) == [70, 30]
+        assert sum(whole_percentages([5, 3, 2, 1])) == 100
+
+    def test_empty_counts_are_zero(self) -> None:
+        from app.services.subset import whole_percentages
+        assert whole_percentages([0, 0]) == [0, 0]
+        assert whole_percentages([]) == []
+
+
+@pytest.mark.integration
+class TestSubsetSummaries:
+    def test_mix_and_rating_range_from_active_items(self, db_session) -> None:
+        from app.models.subset import Subset, SubsetTrainingItem
+        from app.services.subset import subset_summaries
+        user = _make_user(db_session, "summary_user")
+        subset = Subset(user_id=user.id, name="Réti Opening", puzzle_count=4)
+        db_session.add(subset)
+        db_session.flush()
+        items = [
+            _make_tactic(db_session, "sumA", rating=1650),
+            _make_tactic(db_session, "sumB", rating=2100),
+            _make_tactic(db_session, "sumC", rating=1800),
+            _make_positional(db_session, internal_id=990001),
+        ]
+        for position, item in enumerate(items):
+            db_session.add(SubsetTrainingItem(subset_id=subset.id, training_item_id=item.id, position=position))
+        db_session.flush()
+
+        summary = subset_summaries([subset.id])[subset.id]
+
+        assert summary["activeCount"] == 4
+        assert summary["puzzleTypeMix"] == [
+            {"source": "LICHESS_TACTIC", "percent": 75},
+            {"source": "SCRAPED_POSITIONAL", "percent": 25},
+        ]
+        assert summary["ratingRange"] == {"min": 1650, "max": 2100}
+
+    def test_empty_subset_has_no_mix_or_range(self, db_session) -> None:
+        from app.models.subset import Subset
+        from app.services.subset import subset_summaries
+        user = _make_user(db_session, "summary_empty_user")
+        subset = Subset(user_id=user.id, name="Empty", puzzle_count=10)
+        db_session.add(subset)
+        db_session.flush()
+
+        summary = subset_summaries([subset.id])[subset.id]
+
+        assert summary == {"activeCount": 0, "puzzleTypeMix": [], "ratingRange": None}
+
+    def test_by_ids_returns_owner_and_summary(self, db_session) -> None:
+        from app.models.subset import Subset, SubsetTrainingItem
+        from app.services.subset import get_subsets_by_ids
+        from app.services.user_ref import user_ref
+        user = _make_user(db_session, "summary_search_user")
+        subset = Subset(user_id=user.id, name="Unique summary search name", puzzle_count=1)
+        db_session.add(subset)
+        db_session.flush()
+        item = _make_tactic(db_session, "sumSearch", rating=1900)
+        db_session.add(SubsetTrainingItem(subset_id=subset.id, training_item_id=item.id, position=0))
+        db_session.flush()
+
+        [result] = get_subsets_by_ids(user.id, [subset.id])
+
+        assert result["status"] == "filled"
+        assert result["puzzleCount"] == 1
+        assert result["ownedBy"] == user_ref(user)
+        assert result["ratingRange"] == {"min": 1900, "max": 1900}
+        assert result["createdAt"] == subset.created_at.isoformat()
+        assert result["lockedAt"] is None
+        assert result["hasTrained"] is False
+
+
+@pytest.mark.integration
+class TestTrainedSubsetIds:
+    def _subset_with_run(self, session, owner, trainee, completed: bool) -> int:  # type: ignore[no-untyped-def]
+        from app.models.run import Run
+        from app.models.schedule import Schedule
+        from app.models.subset import Subset
+        from app.models.training import Training
+        now = datetime.now(UTC)
+        subset = Subset(user_id=owner.id, name="Trained check", puzzle_count=1, locked_at=now)
+        session.add(subset)
+        session.flush()
+        schedule = Schedule(user_id=owner.id, subset_id=subset.id, name="s", config={"runs": []}, locked_at=now)
+        session.add(schedule)
+        session.flush()
+        training = Training(user_id=trainee.id, schedule_id=schedule.id, started_at=now)
+        session.add(training)
+        session.flush()
+        session.add(Run(training_id=training.id, run_index=0, started_at=now, completed_at=now if completed else None))
+        session.flush()
+        return subset.id
+
+    def test_only_subsets_with_a_completed_run_by_the_user(self, db_session) -> None:
+        from app.services.subset import trained_subset_ids
+        owner = _make_user(db_session, "trained_owner")
+        me = _make_user(db_session, "trained_me")
+        other = _make_user(db_session, "trained_other")
+        mine_done = self._subset_with_run(db_session, owner, me, completed=True)
+        mine_active = self._subset_with_run(db_session, owner, me, completed=False)
+        others_done = self._subset_with_run(db_session, owner, other, completed=True)
+
+        assert trained_subset_ids([mine_done, mine_active, others_done], me.id) == {mine_done}
+
+
+@pytest.mark.integration
+class TestGetSubsetsByIdsAccess:
+    def test_hides_other_users_unlocked_subsets(self, db_session) -> None:
+        from app.models.subset import Subset
+        from app.services.subset import get_subsets_by_ids
+        me = _make_user(db_session, "by_ids_me")
+        other = _make_user(db_session, "by_ids_other")
+        now = datetime.now(UTC)
+        mine_draft = Subset(user_id=me.id, name="mine draft", puzzle_count=1)
+        others_locked = Subset(user_id=other.id, name="others locked", puzzle_count=1, locked_at=now)
+        others_draft = Subset(user_id=other.id, name="others draft", puzzle_count=1)
+        db_session.add_all([mine_draft, others_locked, others_draft])
+        db_session.flush()
+
+        result = get_subsets_by_ids(me.id, [mine_draft.id, others_locked.id, others_draft.id])
+
+        assert {s["id"] for s in result} == {mine_draft.id, others_locked.id}
