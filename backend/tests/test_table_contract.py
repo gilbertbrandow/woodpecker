@@ -241,9 +241,26 @@ class TestApply:
         )
         tq = _query(contract, [("count", "gt"), ("count", "1"), ("sort", "score:desc"), ("q", "x")])
         assert tq.missing_stages() == ["q", "count:query", "count:rows", "sort:score"]
-        tq.apply(SqlQuery())
-        assert tq.missing_stages() == ["count:rows", "sort:score"]
+        sql = tq.apply(SqlQuery())
+        assert tq.missing_stages() == ["count:rows", "sort:score", "sql:where"]
+        assert sql.where
         tq.apply_rows([])
+        assert tq.missing_stages() == []
+
+    def test_missing_stages_reports_sql_never_rendered(self) -> None:
+        tq = _query(_things(), [("userId", "is"), ("userId", "4"), ("sort", "name:asc")])
+        sql = tq.apply(SqlQuery())
+        assert tq.missing_stages() == ["sql:where", "sql:order_by"]
+        assert sql.where
+        assert tq.missing_stages() == ["sql:order_by"]
+        assert sql.order_by
+        assert tq.missing_stages() == []
+
+    def test_unfiltered_sql_needs_only_order_by(self) -> None:
+        tq = _query(_things(), [])
+        sql = tq.apply(SqlQuery())
+        assert tq.missing_stages() == ["sql:order_by"]
+        assert sql.order_by
         assert tq.missing_stages() == []
 
     def test_rows_stage_filters_and_sorts_nulls_last(self) -> None:

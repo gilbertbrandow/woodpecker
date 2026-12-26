@@ -131,7 +131,7 @@ def get_run_board(
     if exclude_aborted:
         conditions.append("r.aborted_at IS NULL")
 
-    where = ("WHERE " + " AND ".join(conditions)) if conditions else ""
+    where = query.where
     order_by = f"{query.order_by or 'accuracy_pct DESC NULLS LAST'}, r.id ASC"
 
     # Scope run_stats to relevant runs only — prevents the CTE from scanning all

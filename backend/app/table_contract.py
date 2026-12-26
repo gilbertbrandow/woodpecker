@@ -59,11 +59,22 @@ class TableContractDefinitionError(Exception):
 class SqlQuery:
     conditions: list[str] = field(default_factory=list)
     params: dict[str, object] = field(default_factory=dict)
-    order_by: str = ""
+    _order_by: str = field(default="", init=False, repr=False)
+    rendered: set[str] = field(default_factory=set, init=False, repr=False, compare=False)
 
     @property
     def where(self) -> str:
+        self.rendered.add("where")
         return ("WHERE " + " AND ".join(self.conditions)) if self.conditions else ""
+
+    @property
+    def order_by(self) -> str:
+        self.rendered.add("order_by")
+        return self._order_by
+
+    @order_by.setter
+    def order_by(self, value: str) -> None:
+        self._order_by = value
 
 
 QueryApply = Callable[[T, Any, str], T]
@@ -339,6 +350,7 @@ class TableQuery(Generic[T]):
             key: self._parse_param(key, kind, args.get(key)) for key, kind in contract.params.items()
         }
         self.applied: set[tuple[str, str]] = set()
+        self._sql_targets: list[SqlQuery] = []
         self.params_read: set[str] = set()
         if has_app_context():
             audit = current_app.config.get(_AUDIT_CONFIG_KEY)
@@ -465,6 +477,8 @@ class TableQuery(Generic[T]):
         if sort.apply is not None:
             target = sort.apply(target, self.sort_dir)
             self.applied.add(("sort", "query"))
+        if isinstance(target, SqlQuery):
+            self._sql_targets.append(target)
         return target
 
     def apply_rows(self, rows: list[Row]) -> list[Row]:
@@ -489,6 +503,11 @@ class TableQuery(Generic[T]):
                     missing.append(f"{key}:{stage}")
         if ("sort", self.contract.sorts[self.sort_key].stage) not in self.applied:
             missing.append(f"sort:{self.sort_key}")
+        for sql in self._sql_targets:
+            if sql.conditions and "where" not in sql.rendered:
+                missing.append("sql:where")
+            if ("sort", "query") in self.applied and "order_by" not in sql.rendered:
+                missing.append("sql:order_by")
         return missing
 
 
