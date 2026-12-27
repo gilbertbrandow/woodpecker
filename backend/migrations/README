@@ -1,1 +1,1 @@
-Single-database configuration for Flask.
+Single-database Alembic configuration. Run alembic -c migrations/alembic.ini from backend/, or plain alembic where ALEMBIC_CONFIG is set.

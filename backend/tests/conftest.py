@@ -1,8 +1,11 @@
 import os
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 import sqlalchemy as sa
+from alembic import command
+from alembic.config import Config
 from flask import Flask
 from flask.testing import FlaskClient
 
@@ -12,6 +15,7 @@ _TRUNCATE_TABLES = (
     "lichess_tactics_source_run_metadata, lichess_tactic_themes, "
     "scraped_positional_source_run_metadata, source_import_runs, waitlist, whitelist"
 )
+_ALEMBIC_INI = Path(__file__).resolve().parents[1] / "migrations" / "alembic.ini"
 
 
 @pytest.fixture(scope="session")
@@ -35,9 +39,7 @@ def client(app: Flask) -> FlaskClient:
 
 @pytest.fixture(scope="session")
 def _db_schema(app: Flask) -> None:
-    with app.app_context():
-        from flask_migrate import upgrade
-        upgrade()
+    command.upgrade(Config(_ALEMBIC_INI), "head")
 
 
 @pytest.fixture()

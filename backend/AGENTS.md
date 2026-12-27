@@ -101,6 +101,13 @@ Business logic and all raises live in `backend/app/services/`. Route handlers on
 
 All calls to Lichess go through `app/services/lichess_client.py`, a thin wrapper over `requests` that owns the base URL, the `User-Agent`, bearer-token auth, timeouts and error mapping. Routes and other services never import `requests` for Lichess. Failures surface as `LichessUnavailableError`; patch the client's functions (e.g. `app.services.lichess_client.get_account`) in tests.
 
+## Database session and migrations
+
+- `app/extensions.py` holds the declarative `Base`, `database_url()` (`DATABASE_URL` with `postgresql://` rewritten to `postgresql+psycopg://`) and `db`. `create_app()` calls `db.init_app(app)`, which builds one engine with `pool_pre_ping=True` and binds `db.session` to it.
+- `db.session` is a `scoped_session` keyed on the Flask app context: one session per request or CLI command, removed in `teardown_appcontext`, so uncommitted work is rolled back. Import `select`, `func` and the rest from `sqlalchemy`, not from `db`.
+- Migrations are plain Alembic. `migrations/env.py` builds its engine from the same `database_url()`, takes `Base.metadata` as its target, refuses to run online when `MIGRATIONS_DISABLED` is set, and writes no file for an empty autogenerate.
+- From `backend/` run `.venv/bin/alembic -c migrations/alembic.ini <command>`. The Docker images set `ALEMBIC_CONFIG`, so inside a container `alembic upgrade head`, `alembic heads`, `alembic current`, `alembic history`, `alembic downgrade <rev>`, `alembic revision --autogenerate -m "..."` and `alembic check` work as they are. Tests apply migrations with `alembic.command.upgrade`.
+
 ## Dependencies
 
 - Declared in `pyproject.toml`: runtime dependencies in `[project]` with lower bounds only, dev tools in `[dependency-groups] dev`. `[tool.uv] package = false` because the backend is an application, not a package. `requires-python = "==3.15.*"` matches the Docker image.
