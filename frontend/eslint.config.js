@@ -1,6 +1,8 @@
+import e18e from '@e18e/eslint-plugin'
 import comments from '@eslint-community/eslint-plugin-eslint-comments/configs'
 import eslintReact from '@eslint-react/eslint-plugin'
 import js from '@eslint/js'
+import json from '@eslint/json'
 import stylistic from '@stylistic/eslint-plugin'
 import jsxA11y from 'eslint-plugin-jsx-a11y-x'
 import reactHooks from 'eslint-plugin-react-hooks'
@@ -144,6 +146,12 @@ export default defineConfig([
       'object-shorthand': 'error',
       'no-nested-ternary': 'error',
     },
+  },
+  {
+    files: ['package.json'],
+    language: 'json/json',
+    plugins: { e18e, json },
+    rules: { 'e18e/ban-dependencies': 'error' },
   },
   {
     files: ['eslint.config.js'],
