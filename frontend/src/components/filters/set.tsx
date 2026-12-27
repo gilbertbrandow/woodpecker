@@ -1,5 +1,6 @@
 import { SquaresExclude, SquaresIntersect } from 'lucide-react'
 import type { FilterHandler, SetFilterSpec, SetVal } from './types'
+import { selectionLabel } from './selection'
 
 // Operators describe the relationship between the filter selection (F) and
 // the row's set (R), using standard set-theory notation.
@@ -36,11 +37,7 @@ export const setHandler: FilterHandler<SetVal, SetFilterSpec<unknown>> = {
   }),
   chipSummary: (value, spec) => {
     if (value.items.length === 0) return null
-    return spec.getChipLabel
-      ? spec.getChipLabel(value.items)
-      : value.items.length === 1
-        ? '1 selected'
-        : `${value.items.length} selected`
+    return spec.getChipLabel?.(value.items) ?? selectionLabel(value.items.length)
   },
   renderChipValue: (value, spec) => {
     if (spec.renderChipValue && value.items.length > 0) return spec.renderChipValue(value.items)
@@ -51,12 +48,11 @@ export const setHandler: FilterHandler<SetVal, SetFilterSpec<unknown>> = {
     return <span className="font-medium text-foreground">{label}</span>
   },
   renderEditor: (value, onChange, spec) => {
-    const renderFn = spec.renderContent ?? spec.render
-    return (
-      <div className="w-72">
-        {renderFn(value.items, (items) => onChange({ ...value, items }))}
-      </div>
-    )
+    const handleItemsChange = (items: unknown[]): void => { onChange({ ...value, items }) }
+    const content = spec.renderContent
+      ? spec.renderContent(value.items, handleItemsChange)
+      : spec.render(value.items, handleItemsChange)
+    return <div className="w-72">{content}</div>
   },
   getLabel: (spec) =>
     spec.label ?? (spec.key.charAt(0).toUpperCase() + spec.key.slice(1)),

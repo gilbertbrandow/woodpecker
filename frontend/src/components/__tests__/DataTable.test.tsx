@@ -1,20 +1,21 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { TooltipProvider } from '@radix-ui/react-tooltip'
 import { DataTable, col } from '../DataTable'
 import type { StockFeatures } from '@tanstack/react-table'
 import type { ColumnDef } from '@tanstack/react-table'
+import { noop } from '../../lib/noop'
 
 vi.mock('../../hooks/useTableUrlSync', () => ({
   useTableUrlSync: () => ({
     getParam: () => null,
     getMultiParam: () => [],
-    setParams: () => {},
+    setParams: noop,
   }),
 }))
 
-type Row = { id: number; name: string; score: number }
+interface Row { id: number; name: string; score: number }
 
 const columns: ColumnDef<StockFeatures, Row>[] = [
   col<Row>({
@@ -44,7 +45,7 @@ function nameOrder() {
   return screen
     .getAllByRole('cell')
     .map((c) => c.textContent)
-    .filter((t) => ['Alice', 'Bob', 'Charlie'].includes(t ?? ''))
+    .filter((t) => ['Alice', 'Bob', 'Charlie'].includes(t))
 }
 
 describe('DataTable', () => {

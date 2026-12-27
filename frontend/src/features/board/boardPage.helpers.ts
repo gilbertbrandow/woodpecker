@@ -1,6 +1,6 @@
 import { Chess, type Move } from 'chess.js'
 import type { DisplayMove, PositionStatus, TrainingItemMetaPgnDisplay, OverviewAttemptView } from '../../lib/api'
-import { getStored, setStored } from '../../lib/storage'
+import { getStored, isNumber, setStored } from '../../lib/storage'
 
 export type Mode = 'loading' | 'focus' | 'failed' | 'overview'
 export type Orientation = 'white' | 'black'
@@ -65,7 +65,7 @@ export function clampBoardScale(scale: number): number {
 }
 
 export function readBoardScale(): number {
-  const stored = getStored<unknown>(BOARD_SCALE_STORAGE_KEY)
+  const stored = getStored(BOARD_SCALE_STORAGE_KEY, isNumber)
   return typeof stored === 'number' ? clampBoardScale(stored) : 1
 }
 

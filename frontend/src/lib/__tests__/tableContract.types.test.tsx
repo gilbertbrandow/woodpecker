@@ -5,7 +5,7 @@ import { tableContracts } from '../../generated/tableContracts'
 
 const icon = (): null => null
 
-type Row = { id: number; name: string }
+interface Row { id: number; name: string }
 type Subsets = TableSource<typeof tableContracts.subsets, Row>
 type Whitelist = TableSource<typeof tableContracts.adminWhitelist, Row>
 

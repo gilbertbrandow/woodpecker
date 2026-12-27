@@ -72,8 +72,8 @@ const baseMultiHandler: FilterHandler<MultiVal, MultiFilterSpec> = {
                 <CommandItem
                   key={option.value}
                   value={option.value}
-                  onSelect={() => toggle(option.value)}
-                  onMouseDown={(e) => e.preventDefault()}
+                  onSelect={() => { toggle(option.value); }}
+                  onMouseDown={(e) => { e.preventDefault(); }}
                   className="text-xs"
                 >
                   <div
@@ -103,5 +103,5 @@ const baseMultiHandler: FilterHandler<MultiVal, MultiFilterSpec> = {
 
 export const multiHandler = withNullable(
   baseMultiHandler,
-  (op) => ({ op, values: [] } as MultiVal),
+  (op) => ({ op, values: [] }),
 )

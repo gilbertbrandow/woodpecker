@@ -1,5 +1,5 @@
-import * as React from 'react'
-import { useMemo, useRef, useState } from 'react'
+import type * as React from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { CheckCircle2, Clock, Loader2, UserCheck, UserPlus } from 'lucide-react'
 import { Button } from '../components/ui/button'
 import { Badge } from '../components/ui/badge'
@@ -43,10 +43,8 @@ const STATUS_BADGES: Record<AdminWaitlistStatus, { label: string; className: str
 export function AdminWaitlistPage(): React.ReactElement {
   const [refreshKey, setRefreshKey] = useState(0)
   const [allowingUsername, setAllowingUsername] = useState<string | null>(null)
-  const allowingUsernameRef = useRef(allowingUsername)
-  allowingUsernameRef.current = allowingUsername
 
-  const handleAllow = async (username: string): Promise<void> => {
+  const handleAllow = useCallback(async (username: string): Promise<void> => {
     setAllowingUsername(username)
     try {
       await api.admin.addWhitelist(username)
@@ -57,9 +55,7 @@ export function AdminWaitlistPage(): React.ReactElement {
     } finally {
       setAllowingUsername(null)
     }
-  }
-  const handleAllowRef = useRef(handleAllow)
-  handleAllowRef.current = handleAllow
+  }, [])
 
   const columns = useMemo<ServerColumn<AdminWaitlistEntry>[]>(
     () => [
@@ -125,10 +121,10 @@ export function AdminWaitlistPage(): React.ReactElement {
                   type="button"
                   variant="outline"
                   size="sm"
-                  disabled={allowingUsernameRef.current !== null}
-                  onClick={(e) => e.stopPropagation()}
+                  disabled={allowingUsername !== null}
+                  onClick={(e) => { e.stopPropagation(); }}
                 >
-                  {allowingUsernameRef.current === username ? (
+                  {allowingUsername === username ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : (
                     <UserCheck className="h-3.5 w-3.5" />
@@ -146,7 +142,7 @@ export function AdminWaitlistPage(): React.ReactElement {
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                   <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction onClick={() => void handleAllowRef.current(username)}>
+                  <AlertDialogAction onClick={() => void handleAllow(username)}>
                     Allow
                   </AlertDialogAction>
                 </AlertDialogFooter>
@@ -156,7 +152,7 @@ export function AdminWaitlistPage(): React.ReactElement {
         },
       }),
     ],
-    [],
+    [allowingUsername, handleAllow],
   )
 
   const filters = useMemo<FiltersOf<typeof SOURCE>>(

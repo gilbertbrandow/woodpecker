@@ -1,4 +1,4 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { useState } from 'react'
 import { Funnel, FunnelPlus, FunnelX, X, Check, ChevronDown } from 'lucide-react'
 import { Popover, PopoverTrigger, PopoverContent } from './ui/popover'
@@ -6,9 +6,11 @@ import { Command, CommandList, CommandGroup, CommandItem } from './ui/command'
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip'
 import { cn } from '../lib/utils'
 import type { FilterSpec, FilterValues } from './filters'
+import type { OperatorOption } from './filters/types'
 import { getHandler } from './filters'
+import { rendersContent } from '../lib/reactNode'
 
-export type FilterChipBarProps = {
+export interface FilterChipBarProps {
   specs: FilterSpec[]
   values: FilterValues
   onChange: (key: string, value: unknown) => void
@@ -26,7 +28,29 @@ function SpecIcon({
 }): React.ReactElement | null {
   const Icon = getHandler(spec).getIcon(spec)
   if (!Icon) return null
+  // eslint-disable-next-line react-hooks/static-components -- handler icons are module-level components, so their identity is stable across renders
   return <Icon className={className} />
+}
+
+function addButtonPaddingClass(showContainer: boolean, compact: boolean): string {
+  if (showContainer) return compact ? 'px-1.5' : 'px-2'
+  return compact ? 'px-2' : 'px-2.5'
+}
+
+function operatorDisplay(
+  value: string,
+  option: OperatorOption | undefined,
+  selectionCount: number,
+): { label: string; symbol: string | undefined; icon: React.ReactNode } {
+  const plural = selectionCount > 1
+  let label = option?.label ?? value
+  if (plural && value === 'is') label = 'is any of'
+  else if (plural && value === 'is_not') label = 'is none of'
+  return {
+    label,
+    symbol: plural ? (option?.symbolPlural ?? option?.symbol) : option?.symbol,
+    icon: plural ? (option?.iconPlural ?? option?.icon) : option?.icon,
+  }
 }
 
 export function FilterChipBar({
@@ -62,11 +86,11 @@ export function FilterChipBar({
       return
     }
 
-    if (spec.type === 'entity' && spec.defaultItems?.length) {
+    if (spec.type === 'entity' && spec.defaultItems !== undefined && spec.defaultItems.length > 0) {
       onChange(spec.key, { op: 'is', items: spec.defaultItems })
       return
     }
-    if (spec.type === 'custom' && spec.defaultItems?.length) {
+    if (spec.type === 'custom' && spec.defaultItems !== undefined && spec.defaultItems.length > 0) {
       onChange(spec.key, spec.defaultItems)
       return
     }
@@ -105,9 +129,7 @@ export function FilterChipBar({
                     showContainer
                       ? 'flex h-6 items-center gap-1.5 rounded-md text-xs text-muted-foreground transition-colors hover:bg-background hover:text-foreground'
                       : 'flex h-8 items-center gap-1.5 rounded-md border border-input text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground',
-                    showContainer
-                      ? compact ? 'px-1.5' : 'px-2'
-                      : compact ? 'px-2' : 'px-2.5',
+                    addButtonPaddingClass(showContainer, compact),
                     addOpen && 'bg-accent text-foreground',
                   )}
                 >
@@ -135,7 +157,7 @@ export function FilterChipBar({
                       <CommandItem
                         key={spec.key}
                         value={handler.getLabel(spec)}
-                        onSelect={() => handleAddFilter(spec)}
+                        onSelect={() => { handleAddFilter(spec); }}
                         className="text-xs"
                       >
                         <SpecIcon
@@ -170,21 +192,11 @@ export function FilterChipBar({
           : baseOperatorOptions
         const selectionCount = handler.selectionCount?.(rawValue) ?? 1
         const operatorOpt = operatorOptions.find((o) => o.value === operator)
-        const baseLabel = operatorOpt?.label ?? operator
-        const operatorLabel =
-          selectionCount > 1 && operator === 'is'
-            ? 'is any of'
-            : selectionCount > 1 && operator === 'is_not'
-              ? 'is none of'
-              : baseLabel
-        const operatorSymbol =
-          selectionCount > 1
-            ? (operatorOpt?.symbolPlural ?? operatorOpt?.symbol)
-            : operatorOpt?.symbol
-        const operatorIcon =
-          selectionCount > 1
-            ? (operatorOpt?.iconPlural ?? operatorOpt?.icon)
-            : operatorOpt?.icon
+        const {
+          label: operatorLabel,
+          symbol: operatorSymbol,
+          icon: operatorIcon,
+        } = operatorDisplay(operator, operatorOpt, selectionCount)
 
         return (
           <div
@@ -200,14 +212,14 @@ export function FilterChipBar({
             {/* Operator dropdown */}
             <Popover
               open={operatorOpenKey === spec.key}
-              onOpenChange={(open) => setOperatorOpenKey(open ? spec.key : null)}
+              onOpenChange={(open) => { setOperatorOpenKey(open ? spec.key : null); }}
             >
               <PopoverTrigger asChild>
                 <button
                   type="button"
                   className="flex items-center gap-0.5 border-r border-input px-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                 >
-                  {operatorIcon
+                  {rendersContent(operatorIcon)
                     ? <span className="flex h-3 w-3 items-center justify-center">{operatorIcon}</span>
                     : (operatorSymbol ?? operatorLabel)}
                   <ChevronDown className="h-2.5 w-2.5 opacity-40" />
@@ -218,20 +230,7 @@ export function FilterChipBar({
                   <CommandList>
                     <CommandGroup heading="Operator">
                       {operatorOptions.map((op) => {
-                        const label =
-                          selectionCount > 1 && op.value === 'is'
-                            ? 'is any of'
-                            : selectionCount > 1 && op.value === 'is_not'
-                              ? 'is none of'
-                              : op.label
-                        const symbol =
-                          selectionCount > 1
-                            ? (op.symbolPlural ?? op.symbol)
-                            : op.symbol
-                        const icon =
-                          selectionCount > 1
-                            ? (op.iconPlural ?? op.icon)
-                            : op.icon
+                        const { label, symbol, icon } = operatorDisplay(op.value, op, selectionCount)
                         return (
                           <CommandItem
                             key={op.value}
@@ -251,7 +250,7 @@ export function FilterChipBar({
                                 operator === op.value ? 'opacity-100' : 'opacity-0',
                               )}
                             />
-                            {(icon || symbol) && (
+                            {(rendersContent(icon) || rendersContent(symbol)) && (
                               <span className="mr-2 flex w-3 items-center justify-center text-center text-muted-foreground">
                                 {icon ?? symbol}
                               </span>
@@ -270,7 +269,7 @@ export function FilterChipBar({
             {(handler.isValueEditable?.(rawValue) ?? true) && (
               <Popover
                 open={valueOpenKey === spec.key}
-                onOpenChange={(open) => handleValueOpenChange(spec, open)}
+                onOpenChange={(open) => { handleValueOpenChange(spec, open); }}
               >
                 <PopoverTrigger asChild>
                   <button
@@ -285,7 +284,7 @@ export function FilterChipBar({
                   align="start"
                   className={cn('p-0', spec.type === 'entity' && spec.editorClassName !== undefined && 'w-auto')}
                 >
-                  {handler.renderEditor(rawValue, (v) => onChange(spec.key, v), spec)}
+                  {handler.renderEditor(rawValue, (v) => { onChange(spec.key, v); }, spec)}
                 </PopoverContent>
               </Popover>
             )}

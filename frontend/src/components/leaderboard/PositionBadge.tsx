@@ -1,5 +1,5 @@
-import * as React from 'react'
-import { type Table, type StockFeatures, type RowData } from '@tanstack/react-table'
+import type * as React from 'react'
+import type { Table, StockFeatures, RowData } from '@tanstack/react-table'
 import cupGold from '../../assets/medals/cup-gold.svg'
 import cupSilver from '../../assets/medals/cup-silver.svg'
 import cupBronze from '../../assets/medals/cup-bronze.svg'
@@ -33,20 +33,21 @@ export function PositionBadge({ position }: { position: number }): React.ReactEl
 
 export function getGlobalPosition<T extends RowData>(row: { id: string }, table: Table<StockFeatures, T>): number {
   const { pageIndex, pageSize } = table.store.state.pagination
+  const rowOffset = table.options.meta?.rowOffset ?? 0
   const localIndex = table.getRowModel().rows.findIndex((r) => r.id === row.id)
   const visualIndex = pageIndex * pageSize + localIndex
 
-  const primarySort = table.store.state.sorting[0]
+  const primarySort = table.store.state.sorting.at(0)
   if (primarySort) {
     const col = table.getColumn(primarySort.id)
     // rankDesc: true = higher value is better (default); false = lower value is better (e.g. time)
-    const rankDesc = (col?.columnDef.meta as { rankDesc?: boolean } | undefined)?.rankDesc ?? true
+    const rankDesc = col?.columnDef.meta?.rankDesc ?? true
     const bestFirst = rankDesc === primarySort.desc
     if (!bestFirst) {
       const totalRows = table.getFilteredRowModel().rows.length
-      return totalRows - visualIndex
+      return rowOffset + totalRows - visualIndex
     }
   }
 
-  return visualIndex + 1
+  return rowOffset + visualIndex + 1
 }

@@ -1,33 +1,18 @@
-import * as React from 'react'
-import { useRef, useMemo } from 'react'
+import type * as React from 'react'
+import { useMemo, useState } from 'react'
 import { useAuth } from '../../context/auth'
 import { ServerDataTable, serverCol, serverActionCol, type ServerColumn } from '../ServerDataTable'
 import { api, type LeaderboardRun } from '../../lib/api'
-import { observeFetch } from '../../lib/tableContract'
 import { DATA_ICONS } from '../../lib/icons'
 import { UserAvatar } from '../UserAvatar'
 import { formatSolveTimeMs, formatNumber } from '../../lib/utils'
 import { PositionBadge, getGlobalPosition } from '../leaderboard/PositionBadge'
+import { formatDelta } from '../leaderboard/formatDelta'
 
 const PAGE_SIZE = 10
 
-function formatDelta(delta: number | null): React.ReactElement {
-  if (delta === null) return <span className="text-muted-foreground">—</span>
-  const sign = delta > 0 ? '+' : ''
-  const color =
-    delta > 0
-      ? 'text-green-600 dark:text-green-400'
-      : delta < 0
-        ? 'text-red-600 dark:text-red-400'
-        : 'text-muted-foreground'
-  return (
-    <span className={`tabular-nums text-xs ${color}`}>
-      {sign}{delta.toFixed(1)}%
-    </span>
-  )
-}
 
-type Props = {
+interface Props {
   trainingId: number
   runIndex: number
   initialRows?: LeaderboardRun[]
@@ -35,7 +20,6 @@ type Props = {
 
 export function DashboardLeaderboard({ trainingId, runIndex, initialRows }: Props): React.ReactElement {
   const { user } = useAuth()
-  const pageRef = useRef({ page: 1, pageSize: PAGE_SIZE })
 
   const columns = useMemo<ServerColumn<LeaderboardRun>[]>(
     () => [
@@ -44,8 +28,7 @@ export function DashboardLeaderboard({ trainingId, runIndex, initialRows }: Prop
         header: '',
         meta: { className: 'w-12' },
         cell: ({ row, table }) => {
-          const { page, pageSize } = pageRef.current
-          return <PositionBadge position={(page - 1) * pageSize + getGlobalPosition(row, table)} />
+          return <PositionBadge position={getGlobalPosition(row, table)} />
         },
       }),
       serverCol({
@@ -118,20 +101,16 @@ export function DashboardLeaderboard({ trainingId, runIndex, initialRows }: Prop
           ),
       }),
     ],
-    [user?.id], // eslint-disable-line react-hooks/exhaustive-deps
+    [user?.id],
   )
 
-  const initialData = useMemo(
+  const [initialData] = useState(
     () => (initialRows ? { items: initialRows, total: initialRows.length } : undefined),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
   )
 
   const source = useMemo(
     () =>
-      observeFetch(api.leaderboard.listRunsByTraining(trainingId, runIndex), (params) => {
-        pageRef.current = { page: params.page, pageSize: params.pageSize }
-      }),
+      api.leaderboard.listRunsByTraining(trainingId, runIndex),
     [trainingId, runIndex],
   )
 

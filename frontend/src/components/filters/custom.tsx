@@ -1,4 +1,5 @@
 import type { FilterHandler, CustomFilterSpec } from './types'
+import { selectionLabel } from './selection'
 
 export const customHandler: FilterHandler<unknown[], CustomFilterSpec<unknown>> = {
   defaultOperator: 'is',
@@ -16,11 +17,7 @@ export const customHandler: FilterHandler<unknown[], CustomFilterSpec<unknown>> 
   onOperatorSwitch: (_newOp, current) => ({ value: current, openEditor: false }),
   chipSummary: (value, spec) => {
     if (value.length === 0) return null
-    return spec.getChipLabel
-      ? spec.getChipLabel(value)
-      : value.length === 1
-        ? '1 selected'
-        : `${value.length} selected`
+    return spec.getChipLabel?.(value) ?? selectionLabel(value.length)
   },
   renderChipValue: (value, spec) => {
     if (spec.renderChipValue && value.length > 0) return spec.renderChipValue(value)
@@ -31,8 +28,8 @@ export const customHandler: FilterHandler<unknown[], CustomFilterSpec<unknown>> 
     return <span className="font-medium text-foreground">{label}</span>
   },
   renderEditor: (value, onChange, spec) => {
-    const renderFn = spec.renderContent ?? spec.render
-    return <div className="w-72">{renderFn(value, onChange)}</div>
+    const content = spec.renderContent ? spec.renderContent(value, onChange) : spec.render(value, onChange)
+    return <div className="w-72">{content}</div>
   },
   getLabel: (spec) =>
     spec.label ?? (spec.key.charAt(0).toUpperCase() + spec.key.slice(1)),

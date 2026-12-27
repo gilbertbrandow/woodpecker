@@ -9,6 +9,15 @@ function clamp(v: number, lo: number, hi: number) {
   return Math.min(Math.max(v, lo), hi)
 }
 
+function rangeChipText(value: RangeVal | null, spec: RangeFilterSpec): string | null {
+  if (value?.from === undefined) return null
+  const fmt = spec.formatValue ?? String
+  if (value.op === 'between' || value.op === 'not_between') {
+    return value.to !== undefined ? `${fmt(value.from)} – ${fmt(value.to)}` : null
+  }
+  return fmt(value.from)
+}
+
 const baseRangeHandler: FilterHandler<RangeVal | null, RangeFilterSpec> = {
   defaultOperator: 'gte',
   operatorOptions: [
@@ -22,9 +31,9 @@ const baseRangeHandler: FilterHandler<RangeVal | null, RangeFilterSpec> = {
     { value: 'not_between', label: 'is not between', symbol: '∉' },
   ],
   defaultValue: () => null,
-  isEmpty: (value) => value === null || value.from === undefined,
+  isEmpty: (value) => value?.from === undefined,
   toUrl: (value) => {
-    if (value === null || value.from === undefined) return []
+    if (value?.from === undefined) return []
     const arr = [value.op, String(value.from)]
     if ((value.op === 'between' || value.op === 'not_between') && value.to !== undefined)
       arr.push(String(value.to))
@@ -36,7 +45,7 @@ const baseRangeHandler: FilterHandler<RangeVal | null, RangeFilterSpec> = {
     if (!RANGE_OPS.includes(op as (typeof RANGE_OPS)[number])) return null
     const from = parseFloat(fromStr)
     if (isNaN(from)) return null
-    const to = toStr !== undefined ? parseFloat(toStr) : undefined
+    const to = tokens.length > 2 ? parseFloat(toStr) : undefined
     return {
       op: op as RangeVal['op'],
       from,
@@ -44,7 +53,7 @@ const baseRangeHandler: FilterHandler<RangeVal | null, RangeFilterSpec> = {
     }
   },
   getFetchParams: (value) => {
-    if (value === null || value.from === undefined) return []
+    if (value?.from === undefined) return []
     const arr = [value.op, String(value.from)]
     if ((value.op === 'between' || value.op === 'not_between') && value.to !== undefined)
       arr.push(String(value.to))
@@ -67,22 +76,9 @@ const baseRangeHandler: FilterHandler<RangeVal | null, RangeFilterSpec> = {
       openEditor: false,
     }
   },
-  chipSummary: (value, spec) => {
-    if (value === null || value.from === undefined) return null
-    const fmt = spec.formatValue ?? String
-    if (value.op === 'between' || value.op === 'not_between') {
-      return value.to !== undefined ? `${fmt(value.from)} – ${fmt(value.to)}` : null
-    }
-    return fmt(value.from)
-  },
+  chipSummary: rangeChipText,
   renderChipValue: (value, spec) => {
-    if (value === null || value.from === undefined)
-      return <span className="italic text-muted-foreground">…</span>
-    const fmt = spec.formatValue ?? String
-    const isBetween = value.op === 'between' || value.op === 'not_between'
-    const text = isBetween
-      ? value.to !== undefined ? `${fmt(value.from)} – ${fmt(value.to)}` : null
-      : fmt(value.from)
+    const text = rangeChipText(value, spec)
     if (text) return <span className="font-medium text-foreground">{text}</span>
     return <span className="italic text-muted-foreground">…</span>
   },
@@ -157,4 +153,4 @@ const baseRangeHandler: FilterHandler<RangeVal | null, RangeFilterSpec> = {
   getIcon: (spec) => spec.icon ?? null,
 }
 
-export const rangeHandler = withNullable(baseRangeHandler, (op) => ({ op } as RangeVal))
+export const rangeHandler = withNullable(baseRangeHandler, (op) => ({ op }))

@@ -11,7 +11,7 @@ import { DefaultAvatar } from '../../components/DefaultAvatar'
 import { parseAvatarValue, AVATAR_COLOR_VALUES, resolveAvatarDefaults } from '../../lib/avatar'
 import { UserAvatar } from '../../components/UserAvatar'
 import { ServerDataTable, serverCol, type ServerColumn, type FiltersOf } from '../../components/ServerDataTable'
-import { getStored, setStored } from '../../lib/storage'
+import { getStored, isNumberArray, setStored } from '../../lib/storage'
 import { api } from '../../lib/api'
 import { DATA_ICONS, CONCEPT_ICONS } from '../../lib/icons'
 import { useUserFilterSpec } from '../../hooks/useUserFilterSpec'
@@ -192,8 +192,22 @@ function MiniAvatar({ user, borderColor }: { user: Pick<UserRef, 'avatarUrl' | '
 
 const SERIES_CACHE_PREFIX = 'run-series:'
 
+function isRunAccuracySeries(value: unknown): value is RunAccuracySeries {
+  if (typeof value !== 'object' || value === null) return false
+  const series = value as Partial<Record<keyof RunAccuracySeries, unknown>>
+  return (
+    typeof series.runId === 'number' &&
+    typeof series.runIndex === 'number' &&
+    typeof series.scheduleId === 'number' &&
+    typeof series.scheduleName === 'string' &&
+    typeof series.isCompleted === 'boolean' &&
+    typeof series.user === 'object' && series.user !== null &&
+    isNumberArray(series.points)
+  )
+}
+
 function readCachedSeries(runId: number): RunAccuracySeries | null {
-  return getStored<RunAccuracySeries>(`${SERIES_CACHE_PREFIX}${runId}`)
+  return getStored(`${SERIES_CACHE_PREFIX}${runId}`, isRunAccuracySeries)
 }
 
 function writeCachedSeries(series: RunAccuracySeries): void {
@@ -398,12 +412,12 @@ export function AccuracyChartCard({
   const storageKey = `accuracy-overlays:${runId}`
 
   const [selectedRunIds, setSelectedRunIds] = React.useState<number[]>(() =>
-    getStored<number[]>(storageKey) ?? []
+    getStored(storageKey, isNumberArray) ?? []
   )
 
   const [overlayCache, setOverlayCache] = React.useState<Map<number, RunAccuracySeries>>(() => {
     const cache = new Map<number, RunAccuracySeries>()
-    const saved = getStored<number[]>(`accuracy-overlays:${runId}`) ?? []
+    const saved = getStored(`accuracy-overlays:${runId}`, isNumberArray) ?? []
     for (const id of saved) {
       const cached = readCachedSeries(id)
       if (cached !== null) cache.set(id, cached)

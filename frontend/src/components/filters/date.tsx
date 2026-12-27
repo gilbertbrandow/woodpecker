@@ -5,6 +5,14 @@ import { withNullable } from './null-ops'
 
 const DATE_OPS = ['after', 'before', 'between', 'not_between'] as const
 
+function dateChipText(value: DateVal | null): string | null {
+  if (!value?.from) return null
+  if (value.op === 'between' || value.op === 'not_between') {
+    return value.to ? `${fmtDate(value.from)} – ${fmtDate(value.to)}` : null
+  }
+  return fmtDate(value.from)
+}
+
 const baseDateHandler: FilterHandler<DateVal | null, DateFilterSpec> = {
   defaultOperator: 'after',
   operatorOptions: [
@@ -66,19 +74,9 @@ const baseDateHandler: FilterHandler<DateVal | null, DateFilterSpec> = {
       openEditor: false,
     }
   },
-  chipSummary: (value) => {
-    if (!value?.from) return null
-    if (value.op === 'between' || value.op === 'not_between') {
-      return value.to ? `${fmtDate(value.from)} – ${fmtDate(value.to)}` : null
-    }
-    return fmtDate(value.from)
-  },
+  chipSummary: dateChipText,
   renderChipValue: (value) => {
-    if (!value?.from) return <span className="italic text-muted-foreground">…</span>
-    const isBetween = value.op === 'between' || value.op === 'not_between'
-    const text = isBetween
-      ? value.to ? `${fmtDate(value.from)} – ${fmtDate(value.to)}` : null
-      : fmtDate(value.from)
+    const text = dateChipText(value)
     if (text) return <span className="font-medium text-foreground">{text}</span>
     return <span className="italic text-muted-foreground">…</span>
   },
@@ -99,6 +97,7 @@ const baseDateHandler: FilterHandler<DateVal | null, DateFilterSpec> = {
               to: r?.to ? dateToIso(r.to) : undefined,
             })
           }}
+          // eslint-disable-next-line jsx-a11y/no-autofocus -- focus moves into the editor the user just opened
           autoFocus
         />
       )
@@ -108,7 +107,8 @@ const baseDateHandler: FilterHandler<DateVal | null, DateFilterSpec> = {
         mode="single"
         defaultMonth={isoToDate(value?.from)}
         selected={isoToDate(value?.from)}
-        onSelect={(d) => onChange({ op, from: d ? dateToIso(d) : '' })}
+        onSelect={(d) => { onChange({ op, from: d ? dateToIso(d) : '' }); }}
+        // eslint-disable-next-line jsx-a11y/no-autofocus -- focus moves into the editor the user just opened
         autoFocus
       />
     )

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useDraftState } from '../../hooks/useDraftState'
 import { Slider } from '../ui/slider'
 import { Input } from '../ui/input'
 import type { DurationFilterSpec, FilterHandler, RangeVal } from './types'
@@ -19,18 +19,18 @@ function fmtMs(ms: number): string {
 
 function parseMs(text: string): number | null {
   const trimmed = text.trim()
-  const colonMatch = trimmed.match(/^(\d+):(\d{1,2})$/)
+  const colonMatch = /^(\d+):(\d{1,2})$/.exec(trimmed)
   if (colonMatch) {
     const mins = parseInt(colonMatch[1], 10)
     const secs = parseInt(colonMatch[2], 10)
     if (secs < 60) return (mins * 60 + secs) * 1000
   }
-  const rawMatch = trimmed.match(/^\d+$/)
+  const rawMatch = /^\d+$/.exec(trimmed)
   if (rawMatch) return parseInt(trimmed, 10) * 1000
   return null
 }
 
-type DurationInputProps = {
+interface DurationInputProps {
   valueMs: number
   min: number
   max: number
@@ -38,11 +38,7 @@ type DurationInputProps = {
 }
 
 function DurationInput({ valueMs, min, max, onChange }: DurationInputProps) {
-  const [text, setText] = useState(() => fmtMs(valueMs))
-
-  useEffect(() => {
-    setText(fmtMs(valueMs))
-  }, [valueMs])
+  const [text, setText] = useDraftState(valueMs, fmtMs)
 
   const commit = () => {
     const ms = parseMs(text)
@@ -59,13 +55,21 @@ function DurationInput({ valueMs, min, max, onChange }: DurationInputProps) {
       className="h-7 w-20 text-xs px-2 font-mono"
       value={text}
       placeholder="mm:ss"
-      onChange={(e) => setText(e.target.value)}
+      onChange={(e) => { setText(e.target.value); }}
       onBlur={commit}
       onKeyDown={(e) => {
         if (e.key === 'Enter') commit()
       }}
     />
   )
+}
+
+function durationChipText(value: RangeVal | null): string | null {
+  if (value?.from === undefined) return null
+  if (value.op === 'between' || value.op === 'not_between') {
+    return value.to !== undefined ? `${fmtMs(value.from)} – ${fmtMs(value.to)}` : null
+  }
+  return fmtMs(value.from)
 }
 
 const baseDurationHandler: FilterHandler<RangeVal | null, DurationFilterSpec> = {
@@ -81,9 +85,9 @@ const baseDurationHandler: FilterHandler<RangeVal | null, DurationFilterSpec> = 
     { value: 'not_between', label: 'is not between', symbol: '∉' },
   ],
   defaultValue: () => null,
-  isEmpty: (value) => value === null || value.from === undefined,
+  isEmpty: (value) => value?.from === undefined,
   toUrl: (value) => {
-    if (value === null || value.from === undefined) return []
+    if (value?.from === undefined) return []
     const arr = [value.op, String(value.from)]
     if ((value.op === 'between' || value.op === 'not_between') && value.to !== undefined)
       arr.push(String(value.to))
@@ -95,7 +99,7 @@ const baseDurationHandler: FilterHandler<RangeVal | null, DurationFilterSpec> = 
     if (!RANGE_OPS.includes(op as (typeof RANGE_OPS)[number])) return null
     const from = parseFloat(fromStr)
     if (isNaN(from)) return null
-    const to = toStr !== undefined ? parseFloat(toStr) : undefined
+    const to = tokens.length > 2 ? parseFloat(toStr) : undefined
     return {
       op: op as RangeVal['op'],
       from,
@@ -103,7 +107,7 @@ const baseDurationHandler: FilterHandler<RangeVal | null, DurationFilterSpec> = 
     }
   },
   getFetchParams: (value) => {
-    if (value === null || value.from === undefined) return []
+    if (value?.from === undefined) return []
     const arr = [value.op, String(value.from)]
     if ((value.op === 'between' || value.op === 'not_between') && value.to !== undefined)
       arr.push(String(value.to))
@@ -126,20 +130,9 @@ const baseDurationHandler: FilterHandler<RangeVal | null, DurationFilterSpec> = 
       openEditor: false,
     }
   },
-  chipSummary: (value) => {
-    if (value === null || value.from === undefined) return null
-    if (value.op === 'between' || value.op === 'not_between') {
-      return value.to !== undefined ? `${fmtMs(value.from)} – ${fmtMs(value.to)}` : null
-    }
-    return fmtMs(value.from)
-  },
+  chipSummary: durationChipText,
   renderChipValue: (value) => {
-    if (value === null || value.from === undefined)
-      return <span className="italic text-muted-foreground">…</span>
-    const isBetween = value.op === 'between' || value.op === 'not_between'
-    const text = isBetween
-      ? value.to !== undefined ? `${fmtMs(value.from)} – ${fmtMs(value.to)}` : null
-      : fmtMs(value.from)
+    const text = durationChipText(value)
     if (text) return <span className="font-medium text-foreground font-mono">{text}</span>
     return <span className="italic text-muted-foreground">…</span>
   },
@@ -171,14 +164,14 @@ const baseDurationHandler: FilterHandler<RangeVal | null, DurationFilterSpec> = 
               valueMs={from}
               min={spec.min}
               max={to}
-              onChange={(ms) => onChange({ op, from: ms, to })}
+              onChange={(ms) => { onChange({ op, from: ms, to }); }}
             />
             <span className="text-muted-foreground w-7 shrink-0">Max</span>
             <DurationInput
               valueMs={to}
               min={from}
               max={spec.max}
-              onChange={(ms) => onChange({ op, from, to: ms })}
+              onChange={(ms) => { onChange({ op, from, to: ms }); }}
             />
           </div>
         ) : (
@@ -188,7 +181,7 @@ const baseDurationHandler: FilterHandler<RangeVal | null, DurationFilterSpec> = 
               valueMs={from}
               min={spec.min}
               max={spec.max}
-              onChange={(ms) => onChange({ op, from: ms })}
+              onChange={(ms) => { onChange({ op, from: ms }); }}
             />
           </div>
         )}
@@ -199,4 +192,4 @@ const baseDurationHandler: FilterHandler<RangeVal | null, DurationFilterSpec> = 
   getIcon: (spec) => spec.icon ?? null,
 }
 
-export const durationHandler = withNullable(baseDurationHandler, (op) => ({ op } as RangeVal))
+export const durationHandler = withNullable(baseDurationHandler, (op) => ({ op }))

@@ -1,5 +1,5 @@
 import { PageWrapper } from '../components/PageWrapper'
-import * as React from 'react'
+import type * as React from 'react'
 import { useState, useMemo, useCallback } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { Database, Zap, Compass } from 'lucide-react'
@@ -11,7 +11,7 @@ import { DataTable, col } from '../components/DataTable'
 import { FilterChipBar } from '../components/FilterChipBar'
 import { getHandler } from '../components/filters'
 import type { FilterSpec, FilterValues, MultiVal, DateVal } from '../components/filters'
-import { type ColumnDef, type StockFeatures } from '@tanstack/react-table'
+import type { ColumnDef, StockFeatures } from '@tanstack/react-table'
 import { type SourceListItem, api } from '../lib/api'
 import { DATA_ICONS } from '../lib/icons'
 import { formatDate, formatNumber } from '../lib/utils'
@@ -122,7 +122,7 @@ export function SourcesListPage(): React.ReactElement | null {
   const { user } = useAuth()
   const navigate = useNavigate()
   const { data, loading } = useApiData(api.sources.list)
-  const sources = data?.sources ?? []
+  const sources = useMemo(() => data?.sources ?? [], [data])
 
   const [filterValues, setFilterValues] = useState<FilterValues>(makeDefaultFilterValues)
 
@@ -190,7 +190,7 @@ export function SourcesListPage(): React.ReactElement | null {
         pageSize={20}
         tableId="sources"
         filtersSlot={filtersSlot}
-        onRowClick={(row) => void navigate({ to: SOURCE_ROUTES[row.sourceType] as any })}
+        onRowClick={(row) => void navigate({ to: SOURCE_ROUTES[row.sourceType] })}
       />
     </PageWrapper>
   )
