@@ -1,7 +1,8 @@
 import os
 
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker, Session as SASession
+from sqlalchemy.orm import Session as SASession
+from sqlalchemy.orm import sessionmaker
 
 _factory: sessionmaker[SASession] | None = None
 
@@ -13,7 +14,7 @@ def _get_factory() -> sessionmaker[SASession]:
         if not url:
             raise SystemExit("ERROR: DATABASE_URL environment variable is not set.")
         if url.startswith("postgresql://"):
-            url = url.replace("postgresql://", "postgresql+psycopg2://", 1)
+            url = url.replace("postgresql://", "postgresql+psycopg://", 1)
         _factory = sessionmaker(bind=create_engine(url))
     return _factory
 

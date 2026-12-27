@@ -23,6 +23,15 @@ sources/scraped_positional/Dockerfile       → woodpecker-pipeline-scraped-posi
 
 The root `pipeline/Makefile` exposes one high-level import target per source. Granular targets (seed lookup tables, validate links, etc.) live in each source's own Makefile.
 
+## Dependencies and lint
+
+- Runtime dependencies are the backend's locked runtime set, exported with `uv export --project backend --locked --no-dev`, plus `pipeline/requirements.txt` and each source's `requirements.txt`. The base image and the lint environment both install them that way.
+- The Postgres driver is Psycopg 3 only: `db.py` rewrites `postgresql://` URLs to `postgresql+psycopg://`. Keep it the only driver in every image.
+- Lint tools and stubs (mypy, ruff, `types-pyyaml`, `types-requests`) are the `dev` group of `pipeline/pyproject.toml`, locked in `pipeline/uv.lock`. The pipeline has no runtime dependencies of its own in `pyproject.toml`.
+- `make -C pipeline setup` runs `uv sync --locked` into `pipeline/.venv`, then installs the runtime dependencies above into it. It doesn't use the backend's `.venv`.
+- `make -C pipeline lint` runs ruff over `pipeline/` and mypy from the repo root with `mypy.ini`, which puts `backend/` on the path. Errors inside backend modules are silenced (`follow_imports = silent` for `app.*`); the backend lints those itself.
+- CI runs `make -C pipeline setup` and `make -C pipeline lint` in the "Pipeline lint" job. The "Build pipeline images" job builds every image and checks that `cli.py --help` runs, backend models import, and Psycopg 3 is the only Postgres driver installed.
+
 ## Local dev (no Docker)
 
 ```bash

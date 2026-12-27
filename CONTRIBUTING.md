@@ -48,7 +48,7 @@ Run the full linter suite before pushing:
 make lint
 ```
 
-This runs ruff + mypy (backend), ESLint + TypeScript (frontend), ruff (pipeline),
+This runs ruff + mypy (backend), ESLint + TypeScript (frontend), ruff + mypy (pipeline),
 and markdownlint across all Markdown files. CI runs the same checks — a red lint job
 will block the PR.
 
