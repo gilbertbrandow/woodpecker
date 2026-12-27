@@ -51,16 +51,16 @@ class SourceImportRun(Base):
     summary_json: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
 
-    training_items: Mapped[list["TrainingItem"]] = relationship(
+    training_items: Mapped[list[TrainingItem]] = relationship(
         "TrainingItem", back_populates="source_import_run"
     )
-    lichess_tactics_metadata_row: Mapped["LichessTacticsSourceRunMetadata | None"] = relationship(
+    lichess_tactics_metadata_row: Mapped[LichessTacticsSourceRunMetadata | None] = relationship(
         "LichessTacticsSourceRunMetadata", back_populates="source_import_run", uselist=False
     )
-    positional_metadata_row: Mapped["ScrapedPositionalSourceRunMetadata | None"] = relationship(
+    positional_metadata_row: Mapped[ScrapedPositionalSourceRunMetadata | None] = relationship(
         "ScrapedPositionalSourceRunMetadata", back_populates="source_import_run", uselist=False
     )
-    decoy_metadata_row: Mapped["DecoySourceRunMetadata | None"] = relationship(
+    decoy_metadata_row: Mapped[DecoySourceRunMetadata | None] = relationship(
         "DecoySourceRunMetadata", back_populates="source_import_run", uselist=False
     )
 
@@ -108,7 +108,7 @@ class ScrapedPositionalSourceRunMetadata(Base):
     theme_counts_json: Mapped[dict] = mapped_column(JSONB, nullable=False)
     generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
-    source_import_run: Mapped["SourceImportRun"] = relationship(
+    source_import_run: Mapped[SourceImportRun] = relationship(
         "SourceImportRun", back_populates="positional_metadata_row"
     )
 
@@ -133,7 +133,7 @@ class DecoySourceRunMetadata(Base):
     opening_counts_json: Mapped[dict] = mapped_column(JSONB, nullable=False)
     generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
-    source_import_run: Mapped["SourceImportRun"] = relationship(
+    source_import_run: Mapped[SourceImportRun] = relationship(
         "SourceImportRun", back_populates="decoy_metadata_row"
     )
 

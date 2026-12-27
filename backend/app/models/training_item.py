@@ -30,15 +30,15 @@ class TrainingItem(Base):
         ForeignKey("source_import_runs.id"), nullable=True
     )
 
-    lichess_tactic: Mapped["LichessTactic"] = relationship(
+    lichess_tactic: Mapped[LichessTactic] = relationship(
         "LichessTactic", back_populates="training_item", uselist=False
     )
-    positional_puzzle: Mapped["ScrapedPositionalPuzzle"] = relationship(
+    positional_puzzle: Mapped[ScrapedPositionalPuzzle] = relationship(
         "ScrapedPositionalPuzzle", back_populates="training_item", uselist=False
     )
-    decoy_puzzle: Mapped["DecoyPuzzle"] = relationship(
+    decoy_puzzle: Mapped[DecoyPuzzle] = relationship(
         "DecoyPuzzle", back_populates="training_item", uselist=False
     )
-    source_import_run: Mapped["SourceImportRun | None"] = relationship(
+    source_import_run: Mapped[SourceImportRun | None] = relationship(
         "SourceImportRun", back_populates="training_items"
     )

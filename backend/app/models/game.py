@@ -31,7 +31,7 @@ class SourceGame(Base):
     )
 
     opening: Mapped[Opening | None] = relationship("Opening")
-    source_import_run: Mapped["SourceImportRun"] = relationship("SourceImportRun")
+    source_import_run: Mapped[SourceImportRun] = relationship("SourceImportRun")
 
     __table_args__ = (
         Index("ix_source_games_opening_id", "opening_id"),

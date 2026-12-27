@@ -5,7 +5,7 @@ import re
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
-from typing import Any, Generic, Literal, TypeVar, cast
+from typing import Any, Literal, TypeVar, cast
 
 import sqlalchemy as sa
 from flask import Request, current_app, has_app_context
@@ -82,7 +82,7 @@ RowsApply = Callable[[list[Row], Any], list[Row]]
 
 
 @dataclass(frozen=True)
-class Filter(Generic[T]):
+class Filter[T]:
     kind: FilterKind
     ops: tuple[str, ...]
     apply: QueryApply[T] | None = None
@@ -96,7 +96,7 @@ class Filter(Generic[T]):
 
 
 @dataclass(frozen=True)
-class Sort(Generic[T]):
+class Sort[T]:
     apply: Callable[[T, SortDir], T] | None = None
     rows: Callable[[Row], Any] | None = None
 
@@ -105,7 +105,7 @@ class Sort(Generic[T]):
         return "query" if self.apply is not None else "rows"
 
 
-def entity(
+def entity[T](
     *,
     apply: QueryApply[T] | None = None,
     rows: RowsApply | None = None,
@@ -115,7 +115,7 @@ def entity(
     return Filter(kind="entity", ops=tuple(ops), apply=apply, rows=rows, value_type=value_type)
 
 
-def multi(
+def multi[T](
     values: Sequence[str] | None,
     *,
     apply: QueryApply[T] | None = None,
@@ -133,7 +133,7 @@ def multi(
     )
 
 
-def date_filter(
+def date_filter[T](
     *,
     apply: QueryApply[T] | None = None,
     rows: RowsApply | None = None,
@@ -142,7 +142,7 @@ def date_filter(
     return Filter(kind="date", ops=tuple(ops), apply=apply, rows=rows)
 
 
-def range_filter(
+def range_filter[T](
     *,
     apply: QueryApply[T] | None = None,
     rows: RowsApply | None = None,
@@ -151,7 +151,7 @@ def range_filter(
     return Filter(kind="range", ops=tuple(ops), apply=apply, rows=rows)
 
 
-def set_filter(
+def set_filter[T](
     *,
     apply: QueryApply[T] | None = None,
     rows: RowsApply | None = None,
@@ -242,7 +242,7 @@ _REGISTRY: dict[str, TableContract[Any]] = {}
 
 
 @dataclass(frozen=True)
-class TableContract(Generic[T]):
+class TableContract[T]:
     name: str
     path: str
     filters: Mapping[str, Filter[T]]
@@ -326,7 +326,7 @@ def _parse_date(contract: TableContract[Any], key: str, raw: str) -> str:
     return raw
 
 
-class TableQuery(Generic[T]):
+class TableQuery[T]:
     def __init__(self, req: Request, contract: TableContract[T]) -> None:
         self.contract = contract
         args = req.args

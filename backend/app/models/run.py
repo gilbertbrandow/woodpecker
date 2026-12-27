@@ -41,7 +41,7 @@ class Run(Base):
             return "completed"
         return "active"
 
-    training_items: Mapped[list["RunTrainingItem"]] = relationship(
+    training_items: Mapped[list[RunTrainingItem]] = relationship(
         "RunTrainingItem", order_by="RunTrainingItem.position", cascade="all, delete-orphan"
     )
 
@@ -60,7 +60,7 @@ class RunTrainingItem(Base):
         Integer, ForeignKey("training_items.id"), nullable=False
     )
 
-    attempts: Mapped[list["TrainingAttempt"]] = relationship(
+    attempts: Mapped[list[TrainingAttempt]] = relationship(
         "TrainingAttempt", cascade="all, delete-orphan"
     )
 

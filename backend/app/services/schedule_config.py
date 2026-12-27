@@ -23,7 +23,7 @@ class ScheduleConfig:
         return sum(r.target_hours + r.break_after_hours for r in self.runs)
 
     @staticmethod
-    def from_dict(d: dict[str, object]) -> "ScheduleConfig":
+    def from_dict(d: dict[str, object]) -> ScheduleConfig:
         runs_raw = d.get("runs")
         if not isinstance(runs_raw, list):
             raise TypeError("config.runs must be a list.")

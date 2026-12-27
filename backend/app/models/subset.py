@@ -22,7 +22,7 @@ class Subset(Base):
     locked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     locked_puzzle_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
-    training_items: Mapped[list["SubsetTrainingItem"]] = relationship(
+    training_items: Mapped[list[SubsetTrainingItem]] = relationship(
         "SubsetTrainingItem", order_by="SubsetTrainingItem.position", cascade="all, delete-orphan"
     )
 
