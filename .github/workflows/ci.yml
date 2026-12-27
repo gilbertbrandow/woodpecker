@@ -335,7 +335,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.14.0"
 
@@ -365,9 +365,14 @@ jobs:
           sh -c 'test "$(id -u):$(id -g)" = "10001:10001" && pg_dump --version && ! command -v pip && ! command -v uv'
 
       - name: Installed packages match uv.lock
+        env:
+          NORMALIZE: |
+            import re, sys
+            names = (line.strip().split("==", 1) for line in sys.stdin if line.strip())
+            print("\n".join(sorted(f"{re.sub(r'[-_.]+', '-', name).lower()}=={version}" for name, version in names)))
         run: |
-          uv export --project deploy/backup --locked --no-dev --no-hashes --no-emit-project --no-header --no-annotate | sort > "$RUNNER_TEMP/expected.txt"
-          docker run --rm woodpecker-backup:ci python -c "import importlib.metadata as m; [print(f'{d.name.lower()}=={d.version}') for d in m.distributions()]" | sort > "$RUNNER_TEMP/installed.txt"
+          uv export --project deploy/backup --locked --no-dev --no-hashes --no-emit-project --no-header --no-annotate | python3 -c "$NORMALIZE" > "$RUNNER_TEMP/expected.txt"
+          docker run --rm woodpecker-backup:ci python -c "import importlib.metadata as m; [print(f'{d.name}=={d.version}') for d in m.distributions()]" | python3 -c "$NORMALIZE" > "$RUNNER_TEMP/installed.txt"
           diff "$RUNNER_TEMP/expected.txt" "$RUNNER_TEMP/installed.txt"
 
       - name: Scan with Trivy
@@ -393,9 +398,11 @@ jobs:
     name: Pipeline lint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.14.0"
 
