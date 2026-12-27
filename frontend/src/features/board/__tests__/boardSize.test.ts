@@ -7,8 +7,27 @@ import {
   computeBoardSize,
   computeMaxBoardSize,
   readBoardScale,
+  snapBoardSize,
   writeBoardScale,
 } from '../boardPage.helpers'
+
+describe('snapBoardSize', () => {
+  it('keeps sizes that already give whole device-pixel squares', () => {
+    expect(snapBoardSize(616, 1)).toBe(616)
+    expect(snapBoardSize(348, 2)).toBe(348)
+  })
+
+  it('rounds down so every square is a whole number of device pixels', () => {
+    expect(snapBoardSize(351, 1)).toBe(344)
+    expect(snapBoardSize(351, 2)).toBe(348)
+    expect(snapBoardSize(351, 1.5)).toBe(520 / 1.5)
+  })
+
+  it('is stable when applied twice', () => {
+    const once = snapBoardSize(351, 1.5)
+    expect(snapBoardSize(once, 1.5)).toBe(once)
+  })
+})
 
 function setViewport(width: number, height: number): void {
   vi.stubGlobal('innerWidth', width)

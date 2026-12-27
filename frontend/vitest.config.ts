@@ -8,6 +8,5 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     globals: true,
-    deps: { optimizer: { client: { enabled: true, include: ['react-chessground'] } } },
   },
 })

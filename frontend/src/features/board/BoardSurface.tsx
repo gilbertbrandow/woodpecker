@@ -1,13 +1,12 @@
-import 'chessground/assets/chessground.base.css'
 import * as React from 'react'
 import { useEffect, useCallback, useLayoutEffect } from 'react'
 import { Chess } from 'chess.js'
-import type { DrawShape } from 'chessground/draw'
-import ReactChessground, { type ReactChessgroundHandle } from 'react-chessground'
-// Vite 8 (rolldown) wraps CJS module.exports as { default: … }; fall back for older bundlers
-const Chessground = 'default' in ReactChessground ? ReactChessground.default : ReactChessground
+import type { Api } from '@lichess-org/chessground/api'
+import type { DrawShape } from '@lichess-org/chessground/draw'
 import { Check, X } from 'lucide-react'
-import type { Orientation, PendingPromotion, MoveFeedbackResult } from './boardPage.helpers'
+import { Chessground } from './Chessground'
+import { isBoardKey, toBoardKeys, toDests } from './chessgroundKeys'
+import { snapBoardSize, type Orientation, type PendingPromotion, type MoveFeedbackResult } from './boardPage.helpers'
 import { resolvePieceSet } from '../../lib/themes'
 import { cn } from '../../lib/utils'
 
@@ -151,7 +150,7 @@ export function BoardSurface({
   onPromotionCancel,
 }: BoardSurfaceProps): React.ReactElement {
   const pieceUrls = React.useMemo(() => resolvePieceSet(pieceSetId ?? '').pieces, [pieceSetId])
-  const cgRef = React.useRef<ReactChessgroundHandle | null>(null)
+  const cgRef = React.useRef<Api | null>(null)
   const drawnShapesRef = React.useRef<DrawShape[]>([])
   const prevBoardKeyRef = React.useRef(boardKey)
   const prevFenRef = React.useRef(fen)
@@ -166,7 +165,7 @@ export function BoardSurface({
       prevFenRef.current = fen
       drawnShapesRef.current = []
     }
-    cgRef.current?.cg.set({ drawable: { shapes: drawnShapesRef.current } })
+    cgRef.current?.set({ drawable: { shapes: drawnShapesRef.current } })
   })
 
   const check = React.useMemo((): CheckColor => {
@@ -179,38 +178,40 @@ export function BoardSurface({
     }
   }, [fen])
 
+  const renderedSize = snapBoardSize(boardSize, window.devicePixelRatio)
+
   return (
     // eslint-disable-next-line woodpecker/no-style-prop -- board size is computed from the viewport at runtime
-    <div className="chess-board-container relative shrink-0" style={{ width: boardSize, height: boardSize }}>
+    <div className="chess-board-container relative shrink-0" style={{ width: renderedSize, height: renderedSize }}>
       <Chessground
-        ref={cgRef}
         key={boardKey}
-        width={boardSize}
-        height={boardSize}
-        fen={fen}
-        orientation={orientation}
-        turnColor={orientation}
-        coordinates
-        movable={{
-          color: orientation,
-          dests,
-          showDests: true,
-          free: false,
-          events: { after: onMove },
-        }}
-        draggable={{ showGhost: true }}
-        lastMove={lastMove ? [lastMove[0], lastMove[1]] : []}
-        check={check}
-        animation={{ enabled: animationEnabled, duration: animationDuration }}
-        highlight={{ lastMove: true, check: true }}
-        premovable={{ enabled: false }}
-        drawable={{
-          enabled: true,
-          visible: true,
-          eraseOnClick: false,
-          defaultSnapToValidMove: false,
-          autoShapes: hintSquare ? [{ orig: hintSquare, brush: 'yellow' }] : [],
-          onChange: handleDrawableChange,
+        apiRef={cgRef}
+        config={{
+          fen,
+          orientation,
+          turnColor: orientation,
+          coordinates: true,
+          movable: {
+            color: orientation,
+            dests: toDests(dests),
+            showDests: true,
+            free: false,
+            events: { after: onMove },
+          },
+          draggable: { showGhost: true },
+          lastMove: lastMove ? toBoardKeys(lastMove) : undefined,
+          check,
+          animation: { enabled: animationEnabled, duration: animationDuration },
+          highlight: { lastMove: true, check: true },
+          premovable: { enabled: false },
+          drawable: {
+            enabled: true,
+            visible: true,
+            eraseOnMovablePieceClick: false,
+            defaultSnapToValidMove: false,
+            autoShapes: hintSquare !== null && isBoardKey(hintSquare) ? [{ orig: hintSquare, brush: 'yellow' }] : [],
+            onChange: handleDrawableChange,
+          },
         }}
       />
       {pendingPromotion && (

@@ -78,6 +78,11 @@ export function computeBoardSize(scale: number = readBoardScale()): number {
   if (!isDesktopBoardLayout()) return max
   return Math.max(MIN_BOARD_SIZE, Math.round(max * clampBoardScale(scale)))
 }
+
+export function snapBoardSize(size: number, pixelRatio: number): number {
+  return (Math.floor((size * pixelRatio) / 8) * 8) / pixelRatio
+}
+
 export const MOVE_FEEDBACK_SUCCESS_MS = 200
 export const WRONG_REVERT_MS = 500
 export const FAILED_TO_OVERVIEW_MS = 300

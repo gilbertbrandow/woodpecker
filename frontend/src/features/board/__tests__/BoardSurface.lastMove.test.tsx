@@ -54,10 +54,11 @@ function displayed(board: BoardState, selectedPly: PlySelection | null): BoardSt
   return resolveDisplayBoard(board, 'focus', selectedPly, LIVE_PGN, null, null)
 }
 
-type KeyedElement = Element & { cgKey?: string }
+type KeyedElement = HTMLElement & { cgKey?: string }
 
 function highlightedSquares(container: HTMLElement): string[] {
   return Array.from(container.querySelectorAll<KeyedElement>('square.last-move'))
+    .filter(el => el.style.display !== 'none')
     .map(el => el.cgKey ?? '')
     .sort()
 }
