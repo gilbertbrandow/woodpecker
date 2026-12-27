@@ -22,9 +22,21 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+      - name: Review dependency changes
+        id: review
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
-          comment-summary-in-pr: always
-          fail-on-severity: high
-          warn-on-openssf-scorecard-level: 3
-          deny-packages: pkg:npm/react-chessground, pkg:npm/chessground, pkg:npm/react-scripts, pkg:npm/tailwindcss-animate
+          config-file: ./.github/dependency-review-config.yml
+
+      - name: Fail on dependencies with no detected license
+        if: ${{ !cancelled() && steps.review.outputs.invalid-license-changes != '' }}
+        env:
+          INVALID_LICENSE_CHANGES: ${{ steps.review.outputs.invalid-license-changes }}
+        run: |
+          unknown=$(jq --raw-output '(.unlicensed + .unresolved)[] | "\(.manifest): \(.name)@\(.version) (\(.license // "no license"))"' <<< "$INVALID_LICENSE_CHANGES")
+          if [ -n "$unknown" ]; then
+            echo "::error::Dependencies with no detected or valid SPDX license. Find a licensed alternative, or vet the package and add it to allow-dependencies-licenses in .github/dependency-review-config.yml and to the table in .github/AGENTS.md:"
+            echo "$unknown"
+            exit 1
+          fi
+          echo "Every changed dependency has a detected license."
