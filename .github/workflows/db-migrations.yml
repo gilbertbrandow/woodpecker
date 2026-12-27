@@ -1,0 +1,75 @@
+name: Database migrations
+
+on:
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  db-migrations:
+    name: Database migrations
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084
+        env:
+          POSTGRES_USER: woodpecker
+          POSTGRES_PASSWORD: woodpecker
+          POSTGRES_DB: woodpecker_migrations
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      SECRET_KEY: ci-migrations-secret
+      DATABASE_URL: postgresql://woodpecker:woodpecker@localhost:5432/woodpecker_migrations
+      BASE: origin/${{ github.base_ref }}
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Install squawk
+        env:
+          SQUAWK_VERSION: "2.77.0"
+          SQUAWK_SHA256: 375bf3d208936ea3832a940fbf487f9651d66504b110a8b68cb9619af37d8d77
+        run: |
+          set -euo pipefail
+          binary="$RUNNER_TEMP/squawk"
+          curl --fail --silent --show-error --location --output "$binary" \
+            "https://github.com/sbdchd/squawk/releases/download/v${SQUAWK_VERSION}/squawk-linux-x64"
+          echo "${SQUAWK_SHA256}  ${binary}" | sha256sum --check --strict
+          chmod +x "$binary"
+          "$binary" --version
+
+      - name: Single head
+        run: .venv/bin/python scripts/check_migrations.py single-head
+
+      - name: squawk on added or changed migrations
+        run: .venv/bin/python scripts/check_migrations.py lint --base "$BASE" --squawk "$RUNNER_TEMP/squawk"
+
+      - name: Upgrade an empty database to head
+        run: .venv/bin/alembic -c migrations/alembic.ini upgrade head
+
+      - name: Models match migrations
+        run: .venv/bin/python scripts/check_migrations.py check
+
+      - name: New migrations downgrade and upgrade again
+        run: .venv/bin/python scripts/check_migrations.py round-trip --base "$BASE"

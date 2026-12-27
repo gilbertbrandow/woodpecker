@@ -1,0 +1,14 @@
+pg_version = "16"
+
+excluded_rules = [
+    # Every key in the schema is integer and the models use Integer; no table is near 2^31 rows.
+    "prefer-bigint-over-int",
+    # SQLAlchemy renders Integer primary keys as SERIAL, and every existing table uses it.
+    "prefer-identity",
+    # String(n) columns are deliberate length checks; widening a varchar is metadata-only on Postgres 16.
+    "prefer-text-field",
+    # A lock or statement timeout is a deploy-wide policy for env.py, not something to repeat in every revision.
+    "require-lock-timeout",
+    # Same as require-lock-timeout.
+    "require-statement-timeout",
+]

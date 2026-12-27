@@ -1,4 +1,4 @@
-from sqlalchemy import Index, Text
+from sqlalchemy import Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.extensions import Base
@@ -11,5 +11,3 @@ class ScrapedPositionalTheme(Base):
     name: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
     display_name: Mapped[str] = mapped_column(Text, nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False)
-
-    __table_args__ = (Index("ix_scraped_positional_themes_name", "name"),)

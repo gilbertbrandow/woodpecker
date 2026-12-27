@@ -330,7 +330,7 @@ Run the **rollback** workflow: GitHub → Actions → rollback → Run workflow,
 
 1. **Validate:** the tag must be `vMAJOR.MINOR.PATCH` and all four images (`backend`, `frontend`, `edge`, `backup`) must exist in GHCR for it. Releases before the edge image (#423) are refused before anything touches the host.
 2. **Pull** the target images on EC2.
-3. **Optionally downgrade migrations** (`downgrade_migrations`, off by default). The target release's migration head is read from its backend image, and the downgrade runs on the *currently running* backend, because only the newer code has the migration files needed to step down. Leave it off unless the newer release's migrations are incompatible with the older code.
+3. **Optionally downgrade migrations** (`downgrade_migrations`, off by default). The target release's migration head is read from its backend image, and the downgrade runs on the *currently running* backend, because only the newer code has the migration files needed to step down. Leave it off unless the newer release's migrations are incompatible with the older code. The "Database migrations" PR check proves that every revision added since it was introduced (#546) downgrades. Older revisions were never checked, and `e2f3a4b5c6d7` is known not to downgrade (`relation "subset_puzzles" does not exist`), so no rollback can step below it.
 4. **Switch:** records `IMAGE_TAG=<tag>` in `/opt/woodpecker/.env`, then `up -d` and restarts nginx. Migrations are never upgraded during a rollback.
 5. **Smoke check** `/`, `/app` and `/api/auth/ping`.
 
