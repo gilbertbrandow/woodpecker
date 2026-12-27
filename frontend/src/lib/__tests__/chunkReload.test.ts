@@ -43,7 +43,7 @@ describe('shouldReloadForChunkError', () => {
 
 describe('registerChunkErrorReload', () => {
   function makeTarget(storage: ReturnType<typeof makeStorage>) {
-    const listeners: Array<(event: Event) => void> = []
+    const listeners: ((event: Event) => void)[] = []
     const reload = vi.fn()
     const target = {
       addEventListener: vi.fn((_type: string, cb: (event: Event) => void) => { listeners.push(cb) }),
@@ -56,18 +56,20 @@ describe('registerChunkErrorReload', () => {
   it('reloads once and cancels the error on a preload failure', () => {
     const { target, listeners, reload } = makeTarget(makeStorage())
     registerChunkErrorReload(target)
-    const event = { preventDefault: vi.fn() } as unknown as Event
+    const preventDefault = vi.fn()
+    const event = { preventDefault } as unknown as Event
     listeners[0](event)
-    expect(event.preventDefault).toHaveBeenCalled()
+    expect(preventDefault).toHaveBeenCalled()
     expect(reload).toHaveBeenCalledTimes(1)
   })
 
   it('lets the error surface when a reload just happened', () => {
     const { target, listeners, reload } = makeTarget(makeStorage({ 'chunk-reload-at': String(Date.now()) }))
     registerChunkErrorReload(target)
-    const event = { preventDefault: vi.fn() } as unknown as Event
+    const preventDefault = vi.fn()
+    const event = { preventDefault } as unknown as Event
     listeners[0](event)
-    expect(event.preventDefault).not.toHaveBeenCalled()
+    expect(preventDefault).not.toHaveBeenCalled()
     expect(reload).not.toHaveBeenCalled()
   })
 })

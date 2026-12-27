@@ -1,8 +1,9 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback, useEffectEvent } from 'react'
 import type React from 'react'
 import { useDebounce } from './useDebounce'
+import { ignoreHandledError } from '../lib/noop'
 
-type Options<T extends { id: number }> = {
+interface Options<T extends { id: number }> {
   value: T[]
   onChange: (items: T[]) => void
   fetchResults: (query: string) => Promise<T[]>
@@ -18,41 +19,35 @@ export function useEntitySearch<T extends { id: number }>({
   minQueryLength = 2,
 }: Options<T>) {
   const [query, setQuery] = useState('')
-  const [results, setResults] = useState<T[]>([])
-  const [searching, setSearching] = useState(false)
+  const [resolved, setResolved] = useState<{ query: string; items: T[] } | null>(null)
   const [suggestions, setSuggestions] = useState<T[]>([])
   const debouncedQuery = useDebounce(query, 300)
 
-  // Refs keep callbacks stable so effects don't re-subscribe on every render.
-  const fetchResultsRef = useRef(fetchResults)
-  fetchResultsRef.current = fetchResults
-  const fetchSuggestionsRef = useRef(fetchSuggestions)
-  fetchSuggestionsRef.current = fetchSuggestions
+  const runFetchResults = useEffectEvent(fetchResults)
+  const hasSuggestions = fetchSuggestions !== undefined
+  const runFetchSuggestions = useEffectEvent(() => fetchSuggestions?.() ?? Promise.resolve([]))
 
   useEffect(() => {
-    if (!fetchSuggestionsRef.current) return
+    if (!hasSuggestions) return
     let cancelled = false
-    fetchSuggestionsRef.current()
+    runFetchSuggestions()
       .then((r) => { if (!cancelled) setSuggestions(r) })
-      .catch(() => {})
+      .catch(ignoreHandledError)
     return () => { cancelled = true }
-  }, []) // runs once on mount — fetchSuggestions is accessed via ref
+  }, [hasSuggestions])
 
   useEffect(() => {
-    if (debouncedQuery.length < minQueryLength) {
-      setResults([])
-      return
-    }
+    if (debouncedQuery.length < minQueryLength) return
     let cancelled = false
-    setSearching(true)
-    fetchResultsRef.current(debouncedQuery)
-      .then((r) => { if (!cancelled) setResults(r) })
-      .catch(() => {})
-      .finally(() => { if (!cancelled) setSearching(false) })
+    runFetchResults(debouncedQuery)
+      .then((items) => { if (!cancelled) setResolved({ query: debouncedQuery, items }) })
+      .catch(() => { if (!cancelled) setResolved((prev) => ({ query: debouncedQuery, items: prev?.items ?? [] })) })
     return () => { cancelled = true }
-  }, [debouncedQuery, minQueryLength]) // fetchResults is accessed via ref
+  }, [debouncedQuery, minQueryLength])
 
   const isSearching = debouncedQuery.length >= minQueryLength
+  const searching = isSearching && resolved?.query !== debouncedQuery
+  const results = isSearching && resolved ? resolved.items : []
 
   const toggle = useCallback(
     (item: T) => {

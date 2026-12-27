@@ -3,6 +3,7 @@ import { request, ApiError } from '../request'
 import { toast } from '../toast'
 import { navigateTo } from '../navigation'
 import * as Sentry from '@sentry/react'
+import { ignoreHandledError } from '../noop'
 
 vi.mock('../toast', () => ({
   toast: { error: vi.fn() },
@@ -55,7 +56,7 @@ describe('request', () => {
     })
 
     it('toasts a network error with a connection message', async () => {
-      await request('/test').catch(() => {})
+      await request('/test').catch(ignoreHandledError)
       expect(toast.error).toHaveBeenCalledWith('Network error', {
         description: 'Check your connection and try again.',
       })
@@ -68,7 +69,7 @@ describe('request', () => {
     })
 
     it('does not navigate or report to Sentry', async () => {
-      await request('/test').catch(() => {})
+      await request('/test').catch(ignoreHandledError)
       expect(navigateTo).not.toHaveBeenCalled()
       expect(Sentry.captureException).not.toHaveBeenCalled()
     })
@@ -80,12 +81,12 @@ describe('request', () => {
     })
 
     it('navigates to the login page', async () => {
-      await request('/test').catch(() => {})
+      await request('/test').catch(ignoreHandledError)
       expect(navigateTo).toHaveBeenCalledWith('/')
     })
 
     it('does not show a toast — the redirect is the only signal', async () => {
-      await request('/test').catch(() => {})
+      await request('/test').catch(ignoreHandledError)
       expect(toast.error).not.toHaveBeenCalled()
     })
 
@@ -96,7 +97,7 @@ describe('request', () => {
     })
 
     it('does not report to Sentry', async () => {
-      await request('/test').catch(() => {})
+      await request('/test').catch(ignoreHandledError)
       expect(Sentry.captureException).not.toHaveBeenCalled()
     })
   })
@@ -104,7 +105,7 @@ describe('request', () => {
   describe('4xx / 5xx error response', () => {
     it('toasts with the backend title and detail verbatim', async () => {
       stubFetch({ status: 422, body: { title: 'Name required', detail: 'Please provide a name for the subset.' } })
-      await request('/test').catch(() => {})
+      await request('/test').catch(ignoreHandledError)
       expect(toast.error).toHaveBeenCalledWith('Name required', {
         description: 'Please provide a name for the subset.',
       })
@@ -127,13 +128,13 @@ describe('request', () => {
 
     it('falls back to statusText when the body omits title', async () => {
       stubFetch({ status: 403, body: { detail: 'Not your resource.' } })
-      await request('/test').catch(() => {})
+      await request('/test').catch(ignoreHandledError)
       expect(toast.error).toHaveBeenCalledWith('Forbidden', expect.anything())
     })
 
     it('falls back to a generic detail when the body omits detail', async () => {
       stubFetch({ status: 404, body: { title: 'Not found' } })
-      await request('/test').catch(() => {})
+      await request('/test').catch(ignoreHandledError)
       expect(toast.error).toHaveBeenCalledWith('Not found', {
         description: 'An unexpected error occurred. Please try again.',
       })
@@ -141,7 +142,7 @@ describe('request', () => {
 
     it('falls back to statusText and generic detail when the body is not JSON', async () => {
       stubFetch({ status: 500, jsonFails: true })
-      await request('/test').catch(() => {})
+      await request('/test').catch(ignoreHandledError)
       expect(toast.error).toHaveBeenCalledWith('Internal Server Error', {
         description: 'An unexpected error occurred. Please try again.',
       })
@@ -149,7 +150,7 @@ describe('request', () => {
 
     it('does not navigate or report to Sentry', async () => {
       stubFetch({ status: 422, body: { title: 'X', detail: 'Y' } })
-      await request('/test').catch(() => {})
+      await request('/test').catch(ignoreHandledError)
       expect(navigateTo).not.toHaveBeenCalled()
       expect(Sentry.captureException).not.toHaveBeenCalled()
     })
@@ -218,14 +219,14 @@ describe('request', () => {
     })
 
     it('shows a generic error toast', async () => {
-      await request('/test').catch(() => {})
+      await request('/test').catch(ignoreHandledError)
       expect(toast.error).toHaveBeenCalledWith('Something went wrong', {
         description: 'An unexpected error occurred. Please try again.',
       })
     })
 
     it('reports the parse failure to Sentry', async () => {
-      await request('/test').catch(() => {})
+      await request('/test').catch(ignoreHandledError)
       expect(Sentry.captureException).toHaveBeenCalledWith(expect.any(ApiError))
     })
 
@@ -236,7 +237,7 @@ describe('request', () => {
     })
 
     it('does not navigate', async () => {
-      await request('/test').catch(() => {})
+      await request('/test').catch(ignoreHandledError)
       expect(navigateTo).not.toHaveBeenCalled()
     })
   })

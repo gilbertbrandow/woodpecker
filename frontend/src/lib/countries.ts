@@ -1,4 +1,4 @@
-export type Country = { code: string; name: string }
+export interface Country { code: string; name: string }
 
 export const FLAG_URL = (code: string): string =>
   /^[A-Z]{2}$/.test(code)

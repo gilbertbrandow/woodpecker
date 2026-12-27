@@ -49,21 +49,21 @@ describe('equalSplitAll', () => {
 
   it('gives 100% to a single entry', () => {
     const result = equalSplitAll([lichess(0)])
-    expect(result[0]!.percentage).toBe(100)
+    expect(result[0].percentage).toBe(100)
   })
 
   it('splits evenly across two entries', () => {
     const result = equalSplitAll([lichess(0), scraped(0)])
-    expect(result[0]!.percentage).toBe(50)
-    expect(result[1]!.percentage).toBe(50)
+    expect(result[0].percentage).toBe(50)
+    expect(result[1].percentage).toBe(50)
   })
 
   it('allocates remainder to the first entry for three entries', () => {
     const result = equalSplitAll([lichess(0), scraped(0), decoy(0)])
-    expect(result[0]!.percentage).toBe(34) // 100 - 33 - 33
-    expect(result[1]!.percentage).toBe(33)
-    expect(result[2]!.percentage).toBe(33)
-    expect(totalPct({ sources: result as SourceEntry[], subsetRefs: [] })).toBe(100)
+    expect(result[0].percentage).toBe(34) // 100 - 33 - 33
+    expect(result[1].percentage).toBe(33)
+    expect(result[2].percentage).toBe(33)
+    expect(totalPct({ sources: result, subsetRefs: [] })).toBe(100)
   })
 
   it('always sums to 100 for four entries', () => {
@@ -76,7 +76,7 @@ describe('equalSplitAll', () => {
   it('preserves non-percentage fields', () => {
     const entry = lichess(0)
     const result = equalSplitAll([entry])
-    expect(result[0]!.source).toBe('LICHESS_TACTIC')
+    expect(result[0].source).toBe('LICHESS_TACTIC')
   })
 })
 
@@ -93,8 +93,8 @@ describe('addSource', () => {
   it('respects ORDERED_SOURCES ordering (LICHESS before SCRAPED)', () => {
     const current = { sources: [scraped(100)], subsetRefs: [] }
     const result = addSource(current, 'LICHESS_TACTIC', {})
-    expect(result.sources[0]!.source).toBe('LICHESS_TACTIC')
-    expect(result.sources[1]!.source).toBe('SCRAPED_POSITIONAL')
+    expect(result.sources[0].source).toBe('LICHESS_TACTIC')
+    expect(result.sources[1].source).toBe('SCRAPED_POSITIONAL')
   })
 
   it('redistributes subsetRefs into the 100% pool', () => {
@@ -120,7 +120,7 @@ describe('removeSource', () => {
     const result = removeSource(current, 'SCRAPED_POSITIONAL')
     expect(totalPct(result)).toBe(100)
     expect(result.sources).toHaveLength(1)
-    expect(result.sources[0]!.source).toBe('LICHESS_TACTIC')
+    expect(result.sources[0].source).toBe('LICHESS_TACTIC')
   })
 
   it('redistributes remaining sources and subsetRefs to 100', () => {
@@ -146,14 +146,14 @@ describe('addSubsetRef', () => {
     const result = addSubsetRef(current, 42)
     expect(totalPct(result)).toBe(100)
     expect(result.subsetRefs).toHaveLength(1)
-    expect(result.subsetRefs[0]!.subsetId).toBe(42)
+    expect(result.subsetRefs[0].subsetId).toBe(42)
   })
 
   it('appends refs in insertion order', () => {
     const current = { sources: [lichess(50)], subsetRefs: [ref(1, 50)] }
     const result = addSubsetRef(current, 2)
-    expect(result.subsetRefs[0]!.subsetId).toBe(1)
-    expect(result.subsetRefs[1]!.subsetId).toBe(2)
+    expect(result.subsetRefs[0].subsetId).toBe(1)
+    expect(result.subsetRefs[1].subsetId).toBe(2)
     expect(totalPct(result)).toBe(100)
   })
 })
@@ -172,7 +172,7 @@ describe('removeSubsetRef', () => {
     const current = { sources: [lichess(34)], subsetRefs: [ref(1, 33), ref(2, 33)] }
     const result = removeSubsetRef(current, 1)
     expect(result.subsetRefs).toHaveLength(1)
-    expect(result.subsetRefs[0]!.subsetId).toBe(2)
+    expect(result.subsetRefs[0].subsetId).toBe(2)
     expect(totalPct(result)).toBe(100)
   })
 })
@@ -185,7 +185,7 @@ describe('clearSubsetRefs', () => {
     const result = clearSubsetRefs(current)
     expect(result.subsetRefs).toHaveLength(0)
     expect(totalPct(result)).toBe(100)
-    expect(result.sources[0]!.percentage).toBe(100)
+    expect(result.sources[0].percentage).toBe(100)
   })
 })
 
@@ -198,8 +198,8 @@ describe('applySplit', () => {
       { key: 'LICHESS_TACTIC', percentage: 70 },
       { key: 'SCRAPED_POSITIONAL', percentage: 30 },
     ])
-    expect(result.sources[0]!.percentage).toBe(70)
-    expect(result.sources[1]!.percentage).toBe(30)
+    expect(result.sources[0].percentage).toBe(70)
+    expect(result.sources[1].percentage).toBe(30)
   })
 
   it('applies percentages to subsetRefs via ref: key', () => {
@@ -208,14 +208,14 @@ describe('applySplit', () => {
       { key: 'LICHESS_TACTIC', percentage: 60 },
       { key: 'ref:7', percentage: 40 },
     ])
-    expect(result.sources[0]!.percentage).toBe(60)
-    expect(result.subsetRefs[0]!.percentage).toBe(40)
+    expect(result.sources[0].percentage).toBe(60)
+    expect(result.subsetRefs[0].percentage).toBe(40)
   })
 
   it('keeps existing percentage when key is absent from segments', () => {
     const current = { sources: [lichess(50), scraped(50)], subsetRefs: [] }
     const result = applySplit(current, [{ key: 'LICHESS_TACTIC', percentage: 70 }])
-    expect(result.sources[1]!.percentage).toBe(50)
+    expect(result.sources[1].percentage).toBe(50)
   })
 })
 
@@ -226,14 +226,14 @@ describe('updateSourceConfig', () => {
     const current = { sources: [lichess(100)], subsetRefs: [] }
     const newConfig = { rating: { min: 1200, max: 2000 } }
     const result = updateSourceConfig(current, 0, newConfig)
-    expect(result.sources[0]!.config).toEqual(newConfig)
+    expect(result.sources[0].config).toEqual(newConfig)
   })
 
   it('does not affect other sources', () => {
     const current = { sources: [lichess(50), scraped(50)], subsetRefs: [] }
     const result = updateSourceConfig(current, 0, { rating: { min: 1000 } })
-    expect(result.sources[1]!.source).toBe('SCRAPED_POSITIONAL')
-    expect(result.sources[1]!.percentage).toBe(50)
+    expect(result.sources[1].source).toBe('SCRAPED_POSITIONAL')
+    expect(result.sources[1].percentage).toBe(50)
   })
 })
 
@@ -244,7 +244,7 @@ describe('updateSubsetRefEntry', () => {
     const current = { sources: [lichess(50)], subsetRefs: [ref(1, 50)] }
     const updated: SubsetRefEntry = { subsetId: 1, percentage: 50, excludeSources: ['DECOY'] }
     const result = updateSubsetRefEntry(current, 1, updated)
-    expect(result.subsetRefs[0]!.excludeSources).toEqual(['DECOY'])
+    expect(result.subsetRefs[0].excludeSources).toEqual(['DECOY'])
   })
 
   it('does not affect other refs', () => {
@@ -254,6 +254,6 @@ describe('updateSubsetRefEntry', () => {
     }
     const updated: SubsetRefEntry = { subsetId: 1, percentage: 33, excludeSources: ['DECOY'] }
     const result = updateSubsetRefEntry(current, 1, updated)
-    expect(result.subsetRefs[1]!.excludeSources).toBeUndefined()
+    expect(result.subsetRefs[1].excludeSources).toBeUndefined()
   })
 })

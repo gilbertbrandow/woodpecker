@@ -7,7 +7,7 @@ export type ChartConfig = Record<
   { label?: React.ReactNode; color?: string }
 >
 
-type ChartContextProps = { config: ChartConfig }
+interface ChartContextProps { config: ChartConfig }
 const ChartContext = React.createContext<ChartContextProps | null>(null)
 
 export function useChart(): ChartContextProps {
@@ -26,6 +26,7 @@ export const ChartContainer = React.forwardRef<
   const uid = React.useId()
   const chartId = `chart-${id ?? uid.replace(/:/g, '')}`
 
+  const contextValue = React.useMemo(() => ({ config }), [config])
   const innerRef = React.useRef<HTMLDivElement>(null)
   const [hasSize, setHasSize] = React.useState(false)
 
@@ -33,8 +34,8 @@ export const ChartContainer = React.forwardRef<
     (el: HTMLDivElement | null) => {
       innerRef.current = el
       if (typeof ref === 'function') ref(el)
-      else if (ref !== null && ref !== undefined)
-        (ref as React.MutableRefObject<HTMLDivElement | null>).current = el
+      else if (ref !== null)
+        (ref).current = el
     },
     [ref],
   )
@@ -42,11 +43,11 @@ export const ChartContainer = React.forwardRef<
   React.useEffect(() => {
     const el = innerRef.current
     if (!el) return
-    const check = () => setHasSize(el.offsetWidth > 0 && el.offsetHeight > 0)
+    const check = () => { setHasSize(el.offsetWidth > 0 && el.offsetHeight > 0); }
     check()
     const observer = new ResizeObserver(check)
     observer.observe(el)
-    return () => observer.disconnect()
+    return () => { observer.disconnect(); }
   }, [])
 
   const cssVars = Object.entries(config)
@@ -55,7 +56,7 @@ export const ChartContainer = React.forwardRef<
     .join('')
 
   return (
-    <ChartContext.Provider value={{ config }}>
+    <ChartContext.Provider value={contextValue}>
       <div
         data-chart={chartId}
         ref={mergedRef}
@@ -79,14 +80,20 @@ ChartContainer.displayName = 'ChartContainer'
 
 export const ChartTooltip = RechartsPrimitive.Tooltip
 
-type TooltipPayloadItem = {
+function displayText(value: unknown): string {
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' || typeof value === 'bigint' || typeof value === 'boolean') return String(value)
+  return ''
+}
+
+interface TooltipPayloadItem {
   dataKey?: string | number | ((obj: unknown) => unknown)
   color?: string
   value?: unknown
   payload?: unknown
 }
 
-export type ChartTooltipContentProps = {
+export interface ChartTooltipContentProps {
   active?: boolean
   payload?: readonly TooltipPayloadItem[]
   label?: unknown
@@ -100,7 +107,7 @@ export const ChartTooltipContent = React.forwardRef<HTMLDivElement, ChartTooltip
   ({ active, payload, label, labelFormatter, formatter, hideLabel = false, className }, ref) => {
     const { config } = useChart()
 
-    if (!active || !payload?.length) return null
+    if (!active || payload === undefined || payload.length === 0) return null
 
     return (
       <div
@@ -109,21 +116,23 @@ export const ChartTooltipContent = React.forwardRef<HTMLDivElement, ChartTooltip
       >
         {!hideLabel && (
           <p className="mb-1 font-medium text-foreground">
-            {labelFormatter ? labelFormatter(String(label), payload) : String(label ?? '')}
+            {labelFormatter ? labelFormatter(displayText(label), payload) : displayText(label)}
           </p>
         )}
         <div className="flex flex-col gap-0.5">
           {payload.map((item, i) => {
             const key = typeof item.dataKey === 'string' ? item.dataKey : ''
-            const cfg = config[key]
+            const cfg = Object.hasOwn(config, key) ? config[key] : undefined
             const value = item.value
             const color = item.color ?? cfg?.color ?? `hsl(var(--chart-${i + 1}))`
             return (
+              // eslint-disable-next-line react/no-array-index-key -- tooltip rows are rebuilt from the hovered payload and hold no state
               <div key={i} className="flex items-center gap-1.5">
+                {/* eslint-disable-next-line react/forbid-dom-props -- series color comes from chart config and may be a CSS variable */}
                 <span className="h-2 w-2 shrink-0 rounded-sm" style={{ background: color }} />
                 <span className="text-muted-foreground">{cfg?.label ?? key}</span>
                 <span className="ml-auto pl-4 font-medium tabular-nums text-foreground">
-                  {formatter ? formatter(value, key, item) : String(value ?? '')}
+                  {formatter ? formatter(value, key, item) : displayText(value)}
                 </span>
               </div>
             )

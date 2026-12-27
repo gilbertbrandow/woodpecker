@@ -6,6 +6,7 @@ import { LoginPage } from './pages/LoginPage'
 import { OnboardingPage } from './pages/OnboardingPage'
 import { WaitlistPage } from './pages/WaitlistPage'
 import { DashboardPage } from './pages/DashboardPage'
+import { searchInt } from './lib/searchParams'
 
 const SettingsPage = lazyRouteComponent(() => import('./pages/SettingsPage'), 'SettingsPage')
 const ProfilePage = lazyRouteComponent(() => import('./pages/ProfilePage'), 'ProfilePage')
@@ -35,41 +36,33 @@ const AdminWhitelistPage = lazyRouteComponent(() => import('./pages/AdminWhiteli
 const AdminWhitelistNewPage = lazyRouteComponent(() => import('./pages/AdminWhitelistNewPage'), 'AdminWhitelistNewPage')
 const SolveFlowLayout = lazyRouteComponent(() => import('./components/SolveFlowLayout'), 'SolveFlowLayout')
 
-type RouterContext = {
+interface RouterContext {
   auth: AuthContextValue
 }
 
-export type DashboardSearch = {
+export interface DashboardSearch {
   trainingId?: number
   runIndex?: number
 }
 
 function validateDashboardSearch(search: Record<string, unknown>): DashboardSearch {
   const out: DashboardSearch = {}
-  const rawTid = search.trainingId
-  if (rawTid !== undefined && rawTid !== null && rawTid !== '') {
-    const n = typeof rawTid === 'number' ? rawTid : Number.parseInt(String(rawTid), 10)
-    if (Number.isInteger(n) && n > 0) out.trainingId = n
-  }
-  const rawRi = search.runIndex
-  if (rawRi !== undefined && rawRi !== null && rawRi !== '') {
-    const n = typeof rawRi === 'number' ? rawRi : Number.parseInt(String(rawRi), 10)
-    if (Number.isInteger(n) && n >= 0) out.runIndex = n
-  }
+  const trainingId = searchInt(search.trainingId)
+  if (trainingId !== null && trainingId > 0) out.trainingId = trainingId
+  const runIndex = searchInt(search.runIndex)
+  if (runIndex !== null && runIndex >= 0) out.runIndex = runIndex
   return out
 }
 
-export type RunTrainingItemOverviewSearch = {
+export interface RunTrainingItemOverviewSearch {
   attempt?: number
 }
 
-export type ScheduleNewSearch = { subsetId?: number }
+export interface ScheduleNewSearch { subsetId?: number }
 
 function validateScheduleNewSearch(search: Record<string, unknown>): ScheduleNewSearch {
-  const raw = search.subsetId
-  if (raw === undefined || raw === null || raw === '') return {}
-  const n = typeof raw === 'number' ? raw : Number.parseInt(String(raw), 10)
-  return Number.isInteger(n) && n > 0 ? { subsetId: n } : {}
+  const subsetId = searchInt(search.subsetId)
+  return subsetId !== null && subsetId > 0 ? { subsetId } : {}
 }
 
 function validateTableSearch(search: Record<string, unknown>): Record<string, string | undefined> {
@@ -81,20 +74,8 @@ function validateTableSearch(search: Record<string, unknown>): Record<string, st
 }
 
 function validateRunPuzzleOverviewSearch(search: Record<string, unknown>): RunTrainingItemOverviewSearch {
-  const rawAttempt = search.attempt
-  if (rawAttempt === undefined || rawAttempt === null || rawAttempt === '') {
-    return {}
-  }
-
-  const parsedAttempt = typeof rawAttempt === 'number'
-    ? rawAttempt
-    : Number.parseInt(String(rawAttempt), 10)
-
-  if (!Number.isInteger(parsedAttempt) || parsedAttempt <= 0) {
-    return {}
-  }
-
-  return { attempt: parsedAttempt }
+  const attempt = searchInt(search.attempt)
+  return attempt !== null && attempt > 0 ? { attempt } : {}
 }
 
 const rootRoute = createRootRouteWithContext<RouterContext>()({
@@ -433,6 +414,7 @@ export const router = createRouter({
   routeTree,
   defaultPreload: 'intent',
   context: {
+    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- RouterProvider in App supplies the real auth context
     auth: undefined!,
   },
 })
@@ -444,7 +426,7 @@ declare module '@tanstack/react-router' {
   interface StaticDataRouteOption {
     crumb?: {
       group: string
-      parents?: Array<{ label: string; to: string }>
+      parents?: { label: string; to: string }[]
       leaf: string | null // null = dynamic title from BreadcrumbContext
     }
   }

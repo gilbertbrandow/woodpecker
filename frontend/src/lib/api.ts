@@ -18,7 +18,7 @@ export { ApiError } from './request'
 //
 // Filter key names must match the backend param names exactly. Search is
 // always keyed 'q' on both sides.
-export type TableParams = { filters: Record<string, string[]>; page: number; pageSize: number; sort?: { key: string; dir: 'asc' | 'desc' } }
+export interface TableParams { filters: Record<string, string[]>; page: number; pageSize: number; sort?: { key: string; dir: 'asc' | 'desc' } }
 
 // Serialises TableParams to URLSearchParams. Exported so callers can build
 // custom requests (e.g. with extra fixed params) without going through an
@@ -31,7 +31,7 @@ export function tableParamsToUrl({ filters, page, pageSize, sort }: TableParams)
   return p
 }
 
-export type UserRef = {
+export interface UserRef {
   id: number
   displayName: string
   avatarUrl: string | null
@@ -39,7 +39,7 @@ export type UserRef = {
   countryCode: string | null
 }
 
-export type AuthUser = {
+export interface AuthUser {
   status: 'active'
   id: number
   username: string
@@ -57,7 +57,7 @@ export type AuthUser = {
   isSuperAdmin: boolean
 }
 
-export type AdminUser = {
+export interface AdminUser {
   id: number
   lichessUsername: string
   displayName: string
@@ -72,7 +72,7 @@ export type AdminUser = {
 
 export type AdminWaitlistStatus = 'joined' | 'whitelisted' | 'pending'
 
-export type AdminWaitlistEntry = {
+export interface AdminWaitlistEntry {
   id: number
   lichessUsername: string
   email: string | null
@@ -82,34 +82,34 @@ export type AdminWaitlistEntry = {
   status: AdminWaitlistStatus
 }
 
-export type AdminWhitelistEntry = {
+export interface AdminWhitelistEntry {
   id: number
   lichessUsername: string
   createdAt: string
   isRegistered: boolean
 }
 
-export type AdminStats = {
+export interface AdminStats {
   maxUsers: number
   activeUserCount: number
   waitlistCount: number
   whitelistCount: number
 }
 
-export type OnboardingState = {
+export interface OnboardingState {
   status: 'onboarding'
   lichessUsername: string
   avatarUrl: string | null
 }
 
-export type WaitlistedState = {
+export interface WaitlistedState {
   status: 'waitlisted'
   email: string | null
 }
 
 export type AuthState = AuthUser | OnboardingState | WaitlistedState
 
-export type SettingsPayload = {
+export interface SettingsPayload {
   displayName?: string
   avatarUrl?: string
   countryCode?: string | null
@@ -122,7 +122,7 @@ export type SettingsPayload = {
   animationDurationMs?: number
 }
 
-export type Subset = {
+export interface Subset {
   id: number
   name: string
   status: 'draft' | 'filled' | 'locked'
@@ -137,19 +137,19 @@ export type Subset = {
   ratingRange?: RatingRange | null
 }
 
-export type LichessTacticSourceConfig = {
+export interface LichessTacticSourceConfig {
   rating?: { min?: number; max?: number; mean?: number; sigma?: number }
   themes?: Record<string, number>
   openings?: { items?: string[]; strength?: number }
 }
 
-export type ScrapedPositionalSourceConfig = {
+export interface ScrapedPositionalSourceConfig {
   difficulty?: number[]
   themes?: string[]
   opening?: { items?: string[]; strength?: number }
 }
 
-export type DecoySourceConfig = {
+export interface DecoySourceConfig {
   opening?: { items?: string[]; strength?: number }
   acceptedMovesCounts?: number[]
 }
@@ -159,44 +159,44 @@ export type SourceEntry =
   | { source: 'SCRAPED_POSITIONAL'; percentage: number; config: ScrapedPositionalSourceConfig }
   | { source: 'DECOY'; percentage: number; config: DecoySourceConfig }
 
-export type SubsetRefEntry = {
+export interface SubsetRefEntry {
   subsetId: number
   percentage: number
   excludeSources?: string[]
 }
 
-export type SubsetConfig = {
+export interface SubsetConfig {
   sources: SourceEntry[]
   subsetRefs?: SubsetRefEntry[]
   excludeSubsets?: number[]
 }
 
-export type LichessTacticTheme = { name: string; displayName: string | null; description: string | null }
-export type LichessTacticOpening = { name: string; displayName: string; eco: string }
-export type TrainingItemOpening = { name: string; displayName: string; eco: string }
+export interface LichessTacticTheme { name: string; displayName: string | null; description: string | null }
+export interface LichessTacticOpening { name: string; displayName: string; eco: string }
+export interface TrainingItemOpening { name: string; displayName: string; eco: string }
 
-export type LichessTacticSourceMetadata = {
+export interface LichessTacticSourceMetadata {
   sourceType: 'LICHESS_TACTIC'
   displayId: string
   rating: number
   themes: LichessTacticTheme[]
 }
 
-export type ScrapedPositionalSourceMetadata = {
+export interface ScrapedPositionalSourceMetadata {
   sourceType: 'SCRAPED_POSITIONAL'
   internalId: number
   difficulty: ScrapedPositionalDifficulty
   themes: { name: string; displayName: string; description: string | null }[]
 }
 
-export type DecoyAcceptedMove = {
+export interface DecoyAcceptedMove {
   uci: string
   cp: number
   dropCp: number
   line: string
 }
 
-export type DecoySourceMetadata = {
+export interface DecoySourceMetadata {
   sourceType: 'DECOY'
   acceptedMoves: DecoyAcceptedMove[]
   bestCp: number
@@ -205,19 +205,19 @@ export type DecoySourceMetadata = {
   themes: LichessTacticTheme[]
 }
 
-export type DecoyOpeningCount = {
+export interface DecoyOpeningCount {
   displayName: string
   count: number
 }
 
-export type DecoySourceRunMetadata = {
+export interface DecoySourceRunMetadata {
   totalDecoysAfterRun: number
   importedCount: number
   topOpenings: DecoyOpeningCount[]
   generatedAt: string
 }
 
-export type DecoyGame = {
+export interface DecoyGame {
   white: string
   black: string
   whiteTitle: string | null
@@ -229,7 +229,7 @@ export type DecoyGame = {
   lichessId: string | null
 }
 
-export type DecoyItem = {
+export interface DecoyItem {
   id: number
   fen: string
   acceptedMoves: DecoyAcceptedMove[]
@@ -241,7 +241,7 @@ export type DecoyItem = {
   game: DecoyGame | null
 }
 
-export type DecoyPage = {
+export interface DecoyPage {
   puzzles: DecoyItem[]
   page: number
   pageSize: number
@@ -251,7 +251,7 @@ export type DecoyPage = {
 
 export type SourceMetadata = LichessTacticSourceMetadata | ScrapedPositionalSourceMetadata | DecoySourceMetadata
 
-export type LichessTactic = {
+export interface LichessTactic {
   trainingItemId: number
   puzzleId: string
   rating: number
@@ -266,7 +266,7 @@ export type LichessTactic = {
 
 export type LichessTacticRow = LichessTactic & { sourceType: 'LICHESS_TACTIC' }
 
-export type ScrapedPositionalRow = {
+export interface ScrapedPositionalRow {
   trainingItemId: number
   sourceType: 'SCRAPED_POSITIONAL'
   internalId: number
@@ -281,7 +281,7 @@ export type ScrapedPositionalRow = {
   opening: TrainingItemOpening | null
 }
 
-export type DecoyRow = {
+export interface DecoyRow {
   trainingItemId: number
   sourceType: 'DECOY'
   bestCp: number
@@ -296,7 +296,7 @@ export type TrainingItemRow = LichessTacticRow | ScrapedPositionalRow | DecoyRow
 export type SortColumn = 'rating' | 'popularity' | 'nb_plays'
 export type SortOrder = 'asc' | 'desc'
 
-export type LichessTacticPage = {
+export interface LichessTacticPage {
   puzzles: LichessTactic[]
   page: number
   pageSize: number
@@ -304,7 +304,7 @@ export type LichessTacticPage = {
   total: number
 }
 
-export type TrainingItemPage = {
+export interface TrainingItemPage {
   puzzles: TrainingItemRow[]
   page: number
   pageSize: number
@@ -312,7 +312,7 @@ export type TrainingItemPage = {
   total: number
 }
 
-export type LichessTacticStats = {
+export interface LichessTacticStats {
   count: number
   ratingBuckets: { min: number; max: number; count: number }[]
   themes: { name: string; displayName: string; description: string; count: number }[]
@@ -324,19 +324,19 @@ export type LichessTacticStats = {
   ratingRange: { min: number | null; max: number | null; step: number }
 }
 
-export type ScrapedPositionalStats = {
+export interface ScrapedPositionalStats {
   count: number
   difficultyDistribution: { value: number; label: string; count: number }[]
   themes: { name: string; displayName: string; count: number }[]
   openings: { name: string; displayName: string; count: number }[]
 }
 
-export type DecoyStats = {
+export interface DecoyStats {
   count: number
   openings: { name: string; displayName: string; count: number }[]
 }
 
-export type SubsetStats = {
+export interface SubsetStats {
   sources: {
     LICHESS_TACTIC?: LichessTacticStats
     SCRAPED_POSITIONAL?: ScrapedPositionalStats
@@ -345,13 +345,13 @@ export type SubsetStats = {
   totalActive: number
 }
 
-export type Theme = {
+export interface Theme {
   name: string
   displayName: string | null
   description: string | null
 }
 
-export type Opening = {
+export interface Opening {
   name: string
   displayName: string | null
   eco: string | null
@@ -359,27 +359,27 @@ export type Opening = {
 
 export type TrainingItemSource = 'LICHESS_TACTIC' | 'DECOY' | 'SCRAPED_POSITIONAL'
 
-export type SourceListItem = {
+export interface SourceListItem {
   sourceType: TrainingItemSource
   puzzleCount: number
   firstImported: string | null
   lastSynced: string | null
 }
 
-export type TrainingItem = {
+export interface TrainingItem {
   id: number
   sourceType: TrainingItemSource
   createdAt: string
 }
 
-export type ScheduleRunDef = {
+export interface ScheduleRunDef {
   target_hours: number
   break_after_hours: number
 }
 
 export type PuzzleOrder = 'random' | 'fixed' | 'rating_asc' | 'rating_desc'
 
-export type ScheduleConfig = {
+export interface ScheduleConfig {
   runs: ScheduleRunDef[]
   puzzle_order: PuzzleOrder
   failed_repetition: {
@@ -388,7 +388,7 @@ export type ScheduleConfig = {
   }
 }
 
-export type ScheduleSummary = {
+export interface ScheduleSummary {
   id: number
   name: string
   description: string | null
@@ -404,35 +404,35 @@ export type ScheduleSummary = {
   lockedAt: string | null
 }
 
-export type ScheduleInsightPoint = {
+export interface ScheduleInsightPoint {
   date: string
   puzzlesPerDay: number
 }
 
-export type RunTarget = {
+export interface RunTarget {
   runIndex: number
   targetAccuracy: number | null
   targetMinSolveSeconds: number | null
   targetMaxSolveSeconds: number | null
 }
 
-export type TrainingRunInsight = {
+export interface TrainingRunInsight {
   runIndex: number
   avgSolveTimeMs: number | null
 }
 
-export type TrainingInsights = {
+export interface TrainingInsights {
   runs: TrainingRunInsight[]
 }
 
-export type TrainingProgressPoint = {
+export interface TrainingProgressPoint {
   timeMs: number
   actual: number | null
   originalExpected: number | null
   updatedExpected: number | null
 }
 
-export type TrainingProgressData = {
+export interface TrainingProgressData {
   points: TrainingProgressPoint[]
   totalExpectedPuzzles: number
   nowMs: number
@@ -449,7 +449,7 @@ export type TrainingDetailState =
   | 'completed'
   | 'aborted'
 
-export type TrainingDetailStatus = {
+export interface TrainingDetailStatus {
   state: TrainingDetailState
   runIndex?: number
   runId?: number
@@ -473,7 +473,7 @@ export type TrainingDetailStatus = {
 
 export type TrainingStatus = 'not_started' | 'in_progress' | 'completed' | 'aborted'
 
-export type TrainingScheduleSummary = {
+export interface TrainingScheduleSummary {
   id: number
   name: string
   description: string | null
@@ -486,7 +486,7 @@ export type TrainingScheduleSummary = {
   subset: { id: number; name: string; puzzleCount: number }
 }
 
-export type Training = {
+export interface Training {
   id: number
   scheduleId: number
   status: TrainingStatus
@@ -507,7 +507,7 @@ export type TrainingState =
   | { state: 'completed' }
   | { state: 'aborted' }
 
-export type MyTrainingSummary = {
+export interface MyTrainingSummary {
   id: number
   scheduleId: number
   scheduleName: string
@@ -527,30 +527,30 @@ export type AllTrainingSummary = MyTrainingSummary & {
   subsetName: string
 }
 
-export type TrainingPage = {
+export interface TrainingPage {
   items: AllTrainingSummary[]
   total: number
 }
 
 export type SelectableUser = UserRef
 
-export type SelectableSchedule = {
+export interface SelectableSchedule {
   id: number
   name: string
   status: string
 }
 
-export type PuzzleTypeShare = {
+export interface PuzzleTypeShare {
   source: TrainingItemSource
   percent: number
 }
 
-export type RatingRange = {
+export interface RatingRange {
   min: number
   max: number
 }
 
-export type SubsetSummary = {
+export interface SubsetSummary {
   puzzleTypeMix: PuzzleTypeShare[]
   ratingRange: RatingRange | null
 }
@@ -570,7 +570,7 @@ export type ParticipantInfo = UserRef & {
   startedAt: string
 }
 
-export type InsightDatapoint = {
+export interface InsightDatapoint {
   trainingId: number
   username: string
   runIndex: number
@@ -578,7 +578,7 @@ export type InsightDatapoint = {
   totalSolveSeconds: number
 }
 
-export type MyScheduleTraining = {
+export interface MyScheduleTraining {
   id: number
   scheduleId: number
   status: TrainingStatus
@@ -589,7 +589,7 @@ export type MyScheduleTraining = {
 
 export type RunStatus = 'active' | 'completed' | 'aborted' | 'not_started'
 
-export type LeaderboardRun = {
+export interface LeaderboardRun {
   runId: number
   trainingId: number
   runIndex: number
@@ -611,7 +611,7 @@ export type LeaderboardRun = {
   deltaAccuracyPct: number | null
 }
 
-export type WeeklyLeaderboardRow = {
+export interface WeeklyLeaderboardRow {
   user: UserRef
   puzzlesAttempted: number
   lichessTacticPct: number | null
@@ -640,13 +640,13 @@ export type PaceChartTickKind =
   | 'completed'
   | 'aborted'
 
-export type PaceChartLabelTick = {
+export interface PaceChartLabelTick {
   timeMs: number
   kind: PaceChartTickKind
   shortLabel: string
 }
 
-export type PaceChartPoint = {
+export interface PaceChartPoint {
   timeMs: number
   actual: number | null
   required: number
@@ -654,7 +654,7 @@ export type PaceChartPoint = {
   kind?: PaceChartTickKind
 }
 
-export type PaceChartSummary = {
+export interface PaceChartSummary {
   state:
     | 'active_ahead'
     | 'active_on_pace'
@@ -674,14 +674,14 @@ export type PaceChartSummary = {
   abortedDeltaMs: number | null
 }
 
-export type RunTrainingItemAttemptEntry = {
+export interface RunTrainingItemAttemptEntry {
   id: number
   tryNumber: number
   status: 'in_progress' | 'solved' | 'failed'
   timeSpentMs: number | null
 }
 
-export type RunTrainingItemFull = {
+export interface RunTrainingItemFull {
   runTrainingItemId: number
   position: number
   positionStatus: PositionStatus
@@ -697,7 +697,7 @@ export type RunTrainingItemFull = {
   runIndex: number
 }
 
-export type PaceChartData = {
+export interface PaceChartData {
   runStatus: 'active' | 'completed' | 'aborted'
   startMs: number
   deadlineMs: number
@@ -713,13 +713,13 @@ export type PaceChartData = {
   summary: PaceChartSummary
 }
 
-export type AccuracyChartData = {
+export interface AccuracyChartData {
   points: number[]
   totalItems: number
   targetAccuracy: number | null
 }
 
-export type RunAccuracySeries = {
+export interface RunAccuracySeries {
   runId: number
   user: UserRef
   runIndex: number
@@ -729,7 +729,7 @@ export type RunAccuracySeries = {
   points: number[]
 }
 
-export type SubsetRunRow = {
+export interface SubsetRunRow {
   runId: number
   runIndex: number
   user: UserRef
@@ -743,13 +743,13 @@ export type SubsetRunRow = {
   startedAt: string
 }
 
-export type ActiveRun = {
+export interface ActiveRun {
   runId: number
   scheduleName: string
   runIndex: number
 }
 
-export type Run = {
+export interface Run {
   id: number
   trainingId: number
   runIndex: number
@@ -768,7 +768,7 @@ export type Run = {
   paceChart: PaceChartData | null
 }
 
-export type RunSlot = {
+export interface RunSlot {
   id: number | null
   trainingId: number
   runIndex: number
@@ -788,7 +788,7 @@ export type RunSlot = {
   paceChart: PaceChartData | null
 }
 
-export type RunTrainingItemListItem = {
+export interface RunTrainingItemListItem {
   runTrainingItemId: number
   position: number
   source: SourceMetadata
@@ -800,13 +800,13 @@ export type RunTrainingItemListItem = {
   ratingDisplay: string | null
 }
 
-export type RunTrainingItemList = {
+export interface RunTrainingItemList {
   maxTriesPerItem: number
   items: RunTrainingItemListItem[]
   total: number
 }
 
-export type Schedule = {
+export interface Schedule {
   id: number
   name: string
   description: string | null
@@ -819,7 +819,7 @@ export type Schedule = {
   lockedAt: string | null
 }
 
-export type DisplayMove = {
+export interface DisplayMove {
   san: string
   uci: string
   fen: string
@@ -830,18 +830,18 @@ export type DisplayMove = {
   moveStatus: 'correct' | 'wrong' | 'opponent' | 'context' | null
 }
 
-export type TrainingItemMetaPgnDisplay = {
+export interface TrainingItemMetaPgnDisplay {
   mainline: DisplayMove[]
   subvariations: DisplayMove[][] | null
 }
 
-export type OverviewAttemptBoardView = {
+export interface OverviewAttemptBoardView {
   terminalFen: string | null
   lastMove: [string, string] | null
   result: 'correct' | 'wrong' | null
 }
 
-export type OverviewAttemptView = {
+export interface OverviewAttemptView {
   id: number
   runId: number
   runIndex: number
@@ -867,7 +867,7 @@ export type OverviewAttemptView = {
   }
 }
 
-export type AttemptHistoryRow = {
+export interface AttemptHistoryRow {
   attemptId: number
   runId: number
   runTrainingItemId: number
@@ -884,7 +884,7 @@ export type AttemptHistoryRow = {
   subsetName: string
 }
 
-export type AttemptSpectateView = {
+export interface AttemptSpectateView {
   attemptId: number
   timeSpentMs: number | null
   board: OverviewAttemptBoardView | null
@@ -892,14 +892,14 @@ export type AttemptSpectateView = {
 }
 
 
-export type ProgressRowView = {
+export interface ProgressRowView {
   label: string
   value: number
   tooltipLabel: string
   delta: number | null
 }
 
-export type RunTrainingItemOverview = {
+export interface RunTrainingItemOverview {
   runTrainingItem: {
     id: number
     trainingItemId: number
@@ -978,14 +978,14 @@ export type RunTrainingItemOverview = {
   } | null
 }
 
-export type SessionAttemptStripItemView = {
+export interface SessionAttemptStripItemView {
   id: number
   tryNumber: number
   status: 'in_progress' | 'solved' | 'failed'
   attemptType: 'scored' | 'practice'
 }
 
-export type RunTrainingItemAttemptView = {
+export interface RunTrainingItemAttemptView {
   runTrainingItem: {
     id: number
     trainingItemId: number
@@ -1027,7 +1027,7 @@ export type RunTrainingItemAttemptView = {
   sessionAttempts: SessionAttemptStripItemView[]
 }
 
-export type CompleteAttemptResult = {
+export interface CompleteAttemptResult {
   completedAttemptId: number
   outcome: 'solved' | 'failed'
   runCompletedByThisAttempt: boolean
@@ -1042,7 +1042,7 @@ export type ContinueRunResult =
   | { runCompleted: true; attemptView: null }
   | { runCompleted: false; attemptView: RunTrainingItemAttemptView }
 
-export type TrainingItemRunReference = {
+export interface TrainingItemRunReference {
   runId: number
   runIndex: number
   runTrainingItemId: number
@@ -1065,7 +1065,7 @@ export type DashboardPrimaryAction =
   | { type: 'continue_run'; runId: number }
   | { type: 'start_run'; trainingId: number; runIndex: number }
 
-export type DashboardStatusCard = {
+export interface DashboardStatusCard {
   state: DashboardStatusCardState
   primaryAction: DashboardPrimaryAction | null
   completedAt?: string
@@ -1085,33 +1085,33 @@ export type DashboardStatusCard = {
   totalRuns?: number
 }
 
-export type DashboardMetricCards = {
+export interface DashboardMetricCards {
   accuracy: { valuePct: number | null; deltaPct: number | null }
   avgSolveTime: { valueMs: number | null; deltaMs: number | null }
 }
 
-export type DashboardTrainingItem = {
+export interface DashboardTrainingItem {
   id: number
   scheduleName: string
   status: TrainingStatus
   runCount: number
 }
 
-export type DashboardRunSlot = {
+export interface DashboardRunSlot {
   runIndex: number
   selectable: boolean
   runId: number | null
   status: RunStatus | null
 }
 
-export type DashboardRunAccuracy = {
+export interface DashboardRunAccuracy {
   runIndex: number
   accuracyPct: number | null
   inProgress: boolean
   completed: boolean
 }
 
-export type DashboardData = {
+export interface DashboardData {
   selectedTrainingId: number | null
   selectedRunIndex: number | null
   trainings: DashboardTrainingItem[]
@@ -1123,21 +1123,21 @@ export type DashboardData = {
   leaderboard: LeaderboardRun[]
 }
 
-export type LichessTacticsThemeDetail = {
+export interface LichessTacticsThemeDetail {
   name: string
   displayName: string
   description: string
   count: number
 }
 
-export type ScrapedPositionalDifficulty = {
+export interface ScrapedPositionalDifficulty {
   value: number
   label: string
   minRating: number | null
   maxRating: number | null
 }
 
-export type ScrapedPositionalPuzzle = {
+export interface ScrapedPositionalPuzzle {
   internalId: number
   analysisUrl: string
   ratingDisplay: string | null
@@ -1146,7 +1146,7 @@ export type ScrapedPositionalPuzzle = {
   opening: { name: string; displayName: string; eco: string } | null
 }
 
-export type ScrapedPositionalPage = {
+export interface ScrapedPositionalPage {
   puzzles: ScrapedPositionalPuzzle[]
   page: number
   pageSize: number
@@ -1154,7 +1154,7 @@ export type ScrapedPositionalPage = {
   total: number
 }
 
-export type ScrapedPositionalDifficultyDetail = {
+export interface ScrapedPositionalDifficultyDetail {
   value: number
   label: string
   description: string
@@ -1163,21 +1163,21 @@ export type ScrapedPositionalDifficultyDetail = {
   count: number
 }
 
-export type ScrapedPositionalThemeDetail = {
+export interface ScrapedPositionalThemeDetail {
   name: string
   displayName: string
   description: string
   count: number
 }
 
-export type ScrapedPositionalSourceRunMetadata = {
+export interface ScrapedPositionalSourceRunMetadata {
   totalPositionalAfterRun: number
   difficultyCounts: ScrapedPositionalDifficultyDetail[]
   themes: ScrapedPositionalThemeDetail[]
   generatedAt: string
 }
 
-export type LichessTacticsSourceRunMetadata = {
+export interface LichessTacticsSourceRunMetadata {
   latestSourceImportRunId: number
   importedCount: number
   totalTacticsAfterRun: number
@@ -1403,7 +1403,7 @@ export const api = {
   leaderboard: {
     getRuns: (opts?: { scheduleId?: number; trainingId?: number; runIndex?: number }): Promise<LeaderboardRun[]> => {
       const p = new URLSearchParams({ pageSize: '100' })
-      if (opts?.trainingId !== undefined && opts?.runIndex !== undefined) {
+      if (opts?.trainingId !== undefined && opts.runIndex !== undefined) {
         p.set('trainingId', String(opts.trainingId))
         p.set('runIndex', String(opts.runIndex))
       } else if (opts?.scheduleId !== undefined) {

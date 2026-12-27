@@ -6,8 +6,8 @@ export const SOURCE_NAMES: Record<TrainingItemSource, string> = {
   DECOY: 'Decoys',
 }
 
-export const SOURCE_ROUTES: Record<TrainingItemSource, string> = {
+export const SOURCE_ROUTES = {
   LICHESS_TACTIC: '/app/sources/lichess-tactics',
   SCRAPED_POSITIONAL: '/app/sources/scraped-positional-puzzles',
   DECOY: '/app/sources/decoys',
-}
+} as const satisfies Record<TrainingItemSource, string>

@@ -10,10 +10,10 @@ export const ALL_SOURCE_TYPES = ["LICHESS_TACTIC", "SCRAPED_POSITIONAL", "DECOY"
 export type KnownSource = (typeof ALL_SOURCE_TYPES)[number];
 export const ORDERED_SOURCES: KnownSource[] = ["LICHESS_TACTIC", "SCRAPED_POSITIONAL", "DECOY"];
 
-export type SourceCompositionValue = {
+export interface SourceCompositionValue {
   sources: SourceEntry[];
   subsetRefs: SubsetRefEntry[];
-};
+}
 
 type AnySourceConfig =
   | LichessTacticSourceConfig
@@ -35,9 +35,11 @@ export function addSource(
 ): SourceCompositionValue {
   const activeNames = current.sources.map((e) => e.source);
   const newEntry = { source, percentage: 0, config } as SourceEntry;
-  const ordered = ORDERED_SOURCES.filter((s) => [...activeNames, source].includes(s)).map((s) =>
-    s === source ? newEntry : current.sources.find((e) => e.source === s)!,
-  );
+  const ordered = ORDERED_SOURCES.flatMap((s) => {
+    if (s === source) return [newEntry];
+    if (!activeNames.includes(s)) return [];
+    return current.sources.filter((e) => e.source === s).slice(0, 1);
+  });
   const combined = [...ordered, ...current.subsetRefs];
   const equalized = equalSplitAll(combined);
   const nSrc = ordered.length;
@@ -92,21 +94,21 @@ export function removeSubsetRef(
 
 export function clearSubsetRefs(current: SourceCompositionValue): SourceCompositionValue {
   return {
-    sources: equalSplitAll(current.sources) as SourceEntry[],
+    sources: equalSplitAll(current.sources),
     subsetRefs: [],
   };
 }
 
 export function applySplit(
   current: SourceCompositionValue,
-  newSegments: Array<{ key: string; percentage: number }>,
+  newSegments: { key: string; percentage: number }[],
 ): SourceCompositionValue {
   const pctMap = new Map(newSegments.map((s) => [s.key, s.percentage]));
   return {
     sources: current.sources.map((e) => ({
       ...e,
       percentage: pctMap.get(e.source) ?? e.percentage,
-    })) as SourceEntry[],
+    })),
     subsetRefs: current.subsetRefs.map((r) => ({
       ...r,
       percentage: pctMap.get(`ref:${r.subsetId}`) ?? r.percentage,

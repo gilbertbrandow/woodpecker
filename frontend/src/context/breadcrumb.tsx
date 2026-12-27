@@ -1,9 +1,10 @@
-import * as React from 'react'
-import { createContext, useContext, useState, useCallback } from 'react'
+import type * as React from 'react'
+import { createContext, useContext, useState, useCallback, useMemo } from 'react'
+import { noop } from '../lib/noop'
 
-export type BreadcrumbParent = { label: string; to: string }
+export interface BreadcrumbParent { label: string; to: string }
 
-type BreadcrumbContextValue = {
+interface BreadcrumbContextValue {
   title: string | null
   concept: string | null
   dynamicParents: BreadcrumbParent[]
@@ -14,7 +15,7 @@ const BreadcrumbContext = createContext<BreadcrumbContextValue>({
   title: null,
   concept: null,
   dynamicParents: [],
-  setTitle: () => {},
+  setTitle: noop,
 })
 
 export function BreadcrumbProvider({ children }: { children: React.ReactNode }): React.ReactElement {
@@ -28,8 +29,10 @@ export function BreadcrumbProvider({ children }: { children: React.ReactNode }):
     setConceptState(c ?? null)
   }, [])
 
+  const value = useMemo(() => ({ title, concept, dynamicParents, setTitle }), [title, concept, dynamicParents, setTitle])
+
   return (
-    <BreadcrumbContext.Provider value={{ title, concept, dynamicParents, setTitle }}>
+    <BreadcrumbContext.Provider value={value}>
       {children}
     </BreadcrumbContext.Provider>
   )

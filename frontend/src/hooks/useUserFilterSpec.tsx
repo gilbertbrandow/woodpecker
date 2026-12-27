@@ -35,7 +35,7 @@ export function useUserFilterSpec<K extends string>(urlKey: K, label = 'User'): 
       resolveIds: (ids) => api.users.getByIds(ids.map(Number)),
       getChipLabel: (users) => {
         if (users.length === 0) return ''
-        if (users.length === 1 && user && users[0].id === user.id) return 'me'
+        if (users.length === 1 && users[0].id === user?.id) return 'me'
         if (users.length === 1) return users[0].displayName
         return `${users.length} users`
       },
@@ -51,6 +51,7 @@ export function useUserFilterSpec<K extends string>(urlKey: K, label = 'User'): 
               <UserAvatar key={u.id} user={u} className="h-4 w-4" />
             ))}
             {Array.from({ length: skeletonCount }).map((_, i) => (
+              // eslint-disable-next-line react/no-array-index-key -- interchangeable loading placeholders with no identity
               <span key={`p${i}`} className="inline-block h-4 w-4 animate-pulse rounded-full bg-muted" />
             ))}
             {overflow > 0 && (

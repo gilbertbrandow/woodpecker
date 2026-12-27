@@ -1,10 +1,10 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { flushSync } from 'react-dom'
 import * as Sentry from '@sentry/react'
 import { api, type AuthUser, type OnboardingState, type WaitlistedState } from '../lib/api'
 import { usePresencePing } from '../hooks/usePresencePing'
 
-export type AuthContextValue = {
+export interface AuthContextValue {
   user: AuthUser | null
   onboarding: OnboardingState | null
   waitlisted: WaitlistedState | null
@@ -36,7 +36,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           Sentry.setUser({ id: state.id })
         } else if (state.status === 'onboarding') {
           setOnboarding(state)
-        } else if (state.status === 'waitlisted') {
+        } else {
           setWaitlisted(state)
         }
       })
@@ -45,10 +45,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setOnboarding(null)
         setWaitlisted(null)
       })
-      .finally(() => setLoading(false))
+      .finally(() => { setLoading(false); })
   }, [])
 
-  const logout = async (): Promise<void> => {
+  const logout = useCallback(async (): Promise<void> => {
     await api.auth.logout()
     Sentry.setUser(null)
     flushSync(() => {
@@ -56,21 +56,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setOnboarding(null)
       setWaitlisted(null)
     })
-  }
+  }, [])
 
-  const updateUser = (updated: AuthUser): void => {
+  const updateUser = useCallback((updated: AuthUser): void => {
     setUser(updated)
     Sentry.setUser({ id: updated.id })
     setOnboarding(null)
     setWaitlisted(null)
-  }
+  }, [])
 
-  const handleSetWaitlisted = (state: WaitlistedState): void => {
-    setWaitlisted(state)
-  }
+  const value = useMemo<AuthContextValue>(
+    () => ({ user, onboarding, waitlisted, loading, logout, updateUser, setWaitlisted }),
+    [user, onboarding, waitlisted, loading, logout, updateUser],
+  )
 
   return (
-    <AuthContext.Provider value={{ user, onboarding, waitlisted, loading, logout, updateUser, setWaitlisted: handleSetWaitlisted }}>
+    <AuthContext.Provider value={value}>
       {user && <PresencePing />}
       {children}
     </AuthContext.Provider>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, type Subset } from '../lib/api'
+import { ignoreHandledError } from '../lib/noop'
 
 const ALL_LOCKED = 1000
 
@@ -14,7 +15,7 @@ export function useLockedSubsets(): { subsets: Subset[]; loading: boolean } {
       .then((r) => {
         if (!cancelled) setSubsets(r.items)
       })
-      .catch(() => {})
+      .catch(ignoreHandledError)
       .finally(() => {
         if (!cancelled) setLoading(false)
       })

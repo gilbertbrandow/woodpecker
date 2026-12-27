@@ -10,8 +10,8 @@ export function useActiveRun(): { data: ActiveRun | null; loading: boolean } {
     api.runs
       .getActive()
       .then(setData)
-      .catch(() => setData(null))
-      .finally(() => setLoading(false))
+      .catch(() => { setData(null); })
+      .finally(() => { setLoading(false); })
   }, [])
 
   return { data, loading }

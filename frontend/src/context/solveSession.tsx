@@ -5,7 +5,7 @@ const PRESERVE_ON_UNMOUNT_KEY = 'woodpecker.solve-session.preserve-unmount'
 
 export type SessionAttemptStatus = 'ongoing' | 'solved' | 'failed'
 
-export type SessionAttemptHistoryItem = {
+export interface SessionAttemptHistoryItem {
   attemptId: number
   runTrainingItemId: number
   puzzlePosition: number
@@ -14,11 +14,11 @@ export type SessionAttemptHistoryItem = {
   finishedAt?: number
 }
 
-type SolveSessionState = {
+interface SolveSessionState {
   attemptHistory: SessionAttemptHistoryItem[]
 }
 
-type RegisterAttemptStartInput = {
+interface RegisterAttemptStartInput {
   attemptId: number
   runTrainingItemId: number
   puzzlePosition: number
@@ -29,7 +29,7 @@ type SolveSessionAction =
   | { type: 'markAttemptResolved'; payload: { attemptId: number; status: 'solved' | 'failed' } }
   | { type: 'clearSession' }
 
-type SolveSessionContextValue = {
+interface SolveSessionContextValue {
   attemptHistory: SessionAttemptHistoryItem[]
   registerAttemptStart: (item: RegisterAttemptStartInput) => void
   markAttemptResolved: (attemptId: number, status: 'solved' | 'failed') => void

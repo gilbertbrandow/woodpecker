@@ -1,14 +1,14 @@
 export const DEFAULT_BOARD_THEME_ID = 'green'
 export const DEFAULT_PIECE_SET_ID = 'cburnett'
 
-export type BoardTheme = {
+export interface BoardTheme {
   id: string
   label: string
   url: string
   thumbnailUrl: string | null
 }
 
-export type PieceSet = {
+export interface PieceSet {
   id: string
   label: string
   pieces: Record<string, string>
@@ -31,26 +31,26 @@ function isMainBoardFile(filename: string): boolean {
 }
 
 // Import all board images and thumbnails eagerly so Vite bundles and hashes them.
-const boardMainGlob = import.meta.glob('../assets/board/*.{png,jpg,jpeg}', {
+const boardMainGlob = import.meta.glob<string>('../assets/board/*.{png,jpg,jpeg}', {
   eager: true,
   import: 'default',
-}) as Record<string, string>
+})
 
-const boardThumbGlob = import.meta.glob('../assets/board/*.thumbnail.{png,jpg,jpeg}', {
+const boardThumbGlob = import.meta.glob<string>('../assets/board/*.thumbnail.{png,jpg,jpeg}', {
   eager: true,
   import: 'default',
-}) as Record<string, string>
+})
 
 // Import all piece SVGs eagerly.
-const pieceGlob = import.meta.glob('../assets/piece/**/*.svg', {
+const pieceGlob = import.meta.glob<string>('../assets/piece/**/*.svg', {
   eager: true,
   import: 'default',
-}) as Record<string, string>
+})
 
 function buildBoardThemes(): BoardTheme[] {
   const thumbByName = new Map<string, string>()
   for (const [path, url] of Object.entries(boardThumbGlob)) {
-    const filename = path.split('/').pop()!
+    const filename = path.slice(path.lastIndexOf('/') + 1)
     // filename like "green.thumbnail.png" → id "green"
     const id = filename.split('.')[0]
     thumbByName.set(id, url)
@@ -58,7 +58,7 @@ function buildBoardThemes(): BoardTheme[] {
 
   const themes: BoardTheme[] = []
   for (const [path, url] of Object.entries(boardMainGlob)) {
-    const filename = path.split('/').pop()!
+    const filename = path.slice(path.lastIndexOf('/') + 1)
     if (!isMainBoardFile(filename)) continue
     const dotIdx = filename.lastIndexOf('.')
     const id = filename.slice(0, dotIdx)
@@ -80,8 +80,9 @@ function buildPieceSets(): PieceSet[] {
     const parts = path.split('/')
     const setName = parts[parts.length - 2]
     const pieceName = parts[parts.length - 1].replace('.svg', '')
-    if (!bySet.has(setName)) bySet.set(setName, {})
-    bySet.get(setName)![pieceName] = url
+    const pieces = bySet.get(setName) ?? {}
+    pieces[pieceName] = url
+    bySet.set(setName, pieces)
   }
 
   const sets: PieceSet[] = []
@@ -91,7 +92,7 @@ function buildPieceSets(): PieceSet[] {
       id,
       label: humanize(id),
       pieces,
-      knightPreviewUrl: pieces['wN'],
+      knightPreviewUrl: pieces.wN,
     })
   }
 
