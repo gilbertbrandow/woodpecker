@@ -1,7 +1,6 @@
 import os
 from datetime import UTC, datetime
 
-import requests as http
 import sqlalchemy as sa
 from flask import Blueprint, Response, jsonify, request
 
@@ -9,8 +8,8 @@ from app.decorators import admin_required
 from app.exceptions import ConflictError, NotFoundError
 from app.extensions import db
 from app.models.user import User, WaitlistEntry, WhitelistEntry
+from app.services import lichess_client, waitlist_service, whitelist_service
 from app.services import user as user_svc
-from app.services import waitlist_service, whitelist_service
 from app.table_contract import TableQuery
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
@@ -127,15 +126,4 @@ def lichess_player_search() -> tuple[Response, int] | Response:
     if len(term) < 2:
         return jsonify({"result": []})
 
-    try:
-        resp = http.get(
-            "https://lichess.org/api/player/autocomplete",
-            params={"term": term, "object": "true"},
-            timeout=5,
-        )
-        if not resp.ok:
-            return jsonify({"result": []})
-        data = resp.json()
-        return jsonify({"result": data.get("result", [])})
-    except http.exceptions.RequestException:
-        return jsonify({"result": []})
+    return jsonify({"result": lichess_client.autocomplete_players(term)})

@@ -11,6 +11,7 @@ All user-facing errors must be raised as `AppError` subclasses from `app/excepti
 | `ConflictError` | 409 | The action conflicts with current resource state |
 | `ForbiddenError` | 403 | The authenticated user lacks permission |
 | `UnsupportedParameterError` | 400 | A table request uses a parameter its TableContract does not declare (raised by `TableQuery`) |
+| `LichessUnavailableError` | 502 | Lichess cannot be reached or answers with an error or malformed body (raised by `lichess_client`) |
 
 Both `title` and `detail` are required — no optional fields. `title` is the short label shown in the toast; `detail` is the user-facing sentence explaining what went wrong. Both are shown verbatim in the frontend.
 
@@ -95,3 +96,7 @@ def list_things() -> Response:
 ## Services own errors, routes own HTTP
 
 Business logic and all raises live in `backend/app/services/`. Route handlers only parse the request, call a service, and return JSON. A route handler that raises an `AppError` directly is a code smell.
+
+## Lichess API
+
+All calls to Lichess go through `app/services/lichess_client.py`, a thin wrapper over `requests` that owns the base URL, the `User-Agent`, bearer-token auth, timeouts and error mapping. Routes and other services never import `requests` for Lichess. Failures surface as `LichessUnavailableError`; patch the client's functions (e.g. `app.services.lichess_client.get_account`) in tests.

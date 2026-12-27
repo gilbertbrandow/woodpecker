@@ -4,18 +4,15 @@ import os
 import urllib.parse
 from datetime import UTC, datetime
 
-import berserk
-import requests as http
 import sqlalchemy as sa
 
 from app.exceptions import NotFoundError
 from app.extensions import db
 from app.models.user import User, WaitlistEntry
-from app.services import whitelist_service
+from app.services import lichess_client, whitelist_service
 
 LICHESS_CLIENT_ID = os.environ.get("LICHESS_CLIENT_ID", "woodpecker")
 LICHESS_OAUTH_URL = "https://lichess.org/oauth"
-LICHESS_TOKEN_URL = "https://lichess.org/api/token"
 
 
 def generate_pkce_pair() -> tuple[str, str]:
@@ -38,16 +35,7 @@ def build_lichess_auth_url(challenge: str, redirect_uri: str) -> str:
 
 
 def exchange_code_for_token(code: str, verifier: str, redirect_uri: str) -> str | None:
-    response = http.post(LICHESS_TOKEN_URL, json={
-        "grant_type": "authorization_code",
-        "redirect_uri": redirect_uri,
-        "client_id": LICHESS_CLIENT_ID,
-        "code": code,
-        "code_verifier": verifier,
-    })
-    if not response.ok:
-        return None
-    return response.json().get("access_token")
+    return lichess_client.exchange_code_for_token(code, verifier, redirect_uri, LICHESS_CLIENT_ID)
 
 
 def _get_max_users() -> int:
@@ -64,25 +52,11 @@ def decide_access(active_count: int, max_users: int, in_whitelist: bool) -> str:
     return "waitlisted"
 
 
-def _extract_country_code(account: berserk.types.AccountInformation) -> str | None:
-    from app.services.flags import is_valid_flag
-    profile = account.get("profile")
-    if not isinstance(profile, dict):
-        return None
-    raw = profile.get("flag") or profile.get("country")
-    if not raw or not isinstance(raw, str):
-        return None
-    return raw if is_valid_flag(raw) else None
-
-
 def get_or_create_user(access_token: str) -> dict[str, object]:
-    lichess_session = berserk.TokenSession(access_token)
-    client = berserk.Client(session=lichess_session)
-    account = client.account.get()
-    lichess_username: str = account["username"]
-    raw_avatar = account.get("avatar")
-    avatar_url: str | None = str(raw_avatar) if raw_avatar is not None else None
-    country_code = _extract_country_code(account)
+    account = lichess_client.get_account(access_token)
+    lichess_username = account["username"]
+    avatar_url = account.get("avatar")
+    country_code = lichess_client.profile_country_code(account.get("profile"))
 
     existing = db.session.execute(
         db.select(User).filter_by(lichess_username=lichess_username)
