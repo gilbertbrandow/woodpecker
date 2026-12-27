@@ -5,6 +5,9 @@ on:
     branches:
       - dependabot/npm_and_yarn/**
 
+permissions:
+  contents: read
+
 jobs:
   fix-lockfile:
     name: Regenerate package-lock.json
@@ -17,6 +20,7 @@ jobs:
         with:
           ref: ${{ github.ref }}
           token: ${{ secrets.GITHUB_TOKEN }}
+          persist-credentials: true # zizmor: ignore[artipacked] the last step pushes the regenerated lockfile with this checkout's token
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

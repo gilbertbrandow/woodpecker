@@ -8,17 +8,20 @@ on:
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
-permissions:
-  id-token: write
-  contents: write
-  pull-requests: write
+permissions: {}
 
 jobs:
   cost-report:
     name: Update AWS cost table
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
@@ -35,7 +38,7 @@ jobs:
 
       - name: Get previous month
         id: date
-        run: echo "month=$(date -d '1 month ago' '+%B %Y')" >> $GITHUB_OUTPUT
+        run: echo "month=$(date -d '1 month ago' '+%B %Y')" >> "$GITHUB_OUTPUT"
 
       - name: Run cost report
         run: python deploy/scripts/aws-cost-report.py deploy/README.md
