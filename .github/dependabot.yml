@@ -1,9 +1,11 @@
 version: 2
 updates:
-  - package-ecosystem: npm # zizmor: ignore[dependabot-cooldown] the 7-day cooldown and its check land in #540
+  - package-ecosystem: npm
     directory: /frontend
     schedule:
       interval: daily
+    cooldown:
+      default-days: 7
     labels:
       - dependencies
       - frontend
@@ -21,10 +23,12 @@ updates:
         patterns:
           - "*"
 
-  - package-ecosystem: uv # zizmor: ignore[dependabot-cooldown] the 7-day cooldown and its check land in #540
+  - package-ecosystem: uv
     directory: /backend
     schedule:
       interval: daily
+    cooldown:
+      default-days: 7
     labels:
       - dependencies
       - backend
@@ -38,10 +42,12 @@ updates:
         patterns:
           - "*"
 
-  - package-ecosystem: docker # zizmor: ignore[dependabot-cooldown] the 7-day cooldown and its check land in #540
+  - package-ecosystem: docker
     directory: /backend
     schedule:
       interval: daily
+    cooldown:
+      default-days: 7
     labels:
       - dependencies
       - backend
@@ -50,10 +56,12 @@ updates:
         patterns:
           - "*"
 
-  - package-ecosystem: docker # zizmor: ignore[dependabot-cooldown] the 7-day cooldown and its check land in #540
+  - package-ecosystem: docker
     directory: /frontend
     schedule:
       interval: daily
+    cooldown:
+      default-days: 7
     labels:
       - dependencies
     groups:
@@ -61,10 +69,12 @@ updates:
         patterns:
           - "*"
 
-  - package-ecosystem: uv # zizmor: ignore[dependabot-cooldown] the 7-day cooldown and its check land in #540
+  - package-ecosystem: uv
     directory: /deploy/backup
     schedule:
       interval: daily
+    cooldown:
+      default-days: 7
     labels:
       - dependencies
       - backend
@@ -77,10 +87,12 @@ updates:
         patterns:
           - "*"
 
-  - package-ecosystem: docker # zizmor: ignore[dependabot-cooldown] the 7-day cooldown and its check land in #540
+  - package-ecosystem: docker
     directory: /deploy/backup
     schedule:
       interval: daily
+    cooldown:
+      default-days: 7
     labels:
       - dependencies
       - backend
@@ -89,10 +101,12 @@ updates:
         patterns:
           - "*"
 
-  - package-ecosystem: docker # zizmor: ignore[dependabot-cooldown] the 7-day cooldown and its check land in #540
+  - package-ecosystem: docker
     directory: /deploy/nginx
     schedule:
       interval: daily
+    cooldown:
+      default-days: 7
     labels:
       - dependencies
     groups:
@@ -100,10 +114,12 @@ updates:
         patterns:
           - "*"
 
-  - package-ecosystem: github-actions # zizmor: ignore[dependabot-cooldown] the 7-day cooldown and its check land in #540
+  - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: daily
+    cooldown:
+      default-days: 7
     labels:
       - dependencies
       - github-actions
