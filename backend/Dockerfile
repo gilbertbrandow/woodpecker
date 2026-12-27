@@ -1,7 +1,7 @@
-FROM ghcr.io/astral-sh/uv:0.14.0 AS uv
+FROM ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f AS uv
 
 
-FROM python:3.15-slim AS builder
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a AS builder
 COPY --from=uv /uv /usr/local/bin/uv
 ENV UV_LOCKED=1 \
     UV_COMPILE_BYTECODE=1 \
@@ -30,7 +30,7 @@ EXPOSE 8000
 CMD ["flask", "--app", "app", "run", "--host=0.0.0.0", "--port=8000", "--debug"]
 
 
-FROM python:3.15-slim AS prod
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a AS prod
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -48,4 +48,6 @@ COPY app /app/app
 COPY migrations /app/migrations
 USER 10001:10001
 EXPOSE 8000
-CMD ["gunicorn", "-b", "0.0.0.0:8000", "app:create_app()", "--workers", "1", "--threads", "4", "--timeout", "60"]
+HEALTHCHECK --interval=5s --timeout=3s --start-period=30s --retries=3 \
+  CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+CMD ["gunicorn", "-b", "0.0.0.0:8000", "app:create_app()", "--workers", "1", "--threads", "4", "--timeout", "60", "--worker-tmp-dir", "/dev/shm"]
