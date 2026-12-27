@@ -59,7 +59,7 @@ def get_or_create_user(access_token: str) -> dict[str, object]:
     country_code = lichess_client.profile_country_code(account.get("profile"))
 
     existing = db.session.execute(
-        db.select(User).filter_by(lichess_username=lichess_username)
+        sa.select(User).filter_by(lichess_username=lichess_username)
     ).scalar_one_or_none()
 
     if existing:
@@ -89,7 +89,7 @@ def get_or_create_user(access_token: str) -> dict[str, object]:
 
 def _upsert_waitlist(lichess_username: str) -> None:
     existing = db.session.execute(
-        db.select(WaitlistEntry).filter_by(lichess_username=lichess_username)
+        sa.select(WaitlistEntry).filter_by(lichess_username=lichess_username)
     ).scalar_one_or_none()
 
     if existing:
@@ -109,7 +109,7 @@ def _upsert_waitlist(lichess_username: str) -> None:
 def create_user_from_onboarding(lichess_username: str, display_name: str, avatar_url: str | None) -> User:
     now = datetime.now(UTC)
     waitlist_entry = db.session.execute(
-        db.select(WaitlistEntry).where(
+        sa.select(WaitlistEntry).where(
             sa.func.lower(WaitlistEntry.lichess_username) == lichess_username.lower()
         )
     ).scalar_one_or_none()
@@ -130,7 +130,7 @@ def create_user_from_onboarding(lichess_username: str, display_name: str, avatar
 
 def update_waitlist_email(lichess_username: str, email: str) -> WaitlistEntry:
     entry = db.session.execute(
-        db.select(WaitlistEntry).filter_by(lichess_username=lichess_username)
+        sa.select(WaitlistEntry).filter_by(lichess_username=lichess_username)
     ).scalar_one_or_none()
 
     if not entry:
@@ -152,6 +152,6 @@ def is_access_approved(lichess_username: str) -> bool:
 
 def get_waitlist_email(lichess_username: str) -> str | None:
     entry = db.session.execute(
-        db.select(WaitlistEntry).filter_by(lichess_username=lichess_username)
+        sa.select(WaitlistEntry).filter_by(lichess_username=lichess_username)
     ).scalar_one_or_none()
     return entry.email if entry else None

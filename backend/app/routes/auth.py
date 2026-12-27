@@ -1,5 +1,6 @@
 import os
 
+import sqlalchemy as sa
 from flask import Blueprint, Response, jsonify, redirect, request, session
 from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.wrappers import Response as WerkzeugResponse
@@ -107,7 +108,7 @@ def me() -> tuple[Response, int] | Response:
         })
 
     entry = db.session.execute(
-        db.select(WaitlistEntry).filter_by(lichess_username=lichess_username, joined_at=None)
+        sa.select(WaitlistEntry).filter_by(lichess_username=lichess_username, joined_at=None)
     ).scalar_one_or_none()
     if not entry:
         auth_session.clear()
@@ -123,7 +124,7 @@ def onboarding() -> tuple[Response, int] | Response:
         return jsonify({"error": "no pending onboarding session"}), 401
 
     existing = db.session.execute(
-        db.select(User).filter_by(lichess_username=state["lichess_username"])
+        sa.select(User).filter_by(lichess_username=state["lichess_username"])
     ).scalar_one_or_none()
     if existing:
         auth_session.set_active(existing.id)

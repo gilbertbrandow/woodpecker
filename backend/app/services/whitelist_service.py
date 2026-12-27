@@ -26,7 +26,7 @@ def is_whitelisted(lichess_username: str) -> bool:
     normalized = lichess_username.lower()
     return (
         db.session.execute(
-            db.select(WhitelistEntry).filter_by(lichess_username=normalized)
+            sa.select(WhitelistEntry).filter_by(lichess_username=normalized)
         ).scalar_one_or_none()
         is not None
     )
@@ -36,7 +36,7 @@ def add(lichess_username: str) -> bool:
     """Add a username to the whitelist. Returns True if added, False if already present."""
     normalized = lichess_username.lower()
     if db.session.execute(
-        db.select(WhitelistEntry).filter_by(lichess_username=normalized)
+        sa.select(WhitelistEntry).filter_by(lichess_username=normalized)
     ).scalar_one_or_none():
         return False
     db.session.add(WhitelistEntry(

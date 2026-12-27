@@ -578,7 +578,7 @@ def _sample_and_insert(
         return 0
 
     existing_max: int | None = db.session.execute(
-        db.select(db.func.max(SubsetTrainingItem.position)).where(
+        sa.select(sa.func.max(SubsetTrainingItem.position)).where(
             SubsetTrainingItem.subset_id == subset_id,
         )
     ).scalar()
@@ -701,7 +701,7 @@ def restore_puzzle(subset_id: int, training_item_id: int, user_id: int) -> None:
 
 def _active_count(subset_id: int) -> int:
     return db.session.execute(
-        db.select(db.func.count()).where(SubsetTrainingItem.subset_id == subset_id)
+        sa.select(sa.func.count()).where(SubsetTrainingItem.subset_id == subset_id)
     ).scalar_one()
 
 
@@ -718,7 +718,7 @@ def discard_puzzle(subset_id: int, training_item_id: int, user_id: int) -> None:
         raise ConflictError("Subset is locked", "This subset has been locked and can no longer be modified.")
 
     row = db.session.execute(
-        db.select(SubsetTrainingItem).where(
+        sa.select(SubsetTrainingItem).where(
             SubsetTrainingItem.subset_id == subset_id,
             SubsetTrainingItem.training_item_id == training_item_id,
         )
@@ -736,7 +736,7 @@ def lock_subset(subset_id: int, user_id: int) -> Subset:
         raise ConflictError("Already locked", "This subset is already locked.")
 
     active_count: int = db.session.execute(
-        db.select(db.func.count()).where(SubsetTrainingItem.subset_id == subset_id)
+        sa.select(sa.func.count()).where(SubsetTrainingItem.subset_id == subset_id)
     ).scalar_one()
     if active_count == 0:
         raise ValidationError("No puzzles", "A subset must have at least one puzzle before it can be locked.")
@@ -757,7 +757,7 @@ def list_active_puzzles(
     _get_viewable_subset(subset_id, user_id)
 
     total: int = db.session.execute(
-        db.select(db.func.count()).where(SubsetTrainingItem.subset_id == subset_id)
+        sa.select(sa.func.count()).where(SubsetTrainingItem.subset_id == subset_id)
     ).scalar_one()
 
     total_pages = max(1, (total + PAGE_SIZE - 1) // PAGE_SIZE)
