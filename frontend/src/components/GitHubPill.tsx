@@ -1,4 +1,4 @@
-import * as React from 'react'
+import type * as React from 'react'
 
 const GITHUB_URL = 'https://github.com/gilbertbrandow/woodpecker'
 

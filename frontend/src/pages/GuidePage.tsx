@@ -1,15 +1,15 @@
 import { PageWrapper } from '../components/PageWrapper'
 import { UserAvatar } from '../components/UserAvatar'
-import * as React from 'react'
+import type * as React from 'react'
 import { CONCEPT_ICONS } from '../lib/icons'
 
-type FlowStep = {
+interface FlowStep {
   icon: React.ComponentType<{ className?: string }>
   label: string
   detail: string
 }
 
-type Flow = {
+interface Flow {
   displayName: string
   avatarUrl: string
   isPresent: boolean
@@ -57,7 +57,7 @@ const FLOWS: Flow[] = [
   },
 ]
 
-type Concept = {
+interface Concept {
   icon: React.ComponentType<{ className?: string }>
   title: string
   description: string
@@ -138,7 +138,7 @@ export function GuidePage(): React.ReactElement {
               </div>
               <div className="flex flex-col">
                 {flow.steps.map((step, i) => (
-                  <div key={step.label + i} className="flex gap-3">
+                  <div key={`${step.label}|${step.detail}`} className="flex gap-3">
                     <div className="flex flex-col items-center">
                       <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-muted">
                         <step.icon className="h-3.5 w-3.5 text-foreground" />

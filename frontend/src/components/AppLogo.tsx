@@ -1,9 +1,9 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { Link } from '@tanstack/react-router'
 import woodpeckerLogo from '../assets/woodpecker.svg'
 import { cn } from '../lib/utils'
 
-type Props = {
+interface Props {
   iconClassName?: string
   textClassName?: string
 }

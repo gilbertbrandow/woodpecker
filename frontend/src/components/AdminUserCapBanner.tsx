@@ -1,13 +1,14 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { useState, useEffect } from 'react'
 import { api, type AdminStats } from '../lib/api'
 import { cn } from '../lib/utils'
+import { ignoreHandledError } from '../lib/noop'
 
 export function AdminUserCapBanner(): React.ReactElement | null {
   const [stats, setStats] = useState<AdminStats | null>(null)
 
   useEffect(() => {
-    api.admin.stats().then(setStats).catch(() => {})
+    api.admin.stats().then(setStats).catch(ignoreHandledError)
   }, [])
 
   if (!stats) return null
@@ -35,6 +36,7 @@ export function AdminUserCapBanner(): React.ReactElement | null {
       <div className="h-1.5 overflow-hidden rounded-full bg-foreground/15">
         <div
           className={cn('h-full rounded-full transition-all', atCapacity ? 'bg-destructive' : 'bg-primary')}
+          // eslint-disable-next-line react/forbid-dom-props -- bar width is the live usage percentage
           style={{ width: `${pct}%` }}
         />
       </div>

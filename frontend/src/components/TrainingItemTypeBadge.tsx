@@ -1,4 +1,4 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { Zap, Compass } from 'lucide-react'
 
 export function ScarecrowIcon({ className }: { className?: string }): React.ReactElement {
@@ -14,7 +14,7 @@ export function ScarecrowIcon({ className }: { className?: string }): React.Reac
   )
 }
 import { cn } from '../lib/utils'
-import { type TrainingItemSource } from '../lib/api'
+import type { TrainingItemSource } from '../lib/api'
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip'
 
 export type TrainingItemType = 'tactic' | 'positional' | 'decoy'
@@ -25,7 +25,7 @@ const SOURCE_TO_TYPE: Record<TrainingItemSource, TrainingItemType> = {
   DECOY: 'decoy',
 }
 
-type BadgeConfig = {
+interface BadgeConfig {
   label: string
   tooltip: string
   className: string
@@ -53,7 +53,7 @@ const BADGE_CONFIG: Record<TrainingItemType, BadgeConfig> = {
   },
 }
 
-type TrainingItemTypeBadgeProps = {
+interface TrainingItemTypeBadgeProps {
   source?: TrainingItemSource
   itemType?: TrainingItemType
   className?: string
@@ -64,7 +64,6 @@ export function TrainingItemTypeBadge({ source, itemType, className }: TrainingI
   if (!resolvedType) return null
 
   const config = BADGE_CONFIG[resolvedType]
-  if (!config) return null
   return (
     <Tooltip>
       <TooltipTrigger asChild>

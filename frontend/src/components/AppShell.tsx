@@ -28,10 +28,9 @@ import {
 function AppBreadcrumb(): React.ReactElement | null {
   const matches = useMatches()
   const { title, concept, dynamicParents } = useBreadcrumbContext()
-  const LeafIcon = concept ? CONCEPT_ICONS[concept as keyof typeof CONCEPT_ICONS] ?? null : null
+  const LeafIcon = concept !== null && Object.hasOwn(CONCEPT_ICONS, concept) ? CONCEPT_ICONS[concept as keyof typeof CONCEPT_ICONS] : null
 
-  const crumbList = matches.map((m) => m.staticData?.crumb).filter(Boolean)
-  const crumb = crumbList[crumbList.length - 1]
+  const crumb = matches.map((m) => m.staticData.crumb).filter(Boolean).at(-1)
   if (!crumb) return null
 
   const leafLabel = crumb.leaf ?? title ?? '…'
@@ -43,8 +42,8 @@ function AppBreadcrumb(): React.ReactElement | null {
         <BreadcrumbItem>
           <span className="text-muted-foreground text-sm">{crumb.group}</span>
         </BreadcrumbItem>
-        {allParents.map((parent, i) => (
-          <React.Fragment key={i}>
+        {allParents.map((parent) => (
+          <React.Fragment key={parent.to}>
             <BreadcrumbSeparator />
             <BreadcrumbItem>
               <BreadcrumbLink asChild>
@@ -123,7 +122,7 @@ export function AppShell(): React.ReactElement {
 
   return (
     <BreadcrumbProvider>
-      <SidebarProvider defaultOpen={true}>
+      <SidebarProvider defaultOpen>
         <AppSidebar activeRun={activeRun} />
         <SidebarInset className="h-dvh overflow-hidden">
           <AppShellHeader activeRun={activeRun} />

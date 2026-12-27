@@ -1,7 +1,7 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { cn } from '../lib/utils'
 import {
-  AVATAR_COLOR_VALUES,
+  AVATAR_COLOR_BG_CLASSES,
   AVATAR_PIECE_URLS,
   resolveAvatarDefaults,
   type AvatarPiece,
@@ -10,18 +10,18 @@ import {
 } from '../lib/avatar'
 import { PIECE_SETS } from '../lib/themes'
 
-type DefaultAvatarProps = {
+interface DefaultAvatarProps {
   username: string
   piece?: AvatarPiece
   color?: AvatarColor
-  style?: AvatarStyle
+  pieceStyle?: AvatarStyle
   className?: string
 }
 
-export function DefaultAvatar({ username, piece, color, style, className }: DefaultAvatarProps): React.ReactElement {
+export function DefaultAvatar({ username, piece, color, pieceStyle, className }: DefaultAvatarProps): React.ReactElement {
   const resolved =
     piece !== undefined && color !== undefined
-      ? { piece, color, style: style ?? 'alpha' as AvatarStyle }
+      ? { piece, color, style: pieceStyle ?? 'alpha' }
       : resolveAvatarDefaults(username)
 
   const pieceKey = `${resolved.piece[0]}${resolved.piece[1].toUpperCase()}`
@@ -30,8 +30,7 @@ export function DefaultAvatar({ username, piece, color, style, className }: Defa
 
   return (
     <div
-      className={cn('shrink-0 rounded-full overflow-hidden flex items-center justify-center', className)}
-      style={{ backgroundColor: AVATAR_COLOR_VALUES[resolved.color] }}
+      className={cn('shrink-0 rounded-full overflow-hidden flex items-center justify-center', AVATAR_COLOR_BG_CLASSES[resolved.color], className)}
       aria-label={`${username}'s avatar`}
       role="img"
     >

@@ -1,5 +1,5 @@
 import { PageWrapper } from '../components/PageWrapper'
-import * as React from 'react'
+import type * as React from 'react'
 import { useEffect, useRef, useCallback } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -9,6 +9,7 @@ import { BOARD_THEMES, PIECE_SETS, resolvePieceSet, resolveBoardTheme } from '..
 import { ThemeToggle } from '../components/ThemeToggle'
 import { Slider } from '../components/ui/slider'
 import { Input } from '../components/ui/input'
+import { ignoreHandledError } from '../lib/noop'
 
 const SOUND_THEMES = [
   { id: 'standard', label: 'Standard' },
@@ -36,18 +37,18 @@ export function SettingsPage(): React.ReactElement | null {
   const handleOpponentDelayChange = useCallback((value: number): void => {
     const clamped = Math.max(0, Math.min(1000, value))
     setLocalOpponentDelay(clamped)
-    if (opponentDelayDebounceRef.current) clearTimeout(opponentDelayDebounceRef.current)
+    if (opponentDelayDebounceRef.current !== null) clearTimeout(opponentDelayDebounceRef.current)
     opponentDelayDebounceRef.current = setTimeout(() => {
-      void api.settings.update({ opponentMoveDelayMs: clamped }).then(updateUser).catch(() => {})
+      void api.settings.update({ opponentMoveDelayMs: clamped }).then(updateUser).catch(ignoreHandledError)
     }, 500)
   }, [updateUser])
 
   const handleAnimationDurationChange = useCallback((value: number): void => {
     const clamped = Math.max(0, Math.min(500, value))
     setLocalAnimationDuration(clamped)
-    if (animationDurationDebounceRef.current) clearTimeout(animationDurationDebounceRef.current)
+    if (animationDurationDebounceRef.current !== null) clearTimeout(animationDurationDebounceRef.current)
     animationDurationDebounceRef.current = setTimeout(() => {
-      void api.settings.update({ animationDurationMs: clamped }).then(updateUser).catch(() => {})
+      void api.settings.update({ animationDurationMs: clamped }).then(updateUser).catch(ignoreHandledError)
     }, 500)
   }, [updateUser])
 
@@ -127,7 +128,7 @@ export function SettingsPage(): React.ReactElement | null {
         <h3 className="text-sm font-semibold mb-3">Board theme</h3>
         <div className="flex flex-wrap gap-2">
           {BOARD_THEMES.map((theme) => {
-            const isActive = resolveBoardTheme(user.boardTheme ?? '').id === theme.id
+            const isActive = resolveBoardTheme(user.boardTheme).id === theme.id
             const previewUrl = theme.thumbnailUrl ?? theme.url
             return (
               <button
@@ -144,14 +145,7 @@ export function SettingsPage(): React.ReactElement | null {
                     : 'rounded p-0.5 ring-offset-background focus:outline-none focus-visible:ring-2 focus-visible:ring-ring hover:ring-1 hover:ring-muted-foreground hover:ring-offset-1 disabled:cursor-wait'
                 }
               >
-                <div
-                  className="w-14 h-10 rounded overflow-hidden"
-                  style={{
-                    backgroundImage: `url("${previewUrl}")`,
-                    backgroundSize: 'cover',
-                    backgroundPosition: 'center',
-                  }}
-                />
+                <img src={previewUrl} alt="" className="block h-10 w-14 rounded object-cover object-center" />
               </button>
             )
           })}
@@ -160,7 +154,7 @@ export function SettingsPage(): React.ReactElement | null {
         <h3 className="text-sm font-semibold mb-3 mt-6">Piece set</h3>
         <div className="flex flex-wrap gap-2">
           {PIECE_SETS.map((set) => {
-            const isActive = resolvePieceSet(user.pieceTheme ?? '').id === set.id
+            const isActive = resolvePieceSet(user.pieceTheme).id === set.id
             return (
               <button
                 key={set.id}
@@ -257,7 +251,7 @@ export function SettingsPage(): React.ReactElement | null {
                 min={0}
                 max={1000}
                 value={localOpponentDelay}
-                onChange={(e) => handleOpponentDelayChange(Number(e.target.value))}
+                onChange={(e) => { handleOpponentDelayChange(Number(e.target.value)); }}
                 className="h-7 w-16 px-2 text-right text-xs"
               />
               <span className="text-xs text-muted-foreground">ms</span>
@@ -269,7 +263,7 @@ export function SettingsPage(): React.ReactElement | null {
             max={1000}
             step={10}
             value={[localOpponentDelay]}
-            onValueChange={([v]) => handleOpponentDelayChange(v)}
+            onValueChange={([v]) => { handleOpponentDelayChange(v); }}
           />
         </div>
 
@@ -282,7 +276,7 @@ export function SettingsPage(): React.ReactElement | null {
                 min={0}
                 max={500}
                 value={localAnimationDuration}
-                onChange={(e) => handleAnimationDurationChange(Number(e.target.value))}
+                onChange={(e) => { handleAnimationDurationChange(Number(e.target.value)); }}
                 className="h-7 w-16 px-2 text-right text-xs"
               />
               <span className="text-xs text-muted-foreground">ms</span>
@@ -294,7 +288,7 @@ export function SettingsPage(): React.ReactElement | null {
             max={500}
             step={10}
             value={[localAnimationDuration]}
-            onValueChange={([v]) => handleAnimationDurationChange(v)}
+            onValueChange={([v]) => { handleAnimationDurationChange(v); }}
           />
         </div>
       </section>

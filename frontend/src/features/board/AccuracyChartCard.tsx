@@ -151,7 +151,7 @@ function AvatarDot({
             username={displayName}
             piece={av.type === 'default' ? av.piece : undefined}
             color={av.type === 'default' ? av.color : undefined}
-            style={av.type === 'default' ? av.style : undefined}
+            pieceStyle={av.type === 'default' ? av.style : undefined}
             className="h-full w-full"
           />
         </div>
@@ -179,7 +179,7 @@ function MiniAvatar({ user, borderColor }: { user: Pick<UserRef, 'avatarUrl' | '
         username={user.displayName}
         piece={av.type === 'default' ? av.piece : undefined}
         color={av.type === 'default' ? av.color : undefined}
-        style={av.type === 'default' ? av.style : undefined}
+        pieceStyle={av.type === 'default' ? av.style : undefined}
         className="h-full w-full"
       />
     </div>

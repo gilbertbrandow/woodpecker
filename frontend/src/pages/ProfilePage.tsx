@@ -1,12 +1,12 @@
 import { PageWrapper } from '../components/PageWrapper'
-import * as React from 'react'
+import type * as React from 'react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { toast } from '../lib/toast'
 import { useAuth } from '../context/auth'
 import { api } from '../lib/api'
 import {
-  AVATAR_PIECES, AVATAR_COLORS, AVATAR_STYLES, AVATAR_COLOR_VALUES,
+  AVATAR_PIECES, AVATAR_COLORS, AVATAR_STYLES, AVATAR_COLOR_BG_CLASSES,
   parseAvatarValue, resolveAvatarDefaults,
   type AvatarPiece, type AvatarColor, type AvatarStyle,
 } from '../lib/avatar'
@@ -22,6 +22,7 @@ import { Command, CommandInput, CommandList, CommandEmpty, CommandItem } from '.
 import { ChevronsUpDown, Check, X } from 'lucide-react'
 import { Tooltip, TooltipTrigger, TooltipContent } from '../components/ui/tooltip'
 import { COUNTRIES, FLAG_URL } from '../lib/countries'
+import { cn } from '../lib/utils'
 
 const PIECE_CHESS_NOTATION: Record<string, string> = {
   bk: 'K',
@@ -53,8 +54,9 @@ export function ProfilePage(): React.ReactElement | null {
     }
   }, [user, loading, navigate])
 
-  useEffect(() => {
-    if (!user) return
+  const [syncedUser, setSyncedUser] = useState<typeof user>(null)
+  if (user && user !== syncedUser) {
+    setSyncedUser(user)
     setDisplayName(user.displayName)
     setSelectedCountryCode(user.countryCode ?? null)
     const avatarVal = parseAvatarValue(user.avatarUrl)
@@ -72,7 +74,7 @@ export function ProfilePage(): React.ReactElement | null {
       setSelectedColor(avatarVal.type === 'default' ? avatarVal.color : defaults.color)
       setSelectedStyle(avatarVal.type === 'default' ? avatarVal.style : defaults.style)
     }
-  }, [user])
+  }
 
   if (loading || !user) return null
 
@@ -132,7 +134,7 @@ export function ProfilePage(): React.ReactElement | null {
         username={user.username}
         piece={selectedPiece}
         color={selectedColor}
-        style={selectedStyle}
+        pieceStyle={selectedStyle}
         className="h-16 w-16 shrink-0"
       />
     )
@@ -169,7 +171,7 @@ export function ProfilePage(): React.ReactElement | null {
               id="display-name"
               type="text"
               value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
+              onChange={(e) => { setDisplayName(e.target.value); }}
               maxLength={32}
               className="h-9"
             />
@@ -238,7 +240,7 @@ export function ProfilePage(): React.ReactElement | null {
         {/* Avatar builder */}
         <div className="mb-8">
           <h3 className="text-sm font-semibold mb-3">Avatar</h3>
-          <Tabs value={mode} onValueChange={(v) => setMode(v as 'build' | 'custom')} className="max-w-sm">
+          <Tabs value={mode} onValueChange={(v) => { setMode(v as 'build' | 'custom'); }} className="max-w-sm">
               <TabsList className="w-full">
                 <TabsTrigger value="build" className="flex-1">Build</TabsTrigger>
                 <TabsTrigger value="custom" className="flex-1">Custom URL</TabsTrigger>
@@ -254,14 +256,14 @@ export function ProfilePage(): React.ReactElement | null {
                         type="button"
                         aria-label={color}
                         aria-pressed={selectedColor === color}
-                        onClick={() => setSelectedColor(color)}
+                        onClick={() => { setSelectedColor(color); }}
                         className={
                           selectedColor === color
                             ? 'rounded-full ring-2 ring-foreground ring-offset-2 ring-offset-background focus:outline-none'
                             : 'rounded-full ring-offset-background focus:outline-none hover:ring-1 hover:ring-muted-foreground hover:ring-offset-1'
                         }
                       >
-                        <div className="h-7 w-7 rounded-full" style={{ backgroundColor: AVATAR_COLOR_VALUES[color] }} />
+                        <div className={cn('h-7 w-7 rounded-full', AVATAR_COLOR_BG_CLASSES[color])} />
                       </button>
                     ))}
                   </div>
@@ -276,7 +278,7 @@ export function ProfilePage(): React.ReactElement | null {
                         type="button"
                         aria-label={s}
                         aria-pressed={selectedStyle === s}
-                        onClick={() => setSelectedStyle(s)}
+                        onClick={() => { setSelectedStyle(s); }}
                         className={
                           selectedStyle === s
                             ? 'rounded p-1 ring-2 ring-foreground ring-offset-2 ring-offset-background focus:outline-none'
@@ -303,7 +305,7 @@ export function ProfilePage(): React.ReactElement | null {
                         type="button"
                         aria-label={p}
                         aria-pressed={selectedPiece === p}
-                        onClick={() => setSelectedPiece(p)}
+                        onClick={() => { setSelectedPiece(p); }}
                         className={
                           selectedPiece === p
                             ? 'rounded ring-2 ring-foreground ring-offset-2 ring-offset-background focus:outline-none'

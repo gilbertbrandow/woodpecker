@@ -1,4 +1,4 @@
-import * as React from 'react'
+import type * as React from 'react'
 import type { ScrapedPositionalDifficulty } from '../lib/api'
 
 const DIFFICULTY_STYLES: Record<number, string> = {
@@ -15,7 +15,7 @@ function ratingRange(d: Pick<ScrapedPositionalDifficulty, 'minRating' | 'maxRati
   return ''
 }
 
-type Props = {
+interface Props {
   difficulty: Pick<ScrapedPositionalDifficulty, 'value' | 'label' | 'minRating' | 'maxRating'>
 }
 

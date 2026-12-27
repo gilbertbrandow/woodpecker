@@ -1,4 +1,4 @@
-type LichessIconProps = {
+interface LichessIconProps {
   className?: string
 }
 

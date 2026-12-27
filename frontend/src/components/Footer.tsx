@@ -1,4 +1,4 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { BookMarked } from 'lucide-react'
 
 const GITHUB_URL = 'https://github.com/gilbertbrandow/woodpecker'
@@ -6,7 +6,7 @@ const BOOK_URL = 'https://www.amazon.se/-/en/Axel-Smith/dp/1784830542'
 const AXEL_SMITH_URL = 'https://en.wikipedia.org/wiki/Axel_Smith_(chess_player)'
 const HANS_TIKKANEN_URL = 'https://sv.wikipedia.org/wiki/Hans_Tikkanen'
 
-type FooterProps = {
+interface FooterProps {
   className?: string
 }
 

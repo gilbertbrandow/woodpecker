@@ -1,4 +1,4 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { useState, useEffect } from 'react'
 import { CheckCircle2 } from 'lucide-react'
 import { toast } from '../lib/toast'
@@ -54,10 +54,10 @@ export function WaitlistPage(): React.ReactElement | null {
     <div className="flex flex-1 flex-col items-center justify-center gap-10 px-4">
       <div className="flex flex-col items-center gap-4 text-center">
         <GitHubPill />
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">You're on the waitlist</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">You&apos;re on the waitlist</h1>
         <p className="max-w-sm text-sm text-muted-foreground">
-          We're limiting access while we get things running smoothly. You've been added to the waitlist.
-          When a spot opens up, you'll need to sign in with the same Lichess account.
+          We&apos;re limiting access while we get things running smoothly. You&apos;ve been added to the waitlist.
+          When a spot opens up, you&apos;ll need to sign in with the same Lichess account.
         </p>
       </div>
 
@@ -77,7 +77,7 @@ export function WaitlistPage(): React.ReactElement | null {
                 Edit
               </button>
             </div>
-            <p className="text-xs text-muted-foreground">We'll notify you at this address when a spot opens up.</p>
+            <p className="text-xs text-muted-foreground">We&apos;ll notify you at this address when a spot opens up.</p>
           </div>
         ) : (
           <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-4">
@@ -89,13 +89,14 @@ export function WaitlistPage(): React.ReactElement | null {
                 id="waitlist-email"
                 type="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => { setEmail(e.target.value); }}
                 placeholder="you@example.com"
+                // eslint-disable-next-line jsx-a11y/no-autofocus -- focus follows the user's switch into edit mode
                 autoFocus={editing}
                 className="h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
               />
               <p className="text-xs text-muted-foreground">
-                Leave your email and we'll let you know when you're in.
+                Leave your email and we&apos;ll let you know when you&apos;re in.
               </p>
             </div>
             <div className="flex gap-2">

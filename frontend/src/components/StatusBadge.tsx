@@ -1,4 +1,4 @@
-import * as React from "react";
+import type * as React from "react";
 import {
   Check,
   CheckCheck,
@@ -42,11 +42,11 @@ type PositionStatus =
 
 export type StatusValue = SubsetStatus | TrainingStatus | PositionStatus;
 
-type StatusConfig = {
+interface StatusConfig {
   label: string;
   className: string;
   icon: React.ReactElement | null;
-};
+}
 
 const STATUS_CONFIG: Record<StatusValue, StatusConfig> = {
   draft: {
@@ -175,10 +175,10 @@ export function trainingStateToStatusValue(state: string): StatusValue {
   }
 }
 
-type StatusBadgeProps = {
+interface StatusBadgeProps {
   status: StatusValue;
   className?: string;
-};
+}
 
 export function StatusBadge({
   status,
@@ -206,10 +206,10 @@ function textClasses(className: string): string {
     .join(" ");
 }
 
-type StatusIconProps = {
+interface StatusIconProps {
   status: StatusValue;
   className?: string;
-};
+}
 
 export function StatusIcon({ status, className }: StatusIconProps): React.ReactElement | null {
   const config = STATUS_CONFIG[status];

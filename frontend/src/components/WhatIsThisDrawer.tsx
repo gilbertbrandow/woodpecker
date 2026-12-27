@@ -1,4 +1,4 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { Info } from 'lucide-react'
 import { Link } from '@tanstack/react-router'
 import { Drawer, DrawerTrigger, DrawerContent } from './ui/drawer'

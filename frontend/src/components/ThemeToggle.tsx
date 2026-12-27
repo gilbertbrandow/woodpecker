@@ -5,7 +5,7 @@ import { Button } from './ui/button'
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme()
 
-  const toggle = () => setTheme(theme === 'dark' ? 'light' : 'dark')
+  const toggle = () => { setTheme(theme === 'dark' ? 'light' : 'dark'); }
 
   return (
     <Button variant="ghost" size="icon-sm" onClick={toggle} aria-label="Toggle theme" className="relative">

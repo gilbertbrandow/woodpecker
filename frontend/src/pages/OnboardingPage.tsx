@@ -1,4 +1,4 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { useState, useEffect } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { useAuth } from '../context/auth'
@@ -6,7 +6,7 @@ import { api } from '../lib/api'
 import { Button } from '../components/ui/button'
 import { GitHubPill } from '../components/GitHubPill'
 
-const DISPLAY_NAME_RE = /^[\w\s\-]+$/u
+const DISPLAY_NAME_RE = /^[\w\s-]+$/u
 
 function validateDisplayName(value: string): string | null {
   const stripped = value.trim()
@@ -77,6 +77,7 @@ export function OnboardingPage(): React.ReactElement | null {
               setValidationError(null)
             }}
             maxLength={32}
+            // eslint-disable-next-line jsx-a11y/no-autofocus -- the field is the page's single task, so focus on arrival is intended
             autoFocus
             className="h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
           />
