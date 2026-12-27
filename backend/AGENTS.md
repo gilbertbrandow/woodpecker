@@ -67,7 +67,6 @@ THINGS_TABLE: TableContract[SqlQuery] = TableContract(
     params={"locked": "bool"},
 )
 
-
 def list_things(tq: TableQuery[SqlQuery]) -> dict[str, object]:
     query = tq.apply(SqlQuery())
     if tq.flag("locked"):
@@ -78,7 +77,6 @@ def list_things(tq: TableQuery[SqlQuery]) -> dict[str, object]:
     ), {**query.params, **tq.paginator.params}).all()
     items, total = tq.paginator.paginate(rows, _row_to_dict)
     return {"items": items, "total": total}
-
 
 # route
 @bp.get("/things")
@@ -114,5 +112,34 @@ All calls to Lichess go through `app/services/lichess_client.py`, a thin wrapper
 - Exact versions, including transitive ones, live in `uv.lock`. Change dependencies with `uv add <pkg>`, `uv add --dev <pkg>` or `uv remove <pkg>`, and commit `pyproject.toml` and `uv.lock` together. Installs use `uv sync --locked`, which fails when the lock is out of date.
 - `make setup` runs `uv sync --locked` into `backend/.venv`; the other Make targets use `.venv/bin/...`.
 - Every runtime dependency must be justified in the PR that adds it. Prefer the standard library or an existing dependency.
-- The Docker image has three stages: `builder` syncs runtime deps into `/opt/venv` with a pinned uv; `dev` adds the dev group (used by `make up` and `make test`, with the source mounted at `/app`); `prod` copies only `/opt/venv`, `app/` and `migrations/` into a fresh `python:3.15-slim`, runs as the non-root `app` user, and starts gunicorn as PID 1. uv, pip and dev tools never reach `prod`.
+- The Docker image has three stages: `builder` syncs runtime deps into `/opt/venv` with a pinned uv; `dev` adds the dev group (used by `make up` and `make test`, with the source mounted at `/app`); `prod` copies only `/opt/venv`, `app/` and `migrations/` into a fresh `python:3.15-slim`, runs as the non-root `app` user with the fixed numeric UID and GID 10001 (`USER 10001:10001`), and starts gunicorn as PID 1. uv, pip and dev tools never reach `prod`.
 - Dependabot updates `pyproject.toml` and `uv.lock` together (`versioning-strategy: increase`), and bumps the uv image through the `FROM ghcr.io/astral-sh/uv:<version> AS uv` line.
+
+## Dependency guardrails
+
+Every check below is a failing PR check, never a scheduled report. `make lint` runs the first four locally and in the "Backend lint" job; the rest run in CI.
+
+- **deptry** (`.venv/bin/deptry app/ migrations/`, configured in `[tool.deptry]` in `pyproject.toml`) fails on an import that is not declared (DEP001), a runtime dependency nothing imports (DEP002), an import of a transitive dependency (DEP003) and a dev dependency imported from `app/` or `migrations/` (DEP004). It only checks runtime dependencies for DEP002; the unused-dev-tool check covers the dev group.
+- **Dependency health** (`scripts/check_dependency_health.py`):
+  - Fails when a direct runtime or dev dependency has had no release on PyPI for more than 18 months. There is no allowlist and no way to excuse a package: upgrade it, replace it or remove it. The check can go red on a PR that did not touch dependencies, when a package crosses the threshold.
+  - Fails when a dev dependency is none of: a tool run as `.venv/bin/<name>` or `uv run <name>` in this `Makefile` or a workflow, a module imported in `tests/`, or a `types-<x>` stub for a declared runtime dependency `<x>`. Remove the package rather than adding a use for it.
+- **One Python version** (`scripts/check_python_version.py`): `backend/.python-version`, every `requires-python` and the `python:<version>` tag of every Dockerfile base image (with or without `@sha256:`) must name the same `major.minor`. A digest with no version tag fails too.
+- **Script tests**: the checks have unit tests in `tests/test_check_*.py` (`scripts/` is on pytest's `pythonpath`).
+- **Prod image smoke test** ("Build backend image"): starts `db` and the just-built prod image with `docker-compose.yml`, `docker-compose-prod.yml` and `docker-compose-ci.yml`, runs `alembic upgrade head` on the empty database, and runs `scripts/smoke_test_prod.py` inside the container: PID 1 must be gunicorn and `GET /health` must return 200. On failure the job prints `docker compose logs backend`. `docker-compose-ci.yml` only replaces what cannot exist on a runner (the `db` host bind mount, the backend `image`, the named volume); never override `command`, `user` or `environment` there, because those are what the check tests.
+- **Prod image contents** ("Build backend image"): `scripts/probe_prod_image.py` runs inside the image and `scripts/check_prod_image.py` compares the result:
+  - The installed distributions must equal `uv export --locked --no-dev` for the image's platform, exactly. An extra package, such as a leaked dev tool, fails, and so does a missing one.
+  - `uv`, `uvx`, `pip` and `pip3` must not be on `PATH`.
+  - `Config.User` must be a numeric, non-root UID (`10001:10001`).
+  - The venv must run on the base image's Python (`sys.base_prefix == "/usr/local"`) and that Python must match `.python-version`.
+- **Image size budget**: the apparent size of `/opt/venv` plus `/app` inside the image must not exceed `maxBytes` in `image-budget.json`. The base image is not counted, so a `python:3.15-slim` or Debian bump does not move it. The job posts one PR comment (marker `<!-- backend-image-size -->`, updated in place) with the size, the budget, the headroom and the whole image size for context. To raise the budget, edit `image-budget.json` in the same PR that needs it and say why in the PR description.
+
+### deptry ignores
+
+`[tool.deptry.per_rule_ignores]` holds exactly two entries, both DEP002:
+
+| Package | Why it is never imported |
+| --- | --- |
+| `gunicorn` | A command-line server: the Dockerfile `CMD` runs it. |
+| `psycopg` | SQLAlchemy loads it from the `postgresql+psycopg://` URL that `database_url()` builds in `app/extensions.py`. |
+
+Fix the declaration instead of adding an ignore. A new ignore needs a strong case in the PR and a row here.
