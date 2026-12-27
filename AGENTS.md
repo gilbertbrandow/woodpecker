@@ -87,6 +87,11 @@ Platform-specific rules live in the sub-guides:
 
 Both sides are disabled when the DSN is unset — local development has no DSN by default.
 
+### GitHub Actions
+
+- Every `uses:` is pinned to a 40-character commit SHA with a `# vX.Y.Z` comment, every workflow sets a top-level `permissions:`, checkouts set `persist-credentials: false`, and no `${{ }}` expression from event or input data goes into `run:`.
+- The "Workflow lint" PR check (actionlint + zizmor) enforces this. Suppressions are inline `# zizmor: ignore[<rule>] <reason>` only. See [`.github/AGENTS.md`](.github/AGENTS.md).
+
 ### What to avoid
 
 - No DB queries in route handlers.

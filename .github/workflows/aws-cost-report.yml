@@ -8,25 +8,28 @@ on:
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
-permissions:
-  id-token: write
-  contents: write
-  pull-requests: write
+permissions: {}
 
 jobs:
   cost-report:
     name: Update AWS cost table
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: write
+      pull-requests: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v6
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: ${{ secrets.AWS_COST_REPORTER_ROLE_ARN }}
           aws-region: us-east-1
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
@@ -35,13 +38,13 @@ jobs:
 
       - name: Get previous month
         id: date
-        run: echo "month=$(date -d '1 month ago' '+%B %Y')" >> $GITHUB_OUTPUT
+        run: echo "month=$(date -d '1 month ago' '+%B %Y')" >> "$GITHUB_OUTPUT"
 
       - name: Run cost report
         run: python deploy/scripts/aws-cost-report.py deploy/README.md
 
       - name: Open PR if README changed
-        uses: peter-evans/create-pull-request@v8
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           commit-message: "chore: add AWS costs for ${{ steps.date.outputs.month }}"

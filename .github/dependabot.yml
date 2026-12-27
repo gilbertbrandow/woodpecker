@@ -1,6 +1,6 @@
 version: 2
 updates:
-  - package-ecosystem: npm
+  - package-ecosystem: npm # zizmor: ignore[dependabot-cooldown] the 7-day cooldown and its check land in #540
     directory: /frontend
     schedule:
       interval: daily
@@ -21,7 +21,7 @@ updates:
         patterns:
           - "*"
 
-  - package-ecosystem: uv
+  - package-ecosystem: uv # zizmor: ignore[dependabot-cooldown] the 7-day cooldown and its check land in #540
     directory: /backend
     schedule:
       interval: daily
@@ -38,7 +38,7 @@ updates:
         patterns:
           - "*"
 
-  - package-ecosystem: docker
+  - package-ecosystem: docker # zizmor: ignore[dependabot-cooldown] the 7-day cooldown and its check land in #540
     directory: /backend
     schedule:
       interval: daily
@@ -50,7 +50,7 @@ updates:
         patterns:
           - "*"
 
-  - package-ecosystem: docker
+  - package-ecosystem: docker # zizmor: ignore[dependabot-cooldown] the 7-day cooldown and its check land in #540
     directory: /frontend
     schedule:
       interval: daily
@@ -61,7 +61,7 @@ updates:
         patterns:
           - "*"
 
-  - package-ecosystem: pip
+  - package-ecosystem: pip # zizmor: ignore[dependabot-cooldown] the 7-day cooldown and its check land in #540
     directory: /deploy/backup
     schedule:
       interval: daily
@@ -73,7 +73,7 @@ updates:
         patterns:
           - "*"
 
-  - package-ecosystem: docker
+  - package-ecosystem: docker # zizmor: ignore[dependabot-cooldown] the 7-day cooldown and its check land in #540
     directory: /deploy/backup
     schedule:
       interval: daily
@@ -85,7 +85,7 @@ updates:
         patterns:
           - "*"
 
-  - package-ecosystem: docker
+  - package-ecosystem: docker # zizmor: ignore[dependabot-cooldown] the 7-day cooldown and its check land in #540
     directory: /deploy/nginx
     schedule:
       interval: daily
@@ -96,7 +96,7 @@ updates:
         patterns:
           - "*"
 
-  - package-ecosystem: github-actions
+  - package-ecosystem: github-actions # zizmor: ignore[dependabot-cooldown] the 7-day cooldown and its check land in #540
     directory: /
     schedule:
       interval: daily
