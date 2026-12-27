@@ -103,7 +103,7 @@ export function SessionAttemptStrip({ items, runId, activeAttemptId, interactive
           const dot = (
             <span
               className={cn(
-                'rounded-full transition-all duration-150',
+                'rounded-full transition-all',
                 isActive ? 'h-1.5 w-1.5' : 'h-2.5 w-2.5',
                 !isActive && isClickable && 'group-hover:h-1.5 group-hover:w-1.5',
                 isPulsing && 'animate-[pulse_1s_cubic-bezier(0.4,0,0.6,1)_infinite]',
