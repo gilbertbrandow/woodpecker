@@ -15,19 +15,16 @@ permissions:
   contents: read
 
 jobs:
-  build-and-push:
-    name: Build and push images
+  promote:
+    name: Promote images built on main
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     outputs:
-      image_tag: ${{ steps.tag.outputs.value }}
+      image_tag: ${{ steps.promote.outputs.image_tag }}
+      digests: ${{ steps.promote.outputs.digests }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
       - name: Log in to GHCR
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -35,58 +32,61 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GHCR_TOKEN }}
 
-      - name: Set image tag
-        id: tag
+      - name: Promote sha-<commit> images to the release tag
+        id: promote
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
-        run: echo "value=${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
+          GHCR_OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$RELEASE_TAG' is not a vMAJOR.MINOR.PATCH release tag"
+            exit 1
+          fi
+          manifest_digest() {
+            docker buildx imagetools inspect "$1" --format '{{json .Manifest}}' 2> /dev/null \
+              | python3 -c 'import json, sys; print(json.load(sys.stdin)["digest"])'
+          }
+          declare -A digest
+          missing=0
+          for image in backend frontend edge backup; do
+            repo="ghcr.io/${GHCR_OWNER}/woodpecker-${image}"
+            if digest[$image]=$(manifest_digest "${repo}:sha-${GITHUB_SHA}"); then
+              echo "found   ${repo}:sha-${GITHUB_SHA} ${digest[$image]}"
+            else
+              echo "::error::missing ${repo}:sha-${GITHUB_SHA}. The images workflow builds it on the push to main; wait for it to pass, or release a commit it built."
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            exit 1
+          fi
 
-      - name: Build and push backend
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: backend
-          target: prod
-          push: true
-          tags: |
-            ghcr.io/${{ github.repository_owner }}/woodpecker-backend:${{ steps.tag.outputs.value }}
-            ghcr.io/${{ github.repository_owner }}/woodpecker-backend:latest
-
-      - name: Build and push frontend
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: frontend
-          target: prod
-          push: true
-          build-args: |
-            VITE_SENTRY_DSN=${{ secrets.VITE_SENTRY_DSN }}
-            VITE_SENTRY_RELEASE=${{ steps.tag.outputs.value }}
-          secrets: |
-            sentry_auth_token=${{ secrets.SENTRY_AUTH_TOKEN }}
-          tags: |
-            ghcr.io/${{ github.repository_owner }}/woodpecker-frontend:${{ steps.tag.outputs.value }}
-            ghcr.io/${{ github.repository_owner }}/woodpecker-frontend:latest
-
-      - name: Build and push edge
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: deploy/nginx
-          push: true
-          tags: |
-            ghcr.io/${{ github.repository_owner }}/woodpecker-edge:${{ steps.tag.outputs.value }}
-            ghcr.io/${{ github.repository_owner }}/woodpecker-edge:latest
-
-      - name: Build and push backup
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: deploy/backup
-          push: true
-          tags: |
-            ghcr.io/${{ github.repository_owner }}/woodpecker-backup:${{ steps.tag.outputs.value }}
-            ghcr.io/${{ github.repository_owner }}/woodpecker-backup:latest
+          expected=()
+          {
+            echo "### Promoted ${RELEASE_TAG} (commit \`${GITHUB_SHA}\`)"
+            echo
+            echo "| Image | Digest built and scanned on main | ${RELEASE_TAG} |"
+            echo "| --- | --- | --- |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          for image in backend frontend edge backup; do
+            repo="ghcr.io/${GHCR_OWNER}/woodpecker-${image}"
+            docker buildx imagetools create --prefer-index=false \
+              --tag "${repo}:${RELEASE_TAG}" --tag "${repo}:latest" "${repo}@${digest[$image]}"
+            promoted=$(manifest_digest "${repo}:${RELEASE_TAG}")
+            if [ "$promoted" != "${digest[$image]}" ]; then
+              echo "::error::${repo}:${RELEASE_TAG} is ${promoted}, not ${digest[$image]}"
+              exit 1
+            fi
+            echo "| woodpecker-${image} | \`${digest[$image]}\` | \`${promoted}\` |" >> "$GITHUB_STEP_SUMMARY"
+            expected+=("${repo}@${digest[$image]}")
+          done
+          echo "image_tag=${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
+          echo "digests=${expected[*]}" >> "$GITHUB_OUTPUT"
 
   deploy:
     name: Deploy to EC2
-    needs: build-and-push
+    needs: promote
     runs-on: ubuntu-latest
     environment:
       name: production
@@ -111,17 +111,18 @@ jobs:
           host: ${{ secrets.EC2_HOST }}
           username: ubuntu
           key: ${{ secrets.EC2_SSH_KEY }}
-          source: "deploy/scripts/woodpecker-backup.service,deploy/scripts/woodpecker-backup.timer"
+          source: "deploy/scripts/woodpecker-backup.service,deploy/scripts/woodpecker-backup.timer,deploy/scripts/deploy.sh,deploy/scripts/smoke-test.sh"
           target: /opt/woodpecker/scripts/
           strip_components: 2
 
-      - name: Pull, restart, migrate
+      - name: Migrate, switch behind the health gate, smoke-test, roll back on failure
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
         env:
           GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
           GHCR_ACTOR: ${{ github.actor }}
           GHCR_OWNER: ${{ github.repository_owner }}
-          IMAGE_TAG: ${{ needs.build-and-push.outputs.image_tag }}
+          RELEASE_TAG: ${{ needs.promote.outputs.image_tag }}
+          EXPECTED_DIGESTS: ${{ needs.promote.outputs.digests }}
           POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
           POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
@@ -137,12 +138,15 @@ jobs:
           host: ${{ secrets.EC2_HOST }}
           username: ubuntu
           key: ${{ secrets.EC2_SSH_KEY }}
-          envs: GHCR_TOKEN,GHCR_ACTOR,GHCR_OWNER,IMAGE_TAG,POSTGRES_DB,POSTGRES_USER,POSTGRES_PASSWORD,SECRET_KEY,LICHESS_CLIENT_ID,LICHESS_REDIRECT_URI,APP_ORIGIN,SESSION_COOKIE_SECURE,MAX_USERS,SENTRY_DSN,BACKUP_BUCKET
+          command_timeout: 30m
+          envs: GHCR_TOKEN,GHCR_ACTOR,GHCR_OWNER,RELEASE_TAG,EXPECTED_DIGESTS,POSTGRES_DB,POSTGRES_USER,POSTGRES_PASSWORD,SECRET_KEY,LICHESS_CLIENT_ID,LICHESS_REDIRECT_URI,APP_ORIGIN,SESSION_COOKIE_SECURE,MAX_USERS,SENTRY_DSN,BACKUP_BUCKET
           script: |
-            set -e
+            set -euo pipefail
+            cd /opt/woodpecker
 
-            # Write full .env from GitHub environment secrets (authoritative on every deploy)
-            cat > /opt/woodpecker/.env.new << EOF
+            RUNNING_TAG=$(grep -E '^IMAGE_TAG=' .env 2>/dev/null | tail -n1 | cut -d= -f2- || true)
+
+            cat > .env.new << EOF
             POSTGRES_DB=${POSTGRES_DB}
             POSTGRES_USER=${POSTGRES_USER}
             POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
@@ -155,27 +159,35 @@ jobs:
             SENTRY_DSN=${SENTRY_DSN}
             BACKUP_BUCKET=${BACKUP_BUCKET}
             GHCR_OWNER=${GHCR_OWNER}
-            IMAGE_TAG=${IMAGE_TAG}
             EOF
-            chmod 600 /opt/woodpecker/.env.new
-            mv /opt/woodpecker/.env.new /opt/woodpecker/.env
+            if [ -n "$RUNNING_TAG" ]; then
+              echo "IMAGE_TAG=${RUNNING_TAG}" >> .env.new
+            fi
+            chmod 600 .env.new
+            mv .env.new .env
 
-            # Install / refresh systemd backup units
-            sudo cp /opt/woodpecker/scripts/woodpecker-backup.service /etc/systemd/system/
-            sudo cp /opt/woodpecker/scripts/woodpecker-backup.timer   /etc/systemd/system/
+            sudo cp scripts/woodpecker-backup.service /etc/systemd/system/
+            sudo cp scripts/woodpecker-backup.timer   /etc/systemd/system/
             sudo systemctl daemon-reload
             sudo systemctl enable --now woodpecker-backup.timer
 
             echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_ACTOR" --password-stdin
-            cd /opt/woodpecker
-            docker compose -f docker-compose.yml -f docker-compose-prod.yml pull
-            docker pull ghcr.io/${GHCR_OWNER}/woodpecker-backup:${IMAGE_TAG}
-            docker compose -f docker-compose.yml -f docker-compose-prod.yml up -d --remove-orphans
-            docker compose -f docker-compose.yml -f docker-compose-prod.yml restart nginx
-            echo "Waiting for backend..."
-            for i in $(seq 1 30); do
-              docker compose -f docker-compose.yml -f docker-compose-prod.yml exec -T backend true 2>/dev/null && break
-              sleep 2
-            done
-            docker compose -f docker-compose.yml -f docker-compose-prod.yml exec -T backend alembic upgrade head
-            docker image prune -af
+            chmod +x scripts/deploy.sh scripts/smoke-test.sh
+            ANNOTATIONS=github \
+              SMOKE_CURL_ARGS="--resolve woodpeckerchess.com:443:127.0.0.1" \
+              scripts/deploy.sh deploy "$RELEASE_TAG"
+
+      - name: Public smoke test
+        env:
+          RELEASE_TAG: ${{ needs.promote.outputs.image_tag }}
+        run: |
+          bash deploy/scripts/smoke-test.sh https://woodpeckerchess.com | tee "$RUNNER_TEMP/smoke.txt"
+          {
+            echo "### Deployed ${RELEASE_TAG}"
+            echo
+            echo "The host verified each pulled image against the digests above before migrating. Public smoke test:"
+            echo
+            echo '```text'
+            cat "$RUNNER_TEMP/smoke.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
