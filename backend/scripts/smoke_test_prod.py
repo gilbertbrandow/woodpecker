@@ -1,3 +1,4 @@
+import itertools
 import sys
 import time
 import urllib.error
@@ -13,7 +14,7 @@ def pid1_command() -> list[str]:
 
 
 def uses_shm_worker_tmp_dir(command: list[str]) -> bool:
-    return any(flag == "--worker-tmp-dir" and value == "/dev/shm" for flag, value in zip(command, command[1:], strict=False))
+    return any(flag == "--worker-tmp-dir" and value == "/dev/shm" for flag, value in itertools.pairwise(command))
 
 
 def health_status() -> int:

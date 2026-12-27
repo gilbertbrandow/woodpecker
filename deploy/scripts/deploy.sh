@@ -175,6 +175,11 @@ else
 fi
 verify_digests
 
+for image in $(at "$target" config --images); do
+  docker image inspect "$image" > /dev/null 2>&1 \
+    || fail "$EXIT_UNTOUCHED" "${image} is not on the host; running containers untouched"
+done
+
 if [ "$mode" = "deploy" ]; then
   if [ -z "$(docker compose ps --status running -q db 2> /dev/null || true)" ]; then
     log "phase=migrate db is not running; starting it"

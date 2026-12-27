@@ -73,16 +73,21 @@ images() {
   docker image inspect "$(ref backend good)" > /dev/null
   docker build --target prod -t "$(ref frontend good)" "$repo_root/frontend"
   docker build -t "$(ref edge good)" "$repo_root/deploy/nginx"
+}
+
+build_broken_migration() {
   local head
   head="$(docker run --rm --entrypoint alembic "$(ref backend good)" heads | awk '/\(head\)/ {print $1}')"
   [ -n "$head" ] || die "could not read the migration head of $(ref backend good)"
   docker build --build-arg "BASE=$(ref backend good)" --build-arg "DOWN_REVISION=${head}" \
     -t "$(ref backend broken-migration)" "$repo_root/deploy/rehearsal/broken-migration"
+  tag_alias good broken-migration frontend edge
+}
+
+build_broken_health() {
   docker build --build-arg "BASE=$(ref backend good)" \
     -t "$(ref backend broken-health)" "$repo_root/deploy/rehearsal/broken-health"
-  tag_alias good broken-migration frontend edge
   tag_alias good broken-health frontend edge
-  tag_alias good good-again backend frontend edge
 }
 
 certs() {
@@ -104,6 +109,7 @@ first() {
 
 failing_migration() {
   local before after
+  build_broken_migration
   before="$(container backend)"
   run_deploy 1 "$RUNNER_TEMP/deploy-failing-migration.log" deploy broken-migration
   grep -q "migration with broken-migration failed; running containers untouched" "$RUNNER_TEMP/deploy-failing-migration.log" \
@@ -115,6 +121,7 @@ failing_migration() {
 }
 
 failing_health() {
+  build_broken_health
   run_deploy 2 "$RUNNER_TEMP/deploy-failing-health.log" deploy broken-health
   grep -q "deploy to broken-health failed its health gate or smoke test; rolled back to good" "$RUNNER_TEMP/deploy-failing-health.log" \
     || die "deploy.sh did not name the tag it rolled back to"
@@ -122,6 +129,7 @@ failing_health() {
 }
 
 prune() {
+  tag_alias good good-again backend frontend edge
   run_deploy 0 "$RUNNER_TEMP/deploy-prune.log" deploy good-again
   expect_serving good-again
   local service tags
