@@ -10,10 +10,12 @@ import { App } from "./App";
 import { router } from "./router";
 import { initSentry } from "./lib/sentry";
 import { registerChunkErrorReload } from "./lib/chunkReload";
+import { startVersionCheck } from "./lib/versionCheck";
 import "./index.css";
 
 initSentry(router);
 registerChunkErrorReload();
+startVersionCheck(router);
 
 registerNavigate((opts) => router.navigate(opts));
 
