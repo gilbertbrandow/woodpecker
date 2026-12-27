@@ -2,10 +2,11 @@
 
 ## Lint and typecheck
 
-`make -C frontend lint` (also part of the root `make lint`) runs both:
+`make -C frontend lint` (also part of the root `make lint`) runs:
 
 - `npm run typecheck` — `tsc --noEmit` with TypeScript 7 (`node_modules/typescript7`).
 - `npm run lint` — ESLint 10, `eslint --max-warnings 0 .` with the flat config in `eslint.config.js`.
+- `npm run knip` — fails on unused files, unused dependencies, imports of packages missing from `package.json`, and unused exports. Config in `knip.json`: exports used only inside their own file are allowed, and the shadcn wrappers in `src/components/ui/` and the generated `src/generated/` may export more than the app uses. Delete dead code rather than adding ignores.
 
 typescript-eslint cannot load TypeScript 7 yet, so the root `typescript` dependency stays on 6.0.x for ESLint and the compiler runs from the `typescript7` alias. Dependabot ignores major and minor `typescript` bumps for this reason. Do not bump the root `typescript` until typescript-eslint supports the new version.
 

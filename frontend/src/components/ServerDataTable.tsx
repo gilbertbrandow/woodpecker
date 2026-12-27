@@ -16,7 +16,6 @@ import type {
   FilterKeyOf,
   ServerColumn,
   TableContract,
-  TableFetchParams,
   TableSource,
 } from '../lib/tableContract'
 
@@ -111,31 +110,11 @@ function isAllowedValue(
   return acceptsTokens(declared, pendingTokens ?? getHandler(spec).getFetchParams(value, spec))
 }
 
-// ---------------------------------------------------------------------------
-// Public types — defined in ./filters, re-exported here for backward compat
-// ---------------------------------------------------------------------------
-export type {
-  FilterSpec,
-  SearchFilterSpec,
-  MultiFilterSpec,
-  CustomFilterSpec,
-  EntityFilterSpec,
-  EntityVal,
-  DateFilterSpec,
-  RangeFilterSpec,
-  DateVal,
-  RangeVal,
-  MultiVal,
-  FilterValues,
-  FilterHandler,
-} from './filters'
+export type { EntityFilterSpec } from './filters'
 export type { ServerColumn, FiltersOf } from '../lib/tableContract'
 
-// Re-export for consumers that import filter types from this module
 import type { FilterSpec, CustomFilterSpec, EntityFilterSpec, EntityVal } from './filters'
 import { ignoreHandledError } from '../lib/noop'
-
-export type FetchParams = TableFetchParams
 
 type ResolvableFilterSpec = CustomFilterSpec<unknown> | EntityFilterSpec<unknown>
 

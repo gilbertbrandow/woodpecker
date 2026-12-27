@@ -31,8 +31,6 @@ export interface TableContract {
 }
 
 export type FilterKeyOf<C extends TableContract> = Extract<keyof C['filters'], string>
-export type SortKeyOf<C extends TableContract> = C['sorts'][number]
-export type OpOf<C extends TableContract, K extends FilterKeyOf<C>> = C['filters'][K]['ops'][number]
 
 type ParamValue<P> = P extends 'bool' ? boolean : P extends 'int' ? number : string
 export type ParamsOf<C extends TableContract> = { [K in keyof C['params']]?: ParamValue<C['params'][K]> }

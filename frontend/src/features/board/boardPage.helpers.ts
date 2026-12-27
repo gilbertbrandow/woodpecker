@@ -1,5 +1,5 @@
 import { Chess, type Move } from 'chess.js'
-import type { DisplayMove, PositionStatus, TrainingItemMetaPgnDisplay, OverviewAttemptView } from '../../lib/api'
+import type { DisplayMove, TrainingItemMetaPgnDisplay, OverviewAttemptView } from '../../lib/api'
 import { getStored, isNumber, setStored } from '../../lib/storage'
 
 export type Mode = 'loading' | 'focus' | 'failed' | 'overview'
@@ -35,7 +35,6 @@ export const HEADER_H = 56
 export const FOOTER_H = 0
 export const BOARD_GAP = 24
 export const H_PAD_MD = 48
-export const H_PAD_SM = 32
 export const MIN_SIDEBAR = 96
 export const LG_BREAKPOINT = 1024
 export const V_PAD_DESKTOP = 96
@@ -88,27 +87,6 @@ export const WRONG_REVERT_MS = 500
 export const FAILED_TO_OVERVIEW_MS = 300
 export const TIMER_UPDATE_MS = 50
 export const INITIAL_OPPONENT_MOVE_DELAY_MS = 250
-export const OPPONENT_MOVE_ANIM_MS = 150
-
-export const POSITION_STATUS_CLASS: Record<PositionStatus, string> = {
-  not_started: '',
-  in_progress: 'border-amber-600/30 bg-amber-50 text-amber-800 dark:bg-amber-900/20 dark:text-amber-400',
-  solved: 'border-green-600/30 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-400',
-  solved_with_retries: 'border-green-600/30 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-400',
-  failed: 'border-red-600/30 bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-400',
-}
-
-export const ATTEMPT_STATUS_CLASS: Record<string, string> = {
-  solved: 'border-green-600/30 bg-green-50 text-green-800 dark:bg-green-900/20 dark:text-green-400',
-  failed: 'border-red-600/30 bg-red-50 text-red-800 dark:bg-red-900/20 dark:text-red-400',
-  in_progress: 'border-amber-600/30 bg-amber-50 text-amber-800 dark:bg-amber-900/20 dark:text-amber-400',
-}
-
-export const ATTEMPT_STATUS_LABEL: Record<string, string> = {
-  solved: 'Solved',
-  failed: 'Failed',
-  in_progress: 'In progress',
-}
 
 export function computeDests(chess: Chess): Map<string, string[]> {
   const dests = new Map<string, string[]>()
@@ -166,16 +144,6 @@ export function formatTargetSolveTime(tenths: number): string {
   }
 
   return `${minutes}m ${seconds}s`
-}
-
-export function positionStatusLabel(status: PositionStatus): string {
-  switch (status) {
-    case 'solved': return 'Solved'
-    case 'solved_with_retries': return 'Solved'
-    case 'failed': return 'Failed'
-    case 'in_progress': return 'In progress'
-    case 'not_started': return 'Not started'
-  }
 }
 
 export function resolveStep(step: string | string[]): string {
@@ -277,19 +245,6 @@ export function resolveOverviewBoardPosition(
     fen: solvedAttempt?.board?.terminalFen ?? computeFinalFen(initialFen, plies),
     lastMove: solvedAttempt?.board?.lastMove ?? undefined,
   }
-}
-
-export function formatTimeRemaining(ms: number): string {
-  if (ms <= 0) return 'Overdue'
-  const hours = ms / 3_600_000
-  const months = Math.floor(hours / 720)
-  if (months >= 1) return `${months} month${months === 1 ? '' : 's'}`
-  const weeks = Math.floor(hours / 168)
-  if (weeks >= 1) return `${weeks} week${weeks === 1 ? '' : 's'}`
-  const days = Math.floor(hours / 24)
-  if (days >= 1) return `${days} day${days === 1 ? '' : 's'}`
-  const h = Math.ceil(hours)
-  return `${h} hour${h === 1 ? '' : 's'}`
 }
 
 export type PlySelection =

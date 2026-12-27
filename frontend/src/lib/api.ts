@@ -3,34 +3,6 @@ import { tableContracts } from '../generated/tableContracts'
 import { tableSource } from './tableContract'
 export { ApiError } from './request'
 
-// ---------------------------------------------------------------------------
-// Table params — shared serialiser for ServerDataTable → backend
-// ---------------------------------------------------------------------------
-
-// Structural alias for ServerDataTable's FetchParams — defined here to keep
-// api.ts free of UI-layer imports. All api list methods accept this type so
-// fetchData callbacks can call them directly with no manual field mapping.
-//
-// Wire format:
-//   page=1&pageSize=20&q=text
-//   userId=is&userId=1&userId=2   (repeated params; op prefix from entity/multi filters)
-//   status=is&status=active
-//
-// Filter key names must match the backend param names exactly. Search is
-// always keyed 'q' on both sides.
-export interface TableParams { filters: Record<string, string[]>; page: number; pageSize: number; sort?: { key: string; dir: 'asc' | 'desc' } }
-
-// Serialises TableParams to URLSearchParams. Exported so callers can build
-// custom requests (e.g. with extra fixed params) without going through an
-// api method.
-export function tableParamsToUrl({ filters, page, pageSize, sort }: TableParams): URLSearchParams {
-  const p = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
-  for (const [key, values] of Object.entries(filters))
-    for (const v of values) p.append(key, v)
-  if (sort) p.set('sort', `${sort.key}:${sort.dir}`)
-  return p
-}
-
 export interface UserRef {
   id: number
   displayName: string
@@ -172,7 +144,6 @@ export interface SubsetConfig {
 }
 
 export interface LichessTacticTheme { name: string; displayName: string | null; description: string | null }
-export interface LichessTacticOpening { name: string; displayName: string; eco: string }
 export interface TrainingItemOpening { name: string; displayName: string; eco: string }
 
 export interface LichessTacticSourceMetadata {
@@ -364,12 +335,6 @@ export interface SourceListItem {
   puzzleCount: number
   firstImported: string | null
   lastSynced: string | null
-}
-
-export interface TrainingItem {
-  id: number
-  sourceType: TrainingItemSource
-  createdAt: string
 }
 
 export interface ScheduleRunDef {
@@ -1144,14 +1109,6 @@ export interface ScrapedPositionalPuzzle {
   difficulty: ScrapedPositionalDifficulty
   themes: { name: string; displayName: string }[]
   opening: { name: string; displayName: string; eco: string } | null
-}
-
-export interface ScrapedPositionalPage {
-  puzzles: ScrapedPositionalPuzzle[]
-  page: number
-  pageSize: number
-  totalPages: number
-  total: number
 }
 
 export interface ScrapedPositionalDifficultyDetail {

@@ -65,7 +65,7 @@ Use `make` targets at the repo root — run `make` or inspect the `Makefile` for
 - **Local dev** — `make up`, `make up-build`.
 - **Tests** — `make test` runs unit tests; `make test-integration` adds DB-dependent tests; `make test-all` runs everything.
 - **Migrations** — `make migrate msg="..."` to generate, `make migrate-upgrade` to apply.
-- **Lint** — `make lint` (frontend part: `make -C frontend lint`, typecheck + ESLint).
+- **Lint** — `make lint` (frontend part: `make -C frontend lint`, typecheck + ESLint + knip).
 - **Pipeline** — see `pipeline/AGENTS.md` and `pipeline/Makefile`.
 
 ### Error handling and Sentry
