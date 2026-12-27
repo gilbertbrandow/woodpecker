@@ -183,12 +183,13 @@ export function SettingsPage(): React.ReactElement | null {
 
         <div className="flex items-center justify-between mt-8 max-w-sm">
           <div>
-            <p className="text-sm">Show tenths of seconds</p>
+            <p id="setting-timer-tenths" className="text-sm">Show tenths of seconds</p>
             <p className="text-xs text-muted-foreground mt-1">Display a tenths digit on the puzzle timer (e.g. 01:23.4).</p>
           </div>
           <button
             type="button"
             role="switch"
+            aria-labelledby="setting-timer-tenths"
             aria-checked={user.showTimerTenths}
             disabled={savingTimerTenths}
             onClick={() => void toggleTimerTenths(!user.showTimerTenths)}
@@ -202,12 +203,13 @@ export function SettingsPage(): React.ReactElement | null {
 
         <div className="flex items-center justify-between mt-8 max-w-sm">
           <div>
-            <p className="text-sm">Board sounds</p>
+            <p id="setting-board-sounds" className="text-sm">Board sounds</p>
             <p className="text-xs text-muted-foreground mt-1">Play move, capture, and check sounds while solving.</p>
           </div>
           <button
             type="button"
             role="switch"
+            aria-labelledby="setting-board-sounds"
             aria-checked={user.soundEnabled}
             disabled={savingSound}
             onClick={() => void toggleSoundEnabled(!user.soundEnabled)}

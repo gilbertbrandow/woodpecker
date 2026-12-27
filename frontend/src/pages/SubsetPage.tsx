@@ -91,7 +91,7 @@ function WithTooltip({
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- keeps the tooltip reachable by keyboard while the wrapped button is disabled */}
+        {/* eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex -- keeps the tooltip reachable by keyboard while the wrapped button is disabled */}
         <span tabIndex={0}>{children}</span>
       </TooltipTrigger>
       <TooltipContent>{tip}</TooltipContent>

@@ -13,7 +13,6 @@ interface OverviewSidebarLeftProps {
   runId: number
   subsetId: number | null
   scheduleId: number | null
-  scheduleName: string | null
   currentUser: Pick<UserRef, 'avatarUrl' | 'displayName'>
 }
 
@@ -27,7 +26,6 @@ export function OverviewSidebarLeft({
   runId,
   subsetId,
   scheduleId,
-  scheduleName,
   currentUser,
 }: OverviewSidebarLeftProps): React.ReactElement {
   return (
@@ -42,7 +40,6 @@ export function OverviewSidebarLeft({
         runId={runId}
         subsetId={subsetId}
         scheduleId={scheduleId}
-        scheduleName={scheduleName}
         accuracyChart={accuracyChart}
         accuracy={accuracy}
         averageSolveTime={averageSolveTime}

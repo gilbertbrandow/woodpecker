@@ -116,7 +116,7 @@ function ThemeSelectorContent({
         type="text"
         placeholder="Search themes…"
         value={search}
-        // eslint-disable-next-line jsx-a11y/no-autofocus -- focus moves into the editor the user just opened
+        // eslint-disable-next-line jsx-a11y-x/no-autofocus -- focus moves into the editor the user just opened
         autoFocus
         onChange={(e) => { setSearch(e.target.value); }}
         className="h-8 text-xs mb-1"

@@ -180,7 +180,7 @@ export function BoardSurface({
   }, [fen])
 
   return (
-    // eslint-disable-next-line react/forbid-dom-props -- board size is computed from the viewport at runtime
+    // eslint-disable-next-line woodpecker/no-style-prop -- board size is computed from the viewport at runtime
     <div className="chess-board-container relative shrink-0" style={{ width: boardSize, height: boardSize }}>
       <Chessground
         ref={cgRef}

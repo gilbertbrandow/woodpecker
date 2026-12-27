@@ -36,7 +36,7 @@ export function AdminUserCapBanner(): React.ReactElement | null {
       <div className="h-1.5 overflow-hidden rounded-full bg-foreground/15">
         <div
           className={cn('h-full rounded-full transition-all', atCapacity ? 'bg-destructive' : 'bg-primary')}
-          // eslint-disable-next-line react/forbid-dom-props -- bar width is the live usage percentage
+          // eslint-disable-next-line woodpecker/no-style-prop -- bar width is the live usage percentage
           style={{ width: `${pct}%` }}
         />
       </div>

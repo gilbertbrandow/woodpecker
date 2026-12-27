@@ -691,7 +691,6 @@ export function BoardPage(): React.ReactElement | null {
           runId={overviewData.runTrainingItem.runId}
           subsetId={overviewData.runTrainingItem.subsetId}
           scheduleId={overviewData.runTrainingItem.scheduleId}
-          scheduleName={overviewData.runTrainingItem.scheduleName}
           accuracyChart={overviewData.accuracyChart}
           accuracy={{ ...overviewData.stats.accuracy, deltaPct: selectedAccuracyDelta }}
           averageSolveTime={{ ...overviewData.stats.averageSolveTime, deltaMs: selectedSolveTimeDelta }}
@@ -727,7 +726,6 @@ export function BoardPage(): React.ReactElement | null {
         runId={overviewData.runTrainingItem.runId}
         subsetId={overviewData.runTrainingItem.subsetId}
         scheduleId={overviewData.runTrainingItem.scheduleId}
-        scheduleName={overviewData.runTrainingItem.scheduleName}
         currentUser={{ avatarUrl: user?.avatarUrl ?? null, displayName: user?.displayName ?? '' }}
       />
     )

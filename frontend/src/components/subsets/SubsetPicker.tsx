@@ -1,10 +1,10 @@
 import { selectionSummary } from '../../lib/selectionSummary'
-import * as React from "react";
+import type * as React from "react";
 import { useState, useCallback, useMemo } from "react";
 import { ChevronsUpDown, type LucideIcon } from "lucide-react";
 import type { Subset } from "../../lib/api";
 import { Popover, PopoverAnchor, PopoverTrigger, PopoverContent } from "../ui/popover";
-import { Drawer, DrawerContent } from "../ui/drawer";
+import { Drawer, DrawerContent, DrawerTrigger } from "../ui/drawer";
 import {
   Command,
   CommandInput,
@@ -20,6 +20,8 @@ import { SubsetPickerItem, type SubsetPickerOption } from "./SubsetPickerItem";
 import { cn } from "../../lib/utils";
 import { SelectorTrigger } from "../SelectorTrigger";
 
+const NO_DISABLED_IDS: number[] = [];
+
 const DISPLAY_LIMIT = 50;
 
 interface SubsetPickerListProps<T extends SubsetPickerOption> {
@@ -34,7 +36,7 @@ interface SubsetPickerListProps<T extends SubsetPickerOption> {
 export function SubsetPickerList<T extends SubsetPickerOption>({
   options,
   value,
-  disabledIds = [],
+  disabledIds = NO_DISABLED_IDS,
   onToggle,
   focusSearch = true,
   loading = false,
@@ -80,7 +82,7 @@ export function SubsetPickerList<T extends SubsetPickerOption>({
         placeholder="Search subsets…"
         value={search}
         onValueChange={setSearch}
-        // eslint-disable-next-line jsx-a11y/no-autofocus -- focus moves into the editor the user just opened
+        // eslint-disable-next-line jsx-a11y-x/no-autofocus -- focus moves into the editor the user just opened
         autoFocus={focusSearch}
       />
       <div className="flex flex-wrap gap-1.5 border-b px-3 py-2">
@@ -142,29 +144,27 @@ export function SubsetPickerSurface({
   anchorIsTrigger,
   options,
   value,
-  disabledIds = [],
+  disabledIds = NO_DISABLED_IDS,
   onToggle,
 }: SubsetPickerSurfaceProps): React.ReactElement {
   const isMobile = useIsMobile();
 
   if (isMobile) {
     return (
-      <>
-        {anchorIsTrigger ? React.cloneElement(anchor, { onClick: () => { onOpenChange(true); } }) : anchor}
-        <Drawer open={open} onOpenChange={onOpenChange}>
-          <DrawerContent className="max-h-[85dvh]">
-            <div className="overflow-hidden px-2 pb-4">
-              <SubsetPickerList
-                options={options}
-                value={value}
-                disabledIds={disabledIds}
-                onToggle={onToggle}
-                focusSearch={false}
-              />
-            </div>
-          </DrawerContent>
-        </Drawer>
-      </>
+      <Drawer open={open} onOpenChange={onOpenChange}>
+        {anchorIsTrigger ? <DrawerTrigger asChild>{anchor}</DrawerTrigger> : anchor}
+        <DrawerContent className="max-h-[85dvh]">
+          <div className="overflow-hidden px-2 pb-4">
+            <SubsetPickerList
+              options={options}
+              value={value}
+              disabledIds={disabledIds}
+              onToggle={onToggle}
+              focusSearch={false}
+            />
+          </div>
+        </DrawerContent>
+      </Drawer>
     );
   }
 
@@ -203,7 +203,7 @@ export function SubsetSelector({
   value,
   onChange,
   options,
-  disabledIds = [],
+  disabledIds = NO_DISABLED_IDS,
   disabled = false,
   placeholder = "Select subsets",
   label,

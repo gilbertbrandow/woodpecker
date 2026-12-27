@@ -51,7 +51,7 @@ export function useUserFilterSpec<K extends string>(urlKey: K, label = 'User'): 
               <UserAvatar key={u.id} user={u} className="h-4 w-4" />
             ))}
             {Array.from({ length: skeletonCount }).map((_, i) => (
-              // eslint-disable-next-line react/no-array-index-key -- interchangeable loading placeholders with no identity
+              // eslint-disable-next-line @eslint-react/no-array-index-key -- interchangeable loading placeholders with no identity
               <span key={`p${i}`} className="inline-block h-4 w-4 animate-pulse rounded-full bg-muted" />
             ))}
             {overflow > 0 && (

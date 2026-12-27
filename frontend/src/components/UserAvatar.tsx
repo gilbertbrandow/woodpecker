@@ -39,7 +39,7 @@ export function UserAvatar({
   return (
     <HoverCard openDelay={200} closeDelay={100}>
       <HoverCardTrigger asChild>
-        {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- only stops the click reaching a clickable table row; the avatar has no action of its own */}
+        {/* eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/no-static-element-interactions -- only stops the click reaching a clickable table row; the avatar has no action of its own */}
         <span
           className={`relative inline-flex shrink-0 cursor-default ${className}`}
           onClick={(e) => { e.stopPropagation(); }}

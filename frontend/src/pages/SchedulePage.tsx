@@ -543,7 +543,7 @@ export function SchedulePage(): React.ReactElement | null {
                       </TableHeader>
                       <TableBody>
                         {runs.map((run, i) => (
-                          // eslint-disable-next-line react/no-array-index-key -- runs have no identity beyond their position in the schedule
+                          // eslint-disable-next-line @eslint-react/no-array-index-key -- runs have no identity beyond their position in the schedule
                           <TableRow key={i}>
                             <TableCell className="whitespace-nowrap text-sm text-muted-foreground tabular-nums">
                               Run {i + 1}

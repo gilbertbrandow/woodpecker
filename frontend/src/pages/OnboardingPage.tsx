@@ -77,7 +77,7 @@ export function OnboardingPage(): React.ReactElement | null {
               setValidationError(null)
             }}
             maxLength={32}
-            // eslint-disable-next-line jsx-a11y/no-autofocus -- the field is the page's single task, so focus on arrival is intended
+            // eslint-disable-next-line jsx-a11y-x/no-autofocus -- the field is the page's single task, so focus on arrival is intended
             autoFocus
             className="h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
           />

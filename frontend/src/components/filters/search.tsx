@@ -25,7 +25,7 @@ export const searchHandler: FilterHandler<string, SearchFilterSpec> = {
   renderEditor: (value, onChange) => (
     <div className="p-2 w-52">
       <Input
-        // eslint-disable-next-line jsx-a11y/no-autofocus -- focus moves into the editor the user just opened
+        // eslint-disable-next-line jsx-a11y-x/no-autofocus -- focus moves into the editor the user just opened
         autoFocus
         placeholder="Search…"
         value={value}

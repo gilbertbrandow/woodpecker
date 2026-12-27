@@ -25,7 +25,6 @@ interface AccuracyChartCardProps {
   runId: number
   subsetId: number | null
   scheduleId: number | null
-  scheduleName: string | null
   accuracyChart: AccuracyChartData
   accuracy: RunTrainingItemOverview['stats']['accuracy']
   averageSolveTime: RunTrainingItemOverview['stats']['averageSolveTime']

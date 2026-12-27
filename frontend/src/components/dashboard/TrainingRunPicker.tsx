@@ -46,13 +46,13 @@ export function TrainingRunPicker({
   const [fetchError, setFetchError] = useState(false)
   const [mobileStep, setMobileStep] = useState<'training' | 'run'>('training')
 
-  const slotsCache = useRef<Map<number, DashboardRunSlot[]>>(new Map())
-  const fetchSeq = useRef(0)
+  const slotsCacheRef = useRef<Map<number, DashboardRunSlot[]>>(new Map())
+  const fetchSeqRef = useRef(0)
 
   const stagedSlots = stagedId === selectedTrainingId ? runSlots : fetchedSlots
 
   const showSlots = (slots: DashboardRunSlot[]): void => {
-    fetchSeq.current += 1
+    fetchSeqRef.current += 1
     setFetchedSlots(slots)
     setFetchError(false)
     setLoadingSlots(false)
@@ -65,14 +65,14 @@ export function TrainingRunPicker({
       return
     }
 
-    const cached = slotsCache.current.get(trainingId)
+    const cached = slotsCacheRef.current.get(trainingId)
     if (cached) {
       showSlots(cached)
       return
     }
 
-    fetchSeq.current += 1
-    const seq = fetchSeq.current
+    fetchSeqRef.current += 1
+    const seq = fetchSeqRef.current
     setLoadingSlots(true)
     setFetchError(false)
     const runCount = trainings.find((t) => t.id === trainingId)?.runCount ?? 0
@@ -80,17 +80,17 @@ export function TrainingRunPicker({
     api.runs
       .list(trainingId)
       .then((runs) => {
-        if (seq !== fetchSeq.current) return
+        if (seq !== fetchSeqRef.current) return
         const slots = buildRunSlots(runs, runCount)
-        slotsCache.current.set(trainingId, slots)
+        slotsCacheRef.current.set(trainingId, slots)
         setFetchedSlots(slots)
       })
       .catch(() => {
-        if (seq !== fetchSeq.current) return
+        if (seq !== fetchSeqRef.current) return
         setFetchError(true)
       })
       .finally(() => {
-        if (seq === fetchSeq.current) setLoadingSlots(false)
+        if (seq === fetchSeqRef.current) setLoadingSlots(false)
       })
   }
 

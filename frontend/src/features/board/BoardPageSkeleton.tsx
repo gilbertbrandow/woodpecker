@@ -12,11 +12,11 @@ function BoardLoadingCenter({ boardSize }: { boardSize: number }): React.ReactEl
   return (
     <div className="flex shrink-0 flex-col">
       {/* Placeholder for the mobile header (AttemptTypeCard / MobileOverviewMetaBar) */}
-      {/* eslint-disable-next-line react/forbid-dom-props -- board size is computed from the viewport at runtime */}
+      {/* eslint-disable-next-line woodpecker/no-style-prop -- board size is computed from the viewport at runtime */}
       <div className="mt-4 mb-6 lg:hidden" style={{ width: boardSize }}>
         <Skeleton className="h-14 w-full" />
       </div>
-      {/* eslint-disable-next-line react/forbid-dom-props -- board size is computed from the viewport at runtime */}
+      {/* eslint-disable-next-line woodpecker/no-style-prop -- board size is computed from the viewport at runtime */}
       <div className="relative shrink-0" style={{ width: boardSize, height: boardSize }}>
         <BoardSurface
           boardKey={0}
@@ -76,7 +76,8 @@ function BoardSkeletonMobileExtras(): React.ReactElement {
   )
 }
 
-export function BoardPageSkeleton({ boardSize = computeBoardSize() }: { boardSize?: number }): React.ReactElement {
+export function BoardPageSkeleton({ boardSize: boardSizeProp }: { boardSize?: number }): React.ReactElement {
+  const boardSize = boardSizeProp ?? computeBoardSize()
   return (
     <BoardPageShell
       boardSize={boardSize}

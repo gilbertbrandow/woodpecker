@@ -55,7 +55,7 @@ export function SubsetNewPage(): React.ReactElement | null {
             onChange={(e) => { setName(e.target.value); }}
             placeholder="e.g. Tactical patterns 1800–2000"
             maxLength={100}
-            // eslint-disable-next-line jsx-a11y/no-autofocus -- the field is the page's single task, so focus on arrival is intended
+            // eslint-disable-next-line jsx-a11y-x/no-autofocus -- the field is the page's single task, so focus on arrival is intended
             autoFocus
           />
         </div>

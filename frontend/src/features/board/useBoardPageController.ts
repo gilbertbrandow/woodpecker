@@ -143,7 +143,7 @@ export function useBoardPageController(params: BoardPageControllerParams): Board
   const [orientation, setOrientation] = useState<Orientation>('white')
   const [currentAttemptId, setCurrentAttemptId] = useState<number | null>(null)
   const [displayFen, setDisplayFen] = useState('')
-  const [dests, setDests] = useState<Map<string, string[]>>(new Map())
+  const [dests, setDests] = useState<Map<string, string[]>>(() => new Map())
   const [lastMove, setLastMove] = useState<[string, string] | undefined>(undefined)
   const [inputBlocked, setInputBlocked] = useState(false)
   const [pendingPromotion, setPendingPromotion] = useState<PendingPromotion | null>(null)

@@ -91,6 +91,7 @@ export function AboutPage(): React.ReactElement {
       <section className="flex flex-col gap-4">
         <h2 className="text-base font-semibold">Watch the method explained</h2>
         <div className="aspect-video w-full overflow-hidden rounded-md border border-border bg-muted">
+          {/* eslint-disable-next-line @eslint-react/dom-no-missing-iframe-sandbox -- the YouTube player needs scripts and same-origin together, which a sandbox would only allow in its unsafe combination */}
           <iframe
             src={WOODPECKER_VIDEO_URL}
             loading="lazy"

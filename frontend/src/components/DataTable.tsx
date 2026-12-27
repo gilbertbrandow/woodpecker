@@ -95,6 +95,9 @@ export interface ServerPagination {
   onPageSizeChange?: (pageSize: number) => void
 }
 
+const NO_SORTING: SortingState = []
+const DEFAULT_EMPTY_MESSAGE = <span className="text-muted-foreground">No results.</span>
+
 function parseSortParam(sortParam: string | undefined): SortingState {
   if (!sortParam) return []
   const colonIdx = sortParam.lastIndexOf(':')
@@ -154,10 +157,10 @@ export function DataTable<T extends RowData>({
   hideSearch = false,
   pageSize = 10,
   pageSizeOptions: pageSizeOptionsProp,
-  initialSorting = [],
+  initialSorting = NO_SORTING,
   onRowClick,
   getRowClassName,
-  emptyMessage = <span className="text-muted-foreground">No results.</span>,
+  emptyMessage = DEFAULT_EMPTY_MESSAGE,
   loading = false,
   serverPagination,
   serverSorting,
@@ -488,7 +491,7 @@ export function DataTable<T extends RowData>({
         {loading && pageRows.length > 0 && (
           <div
             className="absolute inset-x-0 bottom-0 flex items-center rounded-b-md backdrop-blur-[2px] bg-background/40"
-            // eslint-disable-next-line react/forbid-dom-props -- offset equals the measured header height, known only at runtime
+            // eslint-disable-next-line woodpecker/no-style-prop -- offset equals the measured header height, known only at runtime
             style={{ top: theadHeight }}
           >
             <div className="sticky left-1/2 -translate-x-1/2">

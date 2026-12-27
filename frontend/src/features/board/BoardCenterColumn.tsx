@@ -62,15 +62,15 @@ export function BoardCenterColumn({
   }
 
   return (
-    // eslint-disable-next-line react/forbid-dom-props -- board size is computed from the viewport at runtime
+    // eslint-disable-next-line woodpecker/no-style-prop -- board size is computed from the viewport at runtime
     <div className="flex shrink-0 flex-col" style={{ width: board.boardSize }}>
       {rendersContent(mobileHeader) && (
-        // eslint-disable-next-line react/forbid-dom-props -- board size is computed from the viewport at runtime
+        // eslint-disable-next-line woodpecker/no-style-prop -- board size is computed from the viewport at runtime
         <div className="mt-4 mb-6 lg:hidden" style={{ width: board.boardSize }}>
           {mobileHeader}
         </div>
       )}
-      {/* eslint-disable-next-line react/forbid-dom-props -- board size is computed from the viewport at runtime */}
+      {/* eslint-disable-next-line woodpecker/no-style-prop -- board size is computed from the viewport at runtime */}
       <div className="relative shrink-0" style={{ width: board.boardSize }}>
         {rendersContent(spectateLabel) && (
           <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex -translate-y-1/2 justify-center">
@@ -83,7 +83,7 @@ export function BoardCenterColumn({
               <div className="absolute inset-x-0 bottom-[calc(100%-3px)] h-3 cursor-default overflow-hidden rounded-t-[4px]">
                 <div
                   className="ml-auto h-full rounded-l-[4px] transition-[width,background-color] duration-100 ease-linear"
-                  // eslint-disable-next-line react/forbid-dom-props -- width and color track the live solve timer
+                  // eslint-disable-next-line woodpecker/no-style-prop -- width and color track the live solve timer
                   style={{ width: `${timerBar.leftPct}%`, backgroundColor: timerBar.color }}
                 />
               </div>

@@ -16,7 +16,7 @@ export function ProgressBar({
   return (
     <Tooltip delayDuration={100}>
       <TooltipTrigger asChild>
-        {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- only stops the click reaching a clickable table row; the bar has no action of its own */}
+        {/* eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/no-static-element-interactions -- only stops the click reaching a clickable table row; the bar has no action of its own */}
         <div
           className={`${className} shrink-0 cursor-default`}
           onClick={(e) => { e.stopPropagation(); }}
@@ -24,7 +24,7 @@ export function ProgressBar({
           <div className="h-1.5 rounded-full bg-foreground/15">
             <div
               className="h-full rounded-full bg-[hsl(var(--chart-1))] transition-all"
-              // eslint-disable-next-line react/forbid-dom-props -- bar width is the live progress percentage
+              // eslint-disable-next-line woodpecker/no-style-prop -- bar width is the live progress percentage
               style={{ width: `${clamped}%` }}
             />
           </div>

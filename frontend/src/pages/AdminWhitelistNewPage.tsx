@@ -76,7 +76,7 @@ export function AdminWhitelistNewPage(): React.ReactElement {
                 </div>
                 <Input
                   id="username-search"
-                  // eslint-disable-next-line jsx-a11y/no-autofocus -- the field is the page's single task, so focus on arrival is intended
+                  // eslint-disable-next-line jsx-a11y-x/no-autofocus -- the field is the page's single task, so focus on arrival is intended
                   autoFocus
                   autoComplete="off"
                   placeholder="Search Lichess username…"

@@ -97,7 +97,7 @@ const baseDateHandler: FilterHandler<DateVal | null, DateFilterSpec> = {
               to: r?.to ? dateToIso(r.to) : undefined,
             })
           }}
-          // eslint-disable-next-line jsx-a11y/no-autofocus -- focus moves into the editor the user just opened
+          // eslint-disable-next-line jsx-a11y-x/no-autofocus -- focus moves into the editor the user just opened
           autoFocus
         />
       )
@@ -108,7 +108,7 @@ const baseDateHandler: FilterHandler<DateVal | null, DateFilterSpec> = {
         defaultMonth={isoToDate(value?.from)}
         selected={isoToDate(value?.from)}
         onSelect={(d) => { onChange({ op, from: d ? dateToIso(d) : '' }); }}
-        // eslint-disable-next-line jsx-a11y/no-autofocus -- focus moves into the editor the user just opened
+        // eslint-disable-next-line jsx-a11y-x/no-autofocus -- focus moves into the editor the user just opened
         autoFocus
       />
     )

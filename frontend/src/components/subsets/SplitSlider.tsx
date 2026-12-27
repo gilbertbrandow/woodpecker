@@ -47,7 +47,7 @@ export function SplitSlider({
   className,
 }: SplitSliderProps): React.ReactElement {
   const containerRef = useRef<HTMLDivElement>(null)
-  const draggingHandle = useRef<number | null>(null)
+  const draggingHandleRef = useRef<number | null>(null)
   const onChangeRef = useRef(onChange)
   const segmentsRef = useRef(segments)
 
@@ -61,14 +61,14 @@ export function SplitSlider({
   }, [])
 
   const applyDrag = useCallback((clientX: number): void => {
-    const handleIdx = draggingHandle.current
+    const handleIdx = draggingHandleRef.current
     if (handleIdx === null) return
     onChangeRef.current(moveHandle(segmentsRef.current, handleIdx, pctFromClient(clientX)))
   }, [pctFromClient])
 
   useEffect(() => {
     const onMove = (e: MouseEvent): void => { applyDrag(e.clientX) }
-    const onUp = (): void => { draggingHandle.current = null }
+    const onUp = (): void => { draggingHandleRef.current = null }
     document.addEventListener('mousemove', onMove)
     document.addEventListener('mouseup', onUp)
     return () => {
@@ -82,7 +82,7 @@ export function SplitSlider({
       const touch = e.touches.item(0)
       if (touch) applyDrag(touch.clientX)
     }
-    const onEnd = (): void => { draggingHandle.current = null }
+    const onEnd = (): void => { draggingHandleRef.current = null }
     document.addEventListener('touchmove', onMove, { passive: true })
     document.addEventListener('touchend', onEnd)
     return () => {
@@ -105,7 +105,7 @@ export function SplitSlider({
         nearestIdx = i
       }
     }
-    draggingHandle.current = nearestIdx
+    draggingHandleRef.current = nearestIdx
     applyDrag(clientX)
   }
 
@@ -129,7 +129,7 @@ export function SplitSlider({
   }
 
   return (
-    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- pointer drag surface; each handle below is a keyboard-operable slider
+    // eslint-disable-next-line jsx-a11y-x/no-static-element-interactions -- pointer drag surface; each handle below is a keyboard-operable slider
     <div
       ref={containerRef}
       className={cn(
@@ -148,7 +148,7 @@ export function SplitSlider({
             seg.bgClass,
             i > 0 && 'border-l border-border/40',
           )}
-          // eslint-disable-next-line react/forbid-dom-props -- segment width follows the user's drag
+          // eslint-disable-next-line woodpecker/no-style-prop -- segment width follows the user's drag
           style={{ width: `${seg.percentage}%` }}
         >
           {seg.percentage >= MIN_LABEL_PCT && rendersContent(seg.label) && (
@@ -176,7 +176,7 @@ export function SplitSlider({
           aria-disabled={!isDraggable}
           onKeyDown={(e) => { handleKeyDown(e, i, pos) }}
           className="group pointer-events-none absolute top-0 bottom-0 z-10 flex w-3 -translate-x-1/2 items-center justify-center focus-visible:outline-none"
-          // eslint-disable-next-line react/forbid-dom-props -- handle position follows the user's drag
+          // eslint-disable-next-line woodpecker/no-style-prop -- handle position follows the user's drag
           style={{ left: `${pos}%` }}
         >
           <div className="h-full w-px bg-border/60" />

@@ -198,7 +198,7 @@ function OpeningCharts({
                 <li key={entry.name} className="flex items-center gap-1.5">
                   <span
                     className="h-2 w-2 shrink-0 rounded-sm"
-                    // eslint-disable-next-line react/forbid-dom-props -- legend color comes from chart data
+                    // eslint-disable-next-line woodpecker/no-style-prop -- legend color comes from chart data
                     style={{ background: entry.color }}
                   />
                   <span className="text-foreground">{entry.name}</span>
@@ -247,7 +247,7 @@ function OpeningCharts({
               <li key={entry.name} className="flex items-center gap-1.5">
                 <span
                   className="h-2 w-2 shrink-0 rounded-sm"
-                  // eslint-disable-next-line react/forbid-dom-props -- legend color comes from chart data
+                  // eslint-disable-next-line woodpecker/no-style-prop -- legend color comes from chart data
                   style={{ background: entry.color }}
                 />
                 <span className="text-foreground">{entry.name}</span>

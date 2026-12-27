@@ -574,7 +574,7 @@ export function SourceCompositionEditor({
 
   // All locked subsets — loaded once, used for both referenced and excluded pickers
   const [lockedSubsets, setLockedSubsets] = useState<Subset[]>([]);
-  const [subsetMeta, setSubsetMeta] = useState<Map<number, Subset>>(new Map());
+  const [subsetMeta, setSubsetMeta] = useState<Map<number, Subset>>(() => new Map());
 
   useEffect(() => {
     api.subsets

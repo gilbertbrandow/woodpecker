@@ -91,7 +91,7 @@ export function WaitlistPage(): React.ReactElement | null {
                 value={email}
                 onChange={(e) => { setEmail(e.target.value); }}
                 placeholder="you@example.com"
-                // eslint-disable-next-line jsx-a11y/no-autofocus -- focus follows the user's switch into edit mode
+                // eslint-disable-next-line jsx-a11y-x/no-autofocus -- focus follows the user's switch into edit mode
                 autoFocus={editing}
                 className="h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
               />
