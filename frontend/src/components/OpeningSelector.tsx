@@ -2,8 +2,6 @@ import type * as React from 'react'
 import { useState, useEffect } from 'react'
 import { BookOpen, X } from 'lucide-react'
 import { api, type Opening } from '../lib/api'
-import { Popover, PopoverTrigger, PopoverContent } from './ui/popover'
-import { SelectorTrigger } from './SelectorTrigger'
 import {
   Command,
   CommandInput,
@@ -14,7 +12,6 @@ import {
 } from './ui/command'
 import { ignoreHandledError } from '../lib/noop'
 import { useQueryResults } from '../hooks/useQueryResults'
-import { selectionSummary } from '../lib/selectionSummary'
 
 // ---------------------------------------------------------------------------
 // Exported content component — renders the Command palette without a trigger.
@@ -110,41 +107,5 @@ export function OpeningSelectorContent({
         )}
       </CommandList>
     </Command>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// Full standalone component — trigger button + popover wrapping the content.
-// ---------------------------------------------------------------------------
-export function OpeningSelector({
-  value,
-  onChange,
-  disabled = false,
-  className,
-}: {
-  value: Opening[]
-  onChange: (items: Opening[]) => void
-  disabled?: boolean
-  className?: string
-}): React.ReactElement {
-  const [open, setOpen] = useState(false)
-
-  const label = selectionSummary(value, (o) => o.displayName ?? o.name, 'openings')
-
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <SelectorTrigger open={open} disabled={disabled} className={className}>
-          {label ? (
-            <span className="text-foreground">{label}</span>
-          ) : (
-            <span className="text-muted-foreground">All openings</span>
-          )}
-        </SelectorTrigger>
-      </PopoverTrigger>
-      <PopoverContent className="w-72 p-0" align="start">
-        <OpeningSelectorContent value={value} onChange={onChange} />
-      </PopoverContent>
-    </Popover>
   )
 }

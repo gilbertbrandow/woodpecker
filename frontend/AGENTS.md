@@ -2,10 +2,11 @@
 
 ## Lint and typecheck
 
-`make -C frontend lint` (also part of the root `make lint`) runs both:
+`make -C frontend lint` (also part of the root `make lint`) runs:
 
 - `npm run typecheck` — `tsc --noEmit` with TypeScript 7 (`node_modules/typescript7`).
 - `npm run lint` — ESLint 10, `eslint --max-warnings 0 .` with the flat config in `eslint.config.js`.
+- `npm run knip` — fails on unused files, unused dependencies, imports of packages missing from `package.json`, and unused exports. Config in `knip.json`: exports used only inside their own file are allowed, and the shadcn wrappers in `src/components/ui/` and the generated `src/generated/` may export more than the app uses. Delete dead code rather than adding ignores.
 
 typescript-eslint cannot load TypeScript 7 yet, so the root `typescript` dependency stays on 6.0.x for ESLint and the compiler runs from the `typescript7` alias. Dependabot ignores major and minor `typescript` bumps for this reason. Do not bump the root `typescript` until typescript-eslint supports the new version.
 
@@ -37,6 +38,16 @@ Suppressions are rare and enforced by `@eslint-community/eslint-comments`:
 
 - After every `Edit` / `Write` of a frontend `.ts`, `.tsx` or `.js` file, `.claude/hooks/lint-edited-file.sh` lints that file and hands any errors back to the agent.
 - Before an agent finishes, `.claude/hooks/check-frontend.sh` runs the typecheck and lints every changed frontend file; it blocks finishing until they pass.
+
+## Styling
+
+Tailwind CSS v4 is configured in CSS, not JavaScript. `src/index.css` holds the whole setup:
+
+- `@theme` for fonts and the `3xl` breakpoint, and `@theme inline` mapping the theme colours (`--color-*`) and radii onto the HSL variables defined for `:root` and `.dark`.
+- `@custom-variant dark` for class-based dark mode.
+- `tw-animate-css` for the enter/exit utilities (`animate-in`, `fade-in-0`, `zoom-in-95`, `slide-in-from-*`). Unlike the old `tailwindcss-animate`, `duration-*` only changes an animation's length on elements that use these utilities, so it no longer overrides `animate-pulse` or arbitrary `animate-[...]` values.
+
+Tailwind runs through the `@tailwindcss/vite` plugin; there is no PostCSS config. To add a theme colour, add its HSL variable to `:root` and `.dark` and a `--color-<name>: hsl(var(--<name>))` line to `@theme inline`.
 
 ## Error handling and toasts
 

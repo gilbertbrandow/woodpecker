@@ -1,5 +1,5 @@
 import type * as React from 'react'
-import { Slot } from '@radix-ui/react-slot'
+import { Slot } from 'radix-ui'
 import { ChevronRight } from 'lucide-react'
 import { cn } from '../../lib/utils'
 
@@ -25,7 +25,7 @@ function BreadcrumbLink({
   className,
   ...props
 }: React.ComponentPropsWithoutRef<'a'> & { asChild?: boolean }): React.ReactElement {
-  const Comp = asChild ? Slot : 'a'
+  const Comp = asChild ? Slot.Root : 'a'
   return (
     <Comp
       className={cn('transition-colors hover:text-foreground', className)}

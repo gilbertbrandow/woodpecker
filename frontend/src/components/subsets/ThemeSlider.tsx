@@ -1,5 +1,5 @@
 import type * as React from 'react'
-import * as SliderPrimitive from '@radix-ui/react-slider'
+import { Slider as SliderPrimitive } from 'radix-ui'
 
 interface ThemeSliderProps {
   value: number

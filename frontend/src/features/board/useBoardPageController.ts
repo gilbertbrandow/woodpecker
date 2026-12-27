@@ -31,7 +31,7 @@ import {
 import type { Mode, Orientation, PendingPromotion, MoveFeedbackResult, MoveFeedbackState, BoardState, FailedModeWrongMove } from './boardPage.helpers'
 import { ignoreHandledError, noop } from '../../lib/noop'
 
-export type { Mode, Orientation, PendingPromotion, MoveFeedbackResult, BoardState, FailedModeWrongMove }
+export type { Mode, BoardState, FailedModeWrongMove }
 
 export interface TimerState {
   elapsedTenths: number

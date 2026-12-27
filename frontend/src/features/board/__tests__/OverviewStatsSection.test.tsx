@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react'
-import { TooltipProvider } from '@radix-ui/react-tooltip'
+import { TooltipProvider } from '../../../components/ui/tooltip'
 import { OverviewStatsSection } from '../OverviewStatsSection'
 
 function renderStats(

@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { PanelLeftIcon } from 'lucide-react'
-import { Slot } from '@radix-ui/react-slot'
+import { Slot } from 'radix-ui'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '../../lib/utils'
 import { useIsMobile } from '../../hooks/use-mobile'
@@ -315,7 +315,7 @@ export function SidebarGroup({ className, ...props }: React.ComponentProps<'div'
 type SidebarGroupLabelProps = React.ComponentProps<'div'> & { asChild?: boolean }
 
 export function SidebarGroupLabel({ className, asChild = false, ...props }: SidebarGroupLabelProps): React.ReactElement {
-  const Comp = asChild ? Slot : 'div'
+  const Comp = asChild ? Slot.Root : 'div'
   return (
     <Comp
       data-slot="sidebar-group-label"
@@ -332,7 +332,7 @@ export function SidebarGroupLabel({ className, asChild = false, ...props }: Side
 type SidebarGroupActionProps = React.ComponentProps<'button'> & { asChild?: boolean }
 
 export function SidebarGroupAction({ className, asChild = false, ...props }: SidebarGroupActionProps): React.ReactElement {
-  const Comp = asChild ? Slot : 'button'
+  const Comp = asChild ? Slot.Root : 'button'
   return (
     <Comp
       data-slot="sidebar-group-action"
@@ -408,7 +408,7 @@ type SidebarMenuButtonProps = React.ComponentProps<'button'> & {
 } & VariantProps<typeof sidebarMenuButtonVariants>
 
 export const SidebarMenuButton = ({ asChild = false, isActive = false, variant = 'default', size = 'default', tooltip, className, ref, ...props }: SidebarMenuButtonProps & { ref?: React.Ref<HTMLButtonElement> }) => {
-  const Comp = asChild ? Slot : 'button'
+  const Comp = asChild ? Slot.Root : 'button'
   const { isMobile, state } = useSidebar()
 
   const button = (
@@ -448,7 +448,7 @@ type SidebarMenuActionProps = React.ComponentProps<'button'> & {
 }
 
 export function SidebarMenuAction({ className, asChild = false, showOnHover = false, ...props }: SidebarMenuActionProps): React.ReactElement {
-  const Comp = asChild ? Slot : 'button'
+  const Comp = asChild ? Slot.Root : 'button'
   return (
     <Comp
       data-slot="sidebar-menu-action"
@@ -517,7 +517,7 @@ export function SidebarMenuSubButton({
   className,
   ...props
 }: SidebarMenuSubButtonProps): React.ReactElement {
-  const Comp = asChild ? Slot : 'a'
+  const Comp = asChild ? Slot.Root : 'a'
   return (
     <Comp
       data-slot="sidebar-menu-sub-button"
