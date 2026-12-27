@@ -5,16 +5,38 @@
 `make -C frontend lint` (also part of the root `make lint`) runs both:
 
 - `npm run typecheck` — `tsc --noEmit` with TypeScript 7 (`node_modules/typescript7`).
-- `npm run lint` — `eslint --max-warnings 0 .` with the flat config in `eslint.config.js`.
+- `npm run lint` — ESLint 10, `eslint --max-warnings 0 .` with the flat config in `eslint.config.js`.
 
-typescript-eslint cannot load TypeScript 7 yet, so the root `typescript` dependency stays on 6.x for ESLint and the compiler runs from the `typescript7` alias. Do not bump the root `typescript` to 7 until typescript-eslint supports it.
+typescript-eslint cannot load TypeScript 7 yet, so the root `typescript` dependency stays on 6.0.x for ESLint and the compiler runs from the `typescript7` alias. Dependabot ignores major and minor `typescript` bumps for this reason. Do not bump the root `typescript` until typescript-eslint supports the new version.
 
-The config is deliberately strict: typescript-eslint `strictTypeChecked` + `stylisticTypeChecked`, every `react-hooks` rule (including the React Compiler rules) as an error, `jsx-a11y` strict, and a ban on `style` props. Any warning fails the build.
+The config is deliberately strict and any warning fails the build:
 
+- typescript-eslint `strictTypeChecked` + `stylisticTypeChecked`.
+- `@eslint-react` `strict-type-checked` (React 19 APIs, leaked timers and listeners, leaked `&&` renders, unstable default props, missing button types), with every rule as an error.
+- Every `react-hooks` rule, including the React Compiler rules. `@eslint-react`'s copies of those rules are off so each problem is reported once, under `react-hooks/*`.
+- `jsx-a11y-x` strict.
+- `woodpecker/no-style-prop`: no `style` prop on any element or component.
+
+Writing React 19 code:
+
+- Components take `ref` as a prop (`ref?: React.Ref<T>`, or `React.ComponentProps<typeof X>` for wrappers); never `forwardRef`.
+- Read context with `use(Context)` and provide it with `<Context value={...}>`; give each context a `displayName`.
 - Fix the code, not the rule. Prefer deriving state during render, event handlers, `useEffectEvent`, and the hooks in `src/hooks/` (`useDraftState`, `useQueryResults`, `useChartsReady`, `useHeldValue`) over effects that call `setState`.
 - Without `noUncheckedIndexedAccess`, `arr[i]` is typed non-null, so a runtime guard on it is flagged as unnecessary. Use `arr.at(i)` (typed `T | undefined`) or `Object.hasOwn` for record lookups.
 - Use `rendersContent(node)` from `src/lib/reactNode` instead of truthiness checks on `ReactNode`.
-- A suppression must be `// eslint-disable-next-line <rule> -- <reason>` on the line directly above the reported line. Unused directives are errors. Inline `style` is only allowed this way, for values computed at runtime (board size, progress widths, chart colours).
+
+Suppressions are rare and enforced by `@eslint-community/eslint-comments`:
+
+- Only `// eslint-disable-next-line <rule> -- <reason>` on the line directly above the reported line. File-wide and block disables are errors, and so is a missing reason or an unused directive.
+- Some rules can never be disabled: `no-explicit-any`, `ban-ts-comment`, the `no-unsafe-*` and promise rules, `switch-exhaustiveness-check`, `react-hooks/rules-of-hooks`, `react-hooks/exhaustive-deps`, leaked rendering and leaked web API rules, `eqeqeq`, `no-console` and `no-debugger` (see `neverDisabled` in `eslint.config.js`).
+- Inline `style` is only allowed for values computed at runtime (board size, progress widths, chart colours), as `// eslint-disable-next-line woodpecker/no-style-prop -- <why>`.
+
+### Claude Code hooks
+
+`.claude/settings.json` runs the same checks while an agent works:
+
+- After every `Edit` / `Write` of a frontend `.ts`, `.tsx` or `.js` file, `.claude/hooks/lint-edited-file.sh` lints that file and hands any errors back to the agent.
+- Before an agent finishes, `.claude/hooks/check-frontend.sh` runs the typecheck and lints every changed frontend file; it blocks finishing until they pass.
 
 ## Error handling and toasts
 
