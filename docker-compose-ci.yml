@@ -1,0 +1,10 @@
+services:
+  db:
+    volumes: !reset []
+
+  backend:
+    image: woodpecker-backend:ci
+
+volumes:
+  pgdata:
+    name: woodpecker-ci-pgdata

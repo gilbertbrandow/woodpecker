@@ -215,14 +215,92 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      pull-requests: write
       security-events: write
+    env:
+      COMPOSE_PROJECT_NAME: woodpecker-ci
+      COMPOSE_FILE: docker-compose.yml:docker-compose-prod.yml:docker-compose-ci.yml
+      SECRET_KEY: ci-smoke-test
+      LICHESS_CLIENT_ID: woodpecker-ci
+      LICHESS_REDIRECT_URI: http://localhost/api/auth/callback
+      APP_ORIGIN: http://localhost
+      BACKUP_BUCKET: unused
+      GHCR_OWNER: unused
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+
       - name: Build
         run: docker build --target prod -t woodpecker-backend:ci backend/
+
+      - name: Smoke test prod image
+        id: smoke
+        run: |
+          docker compose up -d --no-build db backend
+          for attempt in $(seq 1 30); do
+            docker compose exec -T backend true 2>/dev/null && break
+            if [ "$attempt" = 30 ]; then
+              echo "::error::The backend container did not start."
+              exit 1
+            fi
+            sleep 2
+          done
+          docker compose exec -T backend alembic upgrade head
+          docker compose exec -T backend python - < backend/scripts/smoke_test_prod.py
+
+      - name: Backend logs
+        if: failure() && steps.smoke.outcome == 'failure'
+        run: docker compose logs backend
+
+      - name: Check image contents and size
+        id: contents
+        run: |
+          uv export --project backend --locked --no-dev --no-hashes --no-emit-project --no-header --no-annotate --quiet > "$RUNNER_TEMP/lock-export.txt"
+          docker run --rm -i --entrypoint python woodpecker-backend:ci - < backend/scripts/probe_prod_image.py > "$RUNNER_TEMP/probe.json"
+          python3 backend/scripts/check_prod_image.py \
+            --probe "$RUNNER_TEMP/probe.json" \
+            --lock-export "$RUNNER_TEMP/lock-export.txt" \
+            --image-user "$(docker image inspect --format '{{.Config.User}}' woodpecker-backend:ci)" \
+            --image-size "$(docker image inspect --format '{{.Size}}' woodpecker-backend:ci)" \
+            --python-version-file backend/.python-version \
+            --budget backend/image-budget.json \
+            --markdown "$RUNNER_TEMP/backend-image-size.md"
+
+      - name: Read size report
+        id: report
+        if: always() && steps.contents.outcome != 'skipped'
+        run: |
+          test -f "$RUNNER_TEMP/backend-image-size.md"
+          cat "$RUNNER_TEMP/backend-image-size.md" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo 'markdown<<REPORT_END'
+            cat "$RUNNER_TEMP/backend-image-size.md"
+            echo 'REPORT_END'
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Comment on PR
+        if: always() && steps.report.outcome == 'success'
+        continue-on-error: true
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          REPORT: ${{ steps.report.outputs.markdown }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const body = process.env.REPORT;
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
+            const existing = comments.find((comment) => comment.body?.includes('<!-- backend-image-size -->'));
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }
 
       - name: Scan with Trivy
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0

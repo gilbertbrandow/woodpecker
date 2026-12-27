@@ -40,11 +40,12 @@ RUN apt-get update \
   && apt-get upgrade -y --no-install-recommends \
   && rm -rf /var/lib/apt/lists/* \
   && python -m pip uninstall -y pip \
-  && useradd --system --no-log-init --create-home --shell /usr/sbin/nologin app
+  && groupadd --system --gid 10001 app \
+  && useradd --system --no-log-init --uid 10001 --gid app --create-home --shell /usr/sbin/nologin app
 COPY --from=builder /opt/venv /opt/venv
 WORKDIR /app
 COPY app /app/app
 COPY migrations /app/migrations
-USER app
+USER 10001:10001
 EXPOSE 8000
 CMD ["gunicorn", "-b", "0.0.0.0:8000", "app:create_app()", "--workers", "1", "--threads", "4", "--timeout", "60"]
