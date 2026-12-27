@@ -1,10 +1,10 @@
 import { PageWrapper } from '../components/PageWrapper'
-import * as React from 'react'
-import { useState, useEffect, useMemo } from 'react'
+import type * as React from 'react'
+import { useState, useEffect, useMemo, useCallback } from 'react'
 import { useNavigate, useParams, Link } from '@tanstack/react-router'
 import { toast } from '../lib/toast'
 import { Ban, ChevronDown, Loader2, Play } from 'lucide-react'
-import { type ColumnDef, type StockFeatures } from '@tanstack/react-table'
+import type { ColumnDef, StockFeatures } from '@tanstack/react-table'
 import {
   ComposedChart,
   Bar,
@@ -50,11 +50,13 @@ import { StatusBadge, runStatusToStatusValue, trainingStateToStatusValue } from 
 import { ProgressBar } from '../components/ProgressBar'
 import { col, actionCol, DataTable } from '../components/DataTable'
 import { formatDuration } from '../components/schedules/DurationInput'
-import { formatDate, formatStartedAt } from '../lib/utils'
+import { formatDate, formatStartedAt, cn } from '../lib/utils'
 import { TrainingProgressCard } from '../components/TrainingProgressCard'
 import { CurrentTrainingStatus } from '../components/CurrentTrainingStatus'
 import { ConceptIcon } from '../components/ConceptIcon'
 import { CONCEPT_ICONS, DATA_ICONS } from '../lib/icons'
+import { ignoreHandledError } from '../lib/noop'
+import { useChartsReady } from '../hooks/useChartsReady'
 
 const ACCURACY_CONFIG: ChartConfig = {
   bar: { label: 'Accuracy %', color: 'hsl(var(--chart-1))' },
@@ -66,7 +68,7 @@ const SOLVE_TIME_CONFIG: ChartConfig = {
   trend: { label: 'Trend', color: 'hsl(var(--chart-2))' },
 }
 
-type RunStatPoint = { label: string; value: number; trend: number | null; completed: boolean; inProgress: boolean }
+interface RunStatPoint { label: string; value: number; trend: number | null; completed: boolean; inProgress: boolean }
 
 function buildAccuracyData(runs: RunSlot[], runCount: number): RunStatPoint[] {
   return Array.from({ length: runCount }, (_, i) => {
@@ -99,6 +101,12 @@ function buildSolveTimeData(insights: TrainingInsights | null, runs: RunSlot[], 
   })
 }
 
+function startRunLabel(isStarting: boolean, scheduledStartAt: string | null): string {
+  if (isStarting) return 'Starting…'
+  if (scheduledStartAt && new Date(scheduledStartAt) > new Date()) return 'Start run early'
+  return 'Start run'
+}
+
 function formatSolveSeconds(secs: number): string {
   const m = Math.floor(secs / 60)
   const s = secs % 60
@@ -126,9 +134,9 @@ export function TrainingPage(): React.ReactElement | null {
   const [insightsLoading, setInsightsLoading] = useState(false)
   const [progress, setProgress] = useState<TrainingProgressData | null>(null)
   const [detailStatus, setDetailStatus] = useState<TrainingDetailStatus | null>(null)
-  const [chartsReady, setChartsReady] = useState(false)
+  const chartsReady = useChartsReady()
 
-  useSetBreadcrumbTitle(training?.schedule?.name, undefined, 'Training')
+  useSetBreadcrumbTitle(training?.schedule.name, undefined, 'Training')
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -136,28 +144,27 @@ export function TrainingPage(): React.ReactElement | null {
     }
   }, [user, authLoading, navigate])
 
-  useEffect(() => { setChartsReady(true) }, [])
-
   useEffect(() => {
     if (!user || !training) return
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
-    api.training.getDetailStatus(training.id, tz).then(setDetailStatus).catch(() => {})
+    api.training.getDetailStatus(training.id, tz).then(setDetailStatus).catch(ignoreHandledError)
   }, [user, training])
 
-  useEffect(() => {
-    if (activeTab !== 'insights' || !user || !training) return
-    if (insights === null) {
+  const changeTab = (tab: string): void => {
+    setActiveTab(tab)
+    if (tab !== 'insights' || !training) return
+    if (insights === null && !insightsLoading) {
       setInsightsLoading(true)
       api.training
         .getInsights(training.id)
         .then(setInsights)
-        .catch(() => {})
-        .finally(() => setInsightsLoading(false))
+        .catch(ignoreHandledError)
+        .finally(() => { setInsightsLoading(false); })
     }
     if (progress === null) {
-      api.training.getProgress(training.id).then(setProgress).catch(() => {})
+      api.training.getProgress(training.id).then(setProgress).catch(ignoreHandledError)
     }
-  }, [activeTab, insights, progress, user, training])
+  }
 
   useEffect(() => {
     if (!user) return
@@ -166,21 +173,17 @@ export function TrainingPage(): React.ReactElement | null {
         setTraining(t)
         setRuns(fetchedRuns)
       })
-      .catch(() => {})
-      .finally(() => setPageLoading(false))
+      .catch(ignoreHandledError)
+      .finally(() => { setPageLoading(false); })
   }, [id, user])
 
 
-  const reloadRunSlots = (): void => {
-    api.runs.list(id).then(setRuns).catch(() => {})
-  }
-
-  const handleStartRun = async (runIndex: number): Promise<void> => {
+  const handleStartRun = useCallback(async (runIndex: number): Promise<void> => {
     if (startingIndex !== null || !training) return
     setStartingIndex(runIndex)
     try {
       const newRun = await api.runs.start(training.id, runIndex)
-      reloadRunSlots()
+      api.runs.list(id).then(setRuns).catch(ignoreHandledError)
       void navigate({
         to: '/app/runs/$runId/solve',
         params: { runId: String(newRun.id) },
@@ -188,7 +191,7 @@ export function TrainingPage(): React.ReactElement | null {
     } catch {
       setStartingIndex(null)
     }
-  }
+  }, [startingIndex, training, id, navigate])
 
   const handleAbortTraining = async (): Promise<void> => {
     if (!training || aborting) return
@@ -220,7 +223,7 @@ export function TrainingPage(): React.ReactElement | null {
     const canManage = !!training && !!user && training.owner.id === user.id && (training.status === 'not_started' || training.status === 'in_progress')
     const completedCount = runs.filter((r) => r.status === 'completed').length
     const hasActive = runs.some((r) => r.status === 'active')
-    const startableIndex = canManage && !hasActive && completedCount < (training?.schedule.runCount ?? 0) ? completedCount : null
+    const startableIndex = canManage && !hasActive && completedCount < training.schedule.runCount ? completedCount : null
     return [
       col({
         id: 'runIndex',
@@ -316,7 +319,7 @@ export function TrainingPage(): React.ReactElement | null {
                   aria-label="Start run"
                 >
                   <Play className="h-3 w-3" />
-                  {isStarting ? 'Starting…' : slot.scheduledStartAt && new Date(slot.scheduledStartAt) > new Date() ? 'Start run early' : 'Start run'}
+                  {startRunLabel(isStarting, slot.scheduledStartAt)}
                 </button>
               </div>
             )
@@ -368,7 +371,7 @@ export function TrainingPage(): React.ReactElement | null {
           </div>
         </div>
         {isOwner && training.status === 'in_progress' && (
-          <Button variant="destructive" size="sm" onClick={() => setShowAbortDialog(true)}>
+          <Button variant="destructive" size="sm" onClick={() => { setShowAbortDialog(true); }}>
             Abort training
           </Button>
         )}
@@ -395,14 +398,10 @@ export function TrainingPage(): React.ReactElement | null {
             Schedule
           </span>
         </div>
-        <div
+        <Link
+          to="/app/schedules/$scheduleId"
+          params={{ scheduleId: String(schedule.id) }}
           className="flex cursor-pointer items-center gap-4 px-4 py-3 transition-colors hover:bg-muted/50"
-          onClick={() =>
-            void navigate({
-              to: '/app/schedules/$scheduleId',
-              params: { scheduleId: String(schedule.id) },
-            })
-          }
         >
           <span className="flex min-w-0 flex-1 items-center gap-2">
             <ConceptIcon concept="Schedule" className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -415,10 +414,10 @@ export function TrainingPage(): React.ReactElement | null {
               {formatDuration(schedule.totalHours)}
             </span>
           )}
-        </div>
+        </Link>
       </div>
 
-      <Tabs value={activeTab} onValueChange={setActiveTab}>
+      <Tabs value={activeTab} onValueChange={changeTab}>
         <TabsList className="mb-6">
           <TabsTrigger value="configure">Runs</TabsTrigger>
           <TabsTrigger value="insights">Insights</TabsTrigger>
@@ -433,8 +432,7 @@ export function TrainingPage(): React.ReactElement | null {
               >
                 <span className="flex items-center gap-2 text-sm font-medium">
                   <ChevronDown
-                    className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200"
-                    style={{ transform: runsOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}
+                    className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200', runsOpen && 'rotate-180')}
                   />
                   Runs{schedule.runCount > 0 ? ` (${schedule.runCount})` : ''}
                 </span>
@@ -471,8 +469,7 @@ export function TrainingPage(): React.ReactElement | null {
                 >
                   <span className="flex items-center gap-2 text-sm font-medium">
                     <ChevronDown
-                      className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200"
-                      style={{ transform: progressOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}
+                      className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200', progressOpen && 'rotate-180')}
                     />
                     Progress
                   </span>
@@ -502,8 +499,7 @@ export function TrainingPage(): React.ReactElement | null {
                 >
                   <span className="flex items-center gap-2 text-sm font-medium">
                     <ChevronDown
-                      className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200"
-                      style={{ transform: statsOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}
+                      className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200', statsOpen && 'rotate-180')}
                     />
                     Stats
                   </span>
@@ -543,8 +539,8 @@ export function TrainingPage(): React.ReactElement | null {
                             <YAxis hide domain={[0, 100]} />
                             <ChartTooltip
                               content={({ active, payload }) => {
-                                if (!active || !payload?.length) return null
-                                const point = payload[0]?.payload as RunStatPoint
+                                const point = payload.at(0)?.payload as RunStatPoint | undefined
+                                if (!active || point === undefined) return null
                                 if (!point.completed && !point.inProgress) return null
                                 return (
                                   <div className="rounded-md border bg-background px-3 py-2 text-xs shadow-md">
@@ -608,8 +604,8 @@ export function TrainingPage(): React.ReactElement | null {
                               <YAxis hide />
                               <ChartTooltip
                                 content={({ active, payload }) => {
-                                  if (!active || !payload?.length) return null
-                                  const point = payload[0]?.payload as RunStatPoint
+                                  const point = payload.at(0)?.payload as RunStatPoint | undefined
+                                  if (!active || point === undefined) return null
                                   if (!point.completed && !point.inProgress) return null
                                   return (
                                     <div className="rounded-md border bg-background px-3 py-2 text-xs shadow-md">

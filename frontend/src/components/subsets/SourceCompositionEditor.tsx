@@ -1,4 +1,5 @@
-import * as React from "react";
+import { ignoreHandledError } from '../../lib/noop'
+import type * as React from "react";
 import { useState, useEffect, useMemo } from "react";
 import { DataTable } from "../DataTable";
 import { ChevronDown, CircleHelp, CircleOff, Plus, Trash2 } from "lucide-react";
@@ -88,13 +89,32 @@ const SUBSET_REF_BG = "bg-zinc-100 dark:bg-zinc-800/50";
 
 const CANDIDATE_MOVE_COUNTS = [3, 4, 5, 6] as const;
 
-type SourceCompositionEditorProps = {
+function SourceConfigEditor({
+  entry,
+  onChange,
+  disabled,
+}: {
+  entry: SourceEntry;
+  onChange: (config: SourceEntry["config"]) => void;
+  disabled: boolean;
+}): React.ReactElement {
+  switch (entry.source) {
+    case "DECOY":
+      return <DecoyConfigEditor config={entry.config} onChange={onChange} disabled={disabled} />;
+    case "LICHESS_TACTIC":
+      return <LichessTacticConfigEditor config={entry.config} onChange={onChange} disabled={disabled} />;
+    case "SCRAPED_POSITIONAL":
+      return <ScrapedPositionalConfig value={entry.config} onChange={onChange} disabled={disabled} />;
+  }
+}
+
+interface SourceCompositionEditorProps {
   value: { sources: SourceEntry[]; subsetRefs: SubsetRefEntry[] };
   onChange: (v: { sources: SourceEntry[]; subsetRefs: SubsetRefEntry[] }) => void;
   excludeSubsets: number[];
   onExcludeSubsetsChange: (v: number[]) => void;
   disabled?: boolean;
-};
+}
 
 function defaultConfig(
   source: KnownSource,
@@ -133,11 +153,10 @@ function DecoyConfigEditor({
     strength: config.opening?.strength ?? 0,
   };
 
-  const setOpening = (v: OpeningValue): void =>
-    onChange({
+  const setOpening = (v: OpeningValue): void => { onChange({
       ...config,
       opening: v.items.length > 0 ? { items: v.items, strength: v.strength } : undefined,
-    });
+    }); };
 
   return (
     <div className="flex flex-col gap-3">
@@ -149,8 +168,7 @@ function DecoyConfigEditor({
           >
             <span className="flex items-center gap-2 text-sm font-medium">
               <ChevronDown
-                className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200"
-                style={{ transform: countsOpen ? "rotate(180deg)" : "rotate(0deg)" }}
+                className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200', countsOpen && 'rotate-180')}
               />
               Possible candidate moves
             </span>
@@ -166,7 +184,7 @@ function DecoyConfigEditor({
                   key={n}
                   type="button"
                   disabled={disabled}
-                  onClick={() => toggleCount(n)}
+                  onClick={() => { toggleCount(n); }}
                   className={`rounded-full border px-3 py-1 text-sm transition-colors disabled:pointer-events-none disabled:opacity-50 ${
                     selected
                       ? "border-foreground bg-foreground text-background"
@@ -190,8 +208,7 @@ function DecoyConfigEditor({
           >
             <span className="flex items-center gap-2 text-sm font-medium">
               <ChevronDown
-                className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200"
-                style={{ transform: openingOpen ? "rotate(180deg)" : "rotate(0deg)" }}
+                className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200', openingOpen && 'rotate-180')}
               />
               Openings
             </span>
@@ -239,8 +256,7 @@ function LichessTacticConfigEditor({
     strength: config.openings?.strength ?? 0,
   };
 
-  const setRating = (v: RatingValue): void =>
-    onChange({
+  const setRating = (v: RatingValue): void => { onChange({
       ...config,
       rating: {
         min: v.min,
@@ -248,18 +264,17 @@ function LichessTacticConfigEditor({
         ...(v.mean !== null ? { mean: v.mean } : {}),
         ...(v.sigma !== null ? { sigma: v.sigma } : {}),
       },
-    });
+    }); };
 
   const setThemes = (v: Record<string, number>): void => {
     const filtered = Object.fromEntries(Object.entries(v).filter(([, w]) => w !== 1));
     onChange({ ...config, themes: Object.keys(filtered).length > 0 ? filtered : undefined });
   };
 
-  const setOpening = (v: OpeningValue): void =>
-    onChange({
+  const setOpening = (v: OpeningValue): void => { onChange({
       ...config,
       openings: v.items.length > 0 ? { items: v.items, strength: v.strength } : undefined,
-    });
+    }); };
 
   return (
     <div className="flex flex-col gap-3">
@@ -271,8 +286,7 @@ function LichessTacticConfigEditor({
           >
             <span className="flex items-center gap-2 text-sm font-medium">
               <ChevronDown
-                className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200"
-                style={{ transform: ratingOpen ? "rotate(180deg)" : "rotate(0deg)" }}
+                className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200', ratingOpen && 'rotate-180')}
               />
               Puzzle rating
             </span>
@@ -296,8 +310,7 @@ function LichessTacticConfigEditor({
           >
             <span className="flex items-center gap-2 text-sm font-medium">
               <ChevronDown
-                className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200"
-                style={{ transform: themesOpen ? "rotate(180deg)" : "rotate(0deg)" }}
+                className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200', themesOpen && 'rotate-180')}
               />
               Tactical themes
             </span>
@@ -321,8 +334,7 @@ function LichessTacticConfigEditor({
           >
             <span className="flex items-center gap-2 text-sm font-medium">
               <ChevronDown
-                className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200"
-                style={{ transform: openingOpen ? "rotate(180deg)" : "rotate(0deg)" }}
+                className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200', openingOpen && 'rotate-180')}
               />
               Openings
             </span>
@@ -378,7 +390,7 @@ function SubsetRefRow({
   onRemove: () => void;
   disabled: boolean;
 }): React.ReactElement {
-  const sourcesInSubset = subset?.config?.sources?.map((s) => s.source) ?? [];
+  const sourcesInSubset = subset?.config?.sources.map((s) => s.source) ?? [];
   // Fallback to all sources if we don't know what's in this subset
   const knownSources = sourcesInSubset.length > 0 ? sourcesInSubset : [...ALL_SOURCE_TYPES];
 
@@ -419,7 +431,7 @@ function SubsetRefRow({
           <label key={src} className="flex items-center gap-2 cursor-pointer">
             <Checkbox
               checked={!(entry.excludeSources?.includes(src) ?? false)}
-              onCheckedChange={() => toggleSource(src)}
+              onCheckedChange={() => { toggleSource(src); }}
               disabled={disabled}
             />
             <span className="text-xs">{(SOURCE_LABELS as Record<string, string>)[src] ?? src}</span>
@@ -521,7 +533,7 @@ function ExcludedSubsetsTable({
         hideSearch
         pageSize={50}
         footerRow={!disabled ? <span className="text-sm text-muted-foreground">+ Add subset</span> : undefined}
-        onFooterRowClick={!disabled ? () => setSelectorOpen(true) : undefined}
+        onFooterRowClick={!disabled ? () => { setSelectorOpen(true); } : undefined}
       />
     </div>
   );
@@ -575,7 +587,7 @@ export function SourceCompositionEditor({
           return next;
         });
       })
-      .catch(() => {});
+      .catch(ignoreHandledError);
   }, []);
 
   const totalEntries = value.sources.length + value.subsetRefs.length;
@@ -699,7 +711,7 @@ export function SourceCompositionEditor({
           const isOpen = openCards.has(source);
           const isLast = isActive && totalEntries === 1;
           const entryIndex = value.sources.findIndex((e) => e.source === source);
-          const entry = value.sources[entryIndex];
+          const entry = entryIndex >= 0 ? value.sources[entryIndex] : undefined;
 
           return (
             <Collapsible key={source} open={isActive && isOpen}>
@@ -709,17 +721,20 @@ export function SourceCompositionEditor({
                   !isActive && "bg-muted/30",
                 )}
               >
-                <div
-                  className={cn(
-                    "flex items-center gap-3 px-4 py-3",
-                    isActive && "cursor-pointer select-none",
-                  )}
-                  onClick={() => isActive && toggleCard(source)}
-                >
+                <div className="flex items-center gap-3 px-4 py-3">
+                  <button
+                    type="button"
+                    className={cn(
+                      "flex flex-1 items-center gap-3 text-left",
+                      isActive && "cursor-pointer select-none",
+                    )}
+                    onClick={() => { toggleCard(source); }}
+                    disabled={!isActive}
+                    aria-expanded={isActive && isOpen}
+                  >
                   {isActive ? (
                     <ChevronDown
-                      className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200"
-                      style={{ transform: isOpen ? "rotate(180deg)" : "rotate(0deg)" }}
+                      className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200', isOpen && 'rotate-180')}
                     />
                   ) : (
                     <CircleOff className="h-4 w-4 shrink-0 text-muted-foreground/40" />
@@ -736,12 +751,13 @@ export function SourceCompositionEditor({
                       {SOURCE_LABELS[source]}
                     </span>
                   </div>
+                  </button>
 
                   <a
                     href={SOURCE_ABOUT_URLS[source]}
                     target="_blank"
                     rel="noopener noreferrer"
-                    onClick={(e) => e.stopPropagation()}
+                    onClick={(e) => { e.stopPropagation(); }}
                     className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
                     aria-label={`About ${SOURCE_LABELS[source]}`}
                   >
@@ -750,14 +766,11 @@ export function SourceCompositionEditor({
 
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <span
-                        className="inline-flex items-center"
-                        onClick={(e) => e.stopPropagation()}
-                      >
+                      <span className="inline-flex items-center">
                         <Switch
                           aria-label={`Include ${SOURCE_LABELS[source]}`}
                           checked={isActive}
-                          onCheckedChange={() => toggleSource(source)}
+                          onCheckedChange={() => { toggleSource(source); }}
                           disabled={disabled || isLast}
                           className={isLast ? "disabled:opacity-100" : undefined}
                         />
@@ -772,25 +785,11 @@ export function SourceCompositionEditor({
                 <CollapsibleContent>
                   {entry && (
                     <div className="border-t px-4 pb-5 pt-4">
-                      {entry.source === "DECOY" ? (
-                        <DecoyConfigEditor
-                          config={entry.config}
-                          onChange={(cfg) => updateConfig(entryIndex, cfg)}
-                          disabled={disabled}
-                        />
-                      ) : entry.source === "LICHESS_TACTIC" ? (
-                        <LichessTacticConfigEditor
-                          config={entry.config}
-                          onChange={(cfg) => updateConfig(entryIndex, cfg)}
-                          disabled={disabled}
-                        />
-                      ) : (
-                        <ScrapedPositionalConfig
-                          value={entry.config}
-                          onChange={(cfg) => updateConfig(entryIndex, cfg)}
-                          disabled={disabled}
-                        />
-                      )}
+                      <SourceConfigEditor
+                        entry={entry}
+                        onChange={(cfg) => { updateConfig(entryIndex, cfg); }}
+                        disabled={disabled}
+                      />
                     </div>
                   )}
                 </CollapsibleContent>
@@ -807,17 +806,20 @@ export function SourceCompositionEditor({
               !refsEnabled && "bg-muted/30",
             )}
           >
-            <div
-              className={cn(
-                "flex items-center gap-3 px-4 py-3",
-                refsEnabled && "cursor-pointer select-none",
-              )}
-              onClick={() => refsEnabled && toggleCard(REFS_CARD_KEY)}
-            >
+            <div className="flex items-center gap-3 px-4 py-3">
+              <button
+                type="button"
+                className={cn(
+                  "flex flex-1 items-center gap-3 text-left",
+                  refsEnabled && "cursor-pointer select-none",
+                )}
+                onClick={() => { toggleCard(REFS_CARD_KEY); }}
+                disabled={!refsEnabled}
+                aria-expanded={refsEnabled && isRefsOpen}
+              >
               {refsEnabled ? (
                 <ChevronDown
-                  className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200"
-                  style={{ transform: isRefsOpen ? "rotate(180deg)" : "rotate(0deg)" }}
+                  className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200', isRefsOpen && 'rotate-180')}
                 />
               ) : (
                 <CircleOff className="h-4 w-4 shrink-0 text-muted-foreground/40" />
@@ -838,13 +840,11 @@ export function SourceCompositionEditor({
                   )}
                 </span>
               </div>
+              </button>
 
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <span
-                    className="inline-flex items-center"
-                    onClick={(e) => e.stopPropagation()}
-                  >
+                  <span className="inline-flex items-center">
                     <Switch
                       aria-label="Include existing subsets"
                       checked={refsEnabled}
@@ -867,8 +867,8 @@ export function SourceCompositionEditor({
                     key={ref.subsetId}
                     entry={ref}
                     subset={subsetMeta.get(ref.subsetId)}
-                    onChange={(updated) => updateSubsetRef(ref.subsetId, updated)}
-                    onRemove={() => removeSubsetRef(ref.subsetId)}
+                    onChange={(updated) => { updateSubsetRef(ref.subsetId, updated); }}
+                    onRemove={() => { removeSubsetRef(ref.subsetId); }}
                     disabled={disabled}
                   />
                 ))}
@@ -877,7 +877,7 @@ export function SourceCompositionEditor({
                     options={lockedSubsets.filter((s) => !refIds.includes(s.id))}
                     value={[]}
                     onChange={(selected) => {
-                      const added = selected[0];
+                      const added = selected.at(0);
                       if (added) addSubsetRef(added);
                     }}
                     label="Add subset"
@@ -912,9 +912,9 @@ export function SourceCompositionEditor({
           options={lockedSubsets.filter(
             (s) => !excludeSubsets.includes(s.id) && !refIds.includes(s.id),
           )}
-          onAdd={(s) => onExcludeSubsetsChange([...excludeSubsets, s.id])}
-          onRemove={(id) => onExcludeSubsetsChange(excludeSubsets.filter((x) => x !== id))}
-          disabled={disabled ?? false}
+          onAdd={(s) => { onExcludeSubsetsChange([...excludeSubsets, s.id]); }}
+          onRemove={(id) => { onExcludeSubsetsChange(excludeSubsets.filter((x) => x !== id)); }}
+          disabled={disabled}
         />
       </div>
     </div>

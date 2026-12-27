@@ -1,8 +1,8 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { ChevronsUpDown } from 'lucide-react'
 import { cn } from '../lib/utils'
 
-type SelectorTriggerProps = {
+interface SelectorTriggerProps {
   open: boolean
   disabled?: boolean
   className?: string

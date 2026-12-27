@@ -1,4 +1,4 @@
-import * as React from "react";
+import type * as React from "react";
 import type { Subset } from "../../lib/api";
 import { cn } from "../../lib/utils";
 import { UserAvatar } from "../UserAvatar";
@@ -16,13 +16,13 @@ function truncate(name: string, max: number): string {
   return name.length > max ? name.slice(0, max).trimEnd() + "…" : name;
 }
 
-type SubsetIdentifierProps = {
+interface SubsetIdentifierProps {
   subset: Pick<Subset, "name" | "lockedAt" | "ownedBy">;
   showDate?: boolean;
   maxNameLength?: number;
   compact?: boolean;
   className?: string;
-};
+}
 
 export function SubsetIdentifier({
   subset,

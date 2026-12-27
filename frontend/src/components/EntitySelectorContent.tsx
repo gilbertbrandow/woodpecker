@@ -1,4 +1,4 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { X } from 'lucide-react'
 import {
   Command,
@@ -11,7 +11,7 @@ import {
 import { cn } from '../lib/utils'
 import { useEntitySearch } from '../hooks/useEntitySearch'
 
-type ItemDisplay = {
+interface ItemDisplay {
   label: string
   chipIcon: React.ReactNode
   chipFlush?: boolean           // true = no left padding (avatar flush to pill edge)
@@ -20,7 +20,7 @@ type ItemDisplay = {
   suggestionExtra?: React.ReactNode  // extra content rendered after label in suggestions only
 }
 
-type EntitySelectorContentProps<T extends { id: number }> = {
+interface EntitySelectorContentProps<T extends { id: number }> {
   value: T[]
   onChange: (items: T[]) => void
   fetchResults: (q: string) => Promise<T[]>
@@ -67,7 +67,7 @@ export function EntitySelectorContent<T extends { id: number }>({
                 <span className="ml-1.5">{label}</span>
                 <button
                   type="button"
-                  onClick={(e) => remove(item.id, e)}
+                  onClick={(e) => { remove(item.id, e); }}
                   className="ml-1 rounded-full hover:text-foreground"
                   aria-label={`Remove ${label}`}
                 >
@@ -81,8 +81,7 @@ export function EntitySelectorContent<T extends { id: number }>({
       <>
         <div className="relative">
           <CommandList>
-            {!isSearching ? (
-              showSuggestions && (
+            {!isSearching && showSuggestions && (
                 <CommandGroup heading="Suggestions">
                   {visibleSuggestions.map((item) => {
                     const { label, resultIcon, meta, suggestionExtra } = getDisplay(item)
@@ -90,7 +89,7 @@ export function EntitySelectorContent<T extends { id: number }>({
                       <CommandItem
                         key={item.id}
                         value={String(item.id)}
-                        onSelect={() => toggle(item)}
+                        onSelect={() => { toggle(item); }}
                       >
                         {resultIcon}
                         <span className="flex-1 truncate">{label}</span>
@@ -102,12 +101,12 @@ export function EntitySelectorContent<T extends { id: number }>({
                     )
                   })}
                 </CommandGroup>
-              )
-            ) : searching ? (
-              <CommandEmpty>Searching…</CommandEmpty>
-            ) : filteredResults.length === 0 ? (
+            )}
+            {isSearching && searching && <CommandEmpty>Searching…</CommandEmpty>}
+            {isSearching && !searching && filteredResults.length === 0 && (
               <CommandEmpty>{noResultsText}</CommandEmpty>
-            ) : (
+            )}
+            {isSearching && !searching && filteredResults.length > 0 && (
               <CommandGroup heading="Results">
                 {filteredResults.map((item) => {
                   const { label, resultIcon, meta } = getDisplay(item)
@@ -115,7 +114,7 @@ export function EntitySelectorContent<T extends { id: number }>({
                     <CommandItem
                       key={item.id}
                       value={String(item.id)}
-                      onSelect={() => toggle(item)}
+                      onSelect={() => { toggle(item); }}
                     >
                       {resultIcon}
                       <span className="flex-1 truncate">{label}</span>

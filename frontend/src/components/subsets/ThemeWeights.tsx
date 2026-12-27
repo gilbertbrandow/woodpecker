@@ -1,9 +1,10 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { useState, useEffect } from 'react'
 import { api, type Theme } from '../../lib/api'
 import { Input } from '../ui/input'
 import { cn } from '../../lib/utils'
 import { ThemeSlider } from './ThemeSlider'
+import { ignoreHandledError } from '../../lib/noop'
 
 export const THEME_WEIGHT_EXCLUDED = 0
 export const THEME_WEIGHT_REQUIRED = 4
@@ -36,7 +37,7 @@ function weightLabel(weight: number): string {
   return weight.toFixed(1)
 }
 
-type ThemeWeightsProps = {
+interface ThemeWeightsProps {
   value: Record<string, number>
   onChange: (v: Record<string, number>) => void
   disabled?: boolean
@@ -107,18 +108,13 @@ export function ThemeWeights({ value, onChange, disabled = false }: ThemeWeights
     api.themes
       .list()
       .then(setThemes)
-      .catch(() => {})
-      .finally(() => setLoading(false))
+      .catch(ignoreHandledError)
+      .finally(() => { setLoading(false); })
   }, [])
 
   const handleWeightChange = (name: string, weight: number): void => {
-    const next = { ...value }
-    if (Math.abs(weight - 1) < 0.001) {
-      delete next[name]
-    } else {
-      next[name] = weight
-    }
-    onChange(next)
+    const rest = Object.fromEntries(Object.entries(value).filter(([key]) => key !== name))
+    onChange(Math.abs(weight - 1) < 0.001 ? rest : { ...rest, [name]: weight })
   }
 
   const getWeight = (name: string): number => value[name] ?? 1
@@ -141,7 +137,7 @@ export function ThemeWeights({ value, onChange, disabled = false }: ThemeWeights
       <Input
         placeholder="Search themes…"
         value={search}
-        onChange={(e) => setSearch(e.target.value)}
+        onChange={(e) => { setSearch(e.target.value); }}
         disabled={disabled}
         className="h-9"
       />
@@ -154,7 +150,7 @@ export function ThemeWeights({ value, onChange, disabled = false }: ThemeWeights
             key={t.name}
             theme={t}
             weight={getWeight(t.name)}
-            onChange={(v) => handleWeightChange(t.name, v)}
+            onChange={(v) => { handleWeightChange(t.name, v); }}
             disabled={disabled}
           />
         ))}

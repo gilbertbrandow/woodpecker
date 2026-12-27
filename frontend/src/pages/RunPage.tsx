@@ -1,5 +1,5 @@
 import { PageWrapper } from '../components/PageWrapper'
-import * as React from 'react'
+import type * as React from 'react'
 import { useState, useEffect, useMemo } from 'react'
 import { useNavigate, useParams } from '@tanstack/react-router'
 import { toast } from '../lib/toast'
@@ -10,7 +10,7 @@ import {
   type Run,
   type Training,
 } from '../lib/api'
-import { formatNumber, formatSolveTime, formatSolveTimeMs, formatStartedAt } from '../lib/utils'
+import { formatNumber, formatSolveTime, formatSolveTimeMs, formatStartedAt, cn } from '../lib/utils'
 import { useSetBreadcrumbTitle } from '../hooks/useSetBreadcrumbTitle'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs'
 import {
@@ -31,6 +31,8 @@ import { RunTrainingItemTable } from '../components/runs/RunTrainingItemTable'
 import { RunPaceCard } from '../features/board/RunPaceCard'
 import { UserAvatar } from '../components/UserAvatar'
 import { ConceptIcon } from '../components/ConceptIcon'
+import { ignoreHandledError } from '../lib/noop'
+import { solveTimeRange } from '../lib/solveTimeRange'
 
 function InsightsTab({ run }: { run: Run }): React.ReactElement {
   const [breakdownOpen, setBreakdownOpen] = useState(true)
@@ -61,8 +63,7 @@ function InsightsTab({ run }: { run: Run }): React.ReactElement {
           >
             <span className="flex items-center gap-2 text-sm font-medium">
               <ChevronDown
-                className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200"
-                style={{ transform: breakdownOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}
+                className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200', breakdownOpen && 'rotate-180')}
               />
               Breakdown
             </span>
@@ -122,8 +123,7 @@ function InsightsTab({ run }: { run: Run }): React.ReactElement {
             >
               <span className="flex items-center gap-2 text-sm font-medium">
                 <ChevronDown
-                  className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200"
-                  style={{ transform: paceOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}
+                  className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200', paceOpen && 'rotate-180')}
                 />
                 Pace
               </span>
@@ -158,11 +158,13 @@ function ConfigureTab({
   const [maxSolveSeconds, setMaxSolveSeconds] = useState<number | null>(runTarget?.targetMaxSolveSeconds ?? null)
   const [saving, setSaving] = useState(false)
 
-  useEffect(() => {
+  const [syncedTarget, setSyncedTarget] = useState(runTarget)
+  if (syncedTarget !== runTarget) {
+    setSyncedTarget(runTarget)
     setAccuracy(runTarget?.targetAccuracy ?? null)
     setMinSolveSeconds(runTarget?.targetMinSolveSeconds ?? null)
     setMaxSolveSeconds(runTarget?.targetMaxSolveSeconds ?? null)
-  }, [runTarget])
+  }
 
   const isActive = run.status === 'active'
 
@@ -192,17 +194,15 @@ function ConfigureTab({
     return `${formatSolveTime(minSolveSeconds)} – ${formatSolveTime(maxSolveSeconds)} m:s`
   })()
 
-  const handleSolveTimeChange = ([v1, v2]: (number | undefined)[]) => {
-    const newMax = v2 === 0 ? null : (v2 ?? null)
-    const newMin = (!v1 || newMax === null || v1 >= (v2 ?? 0)) ? null : v1
-    setMinSolveSeconds(newMin)
-    setMaxSolveSeconds(newMax)
+  const handleSolveTimeChange = (values: (number | undefined)[]) => {
+    const { min, max } = solveTimeRange(values)
+    setMinSolveSeconds(min)
+    setMaxSolveSeconds(max)
   }
 
-  const handleSolveTimeCommit = ([v1, v2]: (number | undefined)[]) => {
-    const newMax = v2 === 0 ? null : (v2 ?? null)
-    const newMin = (!v1 || newMax === null || v1 >= (v2 ?? 0)) ? null : v1
-    void saveTarget(accuracy, newMin, newMax)
+  const handleSolveTimeCommit = (values: (number | undefined)[]) => {
+    const { min, max } = solveTimeRange(values)
+    void saveTarget(accuracy, min, max)
   }
 
   return (
@@ -224,8 +224,8 @@ function ConfigureTab({
           max={100}
           step={1}
           value={[accuracy ?? 0]}
-          onValueChange={([v]) => setAccuracy(v ?? 0)}
-          onValueCommit={([v]) => void saveTarget(v ?? 0, minSolveSeconds, maxSolveSeconds)}
+          onValueChange={([v]) => { setAccuracy(v); }}
+          onValueCommit={([v]) => void saveTarget(v, minSolveSeconds, maxSolveSeconds)}
           disabled={!isActive || saving || !isOwner}
           className={accuracy === null ? 'opacity-40' : ''}
         />
@@ -282,12 +282,13 @@ export function RunPage(): React.ReactElement | null {
   const [run, setRun] = useState<Run | null>(null)
   const [participation, setParticipation] = useState<Training | null>(null)
   const [pageLoading, setPageLoading] = useState(true)
+  const runTrainingId = run?.trainingId
   const breadcrumbParents = useMemo(
     () =>
-      participation && run
-        ? [{ label: participation.schedule.name, to: `/app/training/${run.trainingId}` }]
+      participation && runTrainingId !== undefined
+        ? [{ label: participation.schedule.name, to: `/app/training/${runTrainingId}` }]
         : undefined,
-    [participation, run?.trainingId],
+    [participation, runTrainingId],
   )
   useSetBreadcrumbTitle(run ? `Run ${run.runIndex + 1}` : undefined, breadcrumbParents, 'Run')
 
@@ -305,10 +306,10 @@ export function RunPage(): React.ReactElement | null {
         api.training
           .get(fetchedRun.trainingId)
           .then(setParticipation)
-          .catch(() => {})
+          .catch(ignoreHandledError)
       })
-      .catch(() => {})
-      .finally(() => setPageLoading(false))
+      .catch(ignoreHandledError)
+      .finally(() => { setPageLoading(false); })
   }, [runId, user])
 
   if (authLoading || !user) return null

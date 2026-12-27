@@ -1,41 +1,34 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { useState, useEffect, useRef } from 'react'
 import { X, TriangleAlert } from 'lucide-react'
 import { api, type Opening } from '../../lib/api'
 import { Input } from '../ui/input'
 import { Badge } from '../ui/badge'
 import { Slider } from '../ui/slider'
+import { ignoreHandledError } from '../../lib/noop'
+import { useDebounce } from '../../hooks/useDebounce'
+import { useQueryResults } from '../../hooks/useQueryResults'
 
-export type OpeningValue = {
+export interface OpeningValue {
   items: string[]
   strength: number
 }
 
-type OpeningSelectorProps = {
+interface OpeningSelectorProps {
   value: OpeningValue
   onChange: (v: OpeningValue) => void
   disabled?: boolean
   hideWarning?: boolean
 }
 
-function useDebounce<T>(value: T, delay: number): T {
-  const [debounced, setDebounced] = useState(value)
-  useEffect(() => {
-    const t = setTimeout(() => setDebounced(value), delay)
-    return () => clearTimeout(t)
-  }, [value, delay])
-  return debounced
-}
-
 export function OpeningSelector({ value, onChange, disabled = false, hideWarning = false }: OpeningSelectorProps): React.ReactElement {
   const [query, setQuery] = useState('')
-  const [results, setResults] = useState<Opening[]>([])
-  const [searching, setSearching] = useState(false)
   const [showDropdown, setShowDropdown] = useState(false)
-  const [displayNames, setDisplayNames] = useState<Record<string, string>>({})
+  const [displayNames, setDisplayNames] = useState<Partial<Record<string, string>>>({})
   const containerRef = useRef<HTMLDivElement>(null)
   const fetchedNamesRef = useRef<Set<string>>(new Set())
   const debouncedQuery = useDebounce(query, 300)
+  const { results, searching } = useQueryResults(debouncedQuery, api.openings.search)
 
   useEffect(() => {
     value.items.forEach((name) => {
@@ -49,26 +42,9 @@ export function OpeningSelector({ value, onChange, disabled = false, hideWarning
             setDisplayNames((prev) => ({ ...prev, [name]: match.displayName ?? name }))
           }
         })
-        .catch(() => {})
+        .catch(ignoreHandledError)
     })
   }, [value.items])
-
-  useEffect(() => {
-    if (debouncedQuery.length < 2) {
-      setResults([])
-      setShowDropdown(false)
-      return
-    }
-    setSearching(true)
-    api.openings
-      .search(debouncedQuery)
-      .then((data) => {
-        setResults(data)
-        setShowDropdown(true)
-      })
-      .catch(() => setResults([]))
-      .finally(() => setSearching(false))
-  }, [debouncedQuery])
 
   useEffect(() => {
     const handler = (e: MouseEvent): void => {
@@ -77,13 +53,14 @@ export function OpeningSelector({ value, onChange, disabled = false, hideWarning
       }
     }
     document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
+    return () => { document.removeEventListener('mousedown', handler); }
   }, [])
 
   const addOpening = (opening: Opening): void => {
     if (value.items.includes(opening.name)) return
-    if (opening.displayName) {
-      setDisplayNames((prev) => ({ ...prev, [opening.name]: opening.displayName as string }))
+    const { displayName } = opening
+    if (displayName) {
+      setDisplayNames((prev) => ({ ...prev, [opening.name]: displayName }))
     }
     onChange({ ...value, items: [...value.items, opening.name] })
     setQuery('')
@@ -120,8 +97,8 @@ export function OpeningSelector({ value, onChange, disabled = false, hideWarning
         <Input
           placeholder="Search openings…"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onFocus={() => results.length > 0 && setShowDropdown(true)}
+          onChange={(e) => { setQuery(e.target.value); setShowDropdown(true) }}
+          onFocus={() => { if (results.length > 0) setShowDropdown(true) }}
           disabled={disabled}
           className="h-9"
         />
@@ -162,7 +139,7 @@ export function OpeningSelector({ value, onChange, disabled = false, hideWarning
               {!disabled && (
                 <button
                   type="button"
-                  onClick={() => removeOpening(name)}
+                  onClick={() => { removeOpening(name); }}
                   className="ml-0.5 rounded-full opacity-60 hover:opacity-100"
                   aria-label={`Remove ${name}`}
                 >
@@ -186,7 +163,7 @@ export function OpeningSelector({ value, onChange, disabled = false, hideWarning
             step={0.05}
             value={[value.strength]}
             onValueChange={(vals) => {
-              const v = vals[0]
+              const v = vals.at(0)
               if (v !== undefined) onChange({ ...value, strength: v })
             }}
             disabled={disabled}

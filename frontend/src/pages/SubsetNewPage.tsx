@@ -1,4 +1,4 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { useState, useEffect } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { useAuth } from '../context/auth'
@@ -28,7 +28,7 @@ export function SubsetNewPage(): React.ReactElement | null {
   const countValid = !isNaN(countValue) && countValue >= MIN_COUNT && countValue <= MAX_COUNT
   const canSubmit = name.trim().length > 0 && countValid && !submitting
 
-  const handleSubmit = async (e: React.FormEvent): Promise<void> => {
+  const handleSubmit = async (e: React.SubmitEvent<HTMLFormElement>): Promise<void> => {
     e.preventDefault()
     if (!canSubmit) return
     setSubmitting(true)
@@ -52,9 +52,10 @@ export function SubsetNewPage(): React.ReactElement | null {
           <Input
             id="subset-name"
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => { setName(e.target.value); }}
             placeholder="e.g. Tactical patterns 1800–2000"
             maxLength={100}
+            // eslint-disable-next-line jsx-a11y/no-autofocus -- the field is the page's single task, so focus on arrival is intended
             autoFocus
           />
         </div>
@@ -69,7 +70,7 @@ export function SubsetNewPage(): React.ReactElement | null {
             min={MIN_COUNT}
             max={MAX_COUNT}
             value={puzzleCount}
-            onChange={(e) => setPuzzleCount(e.target.value)}
+            onChange={(e) => { setPuzzleCount(e.target.value); }}
           />
           <p className="text-xs text-muted-foreground">Between {MIN_COUNT} and {MAX_COUNT}.</p>
         </div>

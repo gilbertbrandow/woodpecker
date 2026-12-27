@@ -1,4 +1,4 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { BadgeCheck, Check } from 'lucide-react'
 import type { PuzzleTypeShare, RatingRange, Subset } from '../../lib/api'
 import { cn } from '../../lib/utils'
@@ -40,7 +40,7 @@ export function TrainedIcon({ className }: { className?: string }): React.ReactE
   )
 }
 
-type SubsetPickerItemProps = {
+interface SubsetPickerItemProps {
   subset: SubsetPickerOption
   selected?: boolean
   className?: string

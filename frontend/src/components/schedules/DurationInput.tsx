@@ -1,4 +1,4 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { useState, useEffect, useRef } from 'react'
 import { Input } from '../ui/input'
 import {
@@ -11,7 +11,7 @@ import {
 
 type Unit = 'hours' | 'days' | 'weeks' | 'months'
 
-type DurationInputProps = {
+interface DurationInputProps {
   value: number
   onChange: (hours: number) => void
   disabled?: boolean
@@ -41,12 +41,15 @@ export function formatDuration(hours: number): string {
   return `${hours} hour${hours !== 1 ? 's' : ''}`
 }
 
+function displayFor(value: number, unit: Unit, minValue: number): string {
+  if (value === 0) return String(minValue)
+  return String(value / MULTIPLIERS[unit])
+}
+
 export function DurationInput({ value, onChange, disabled, allowZero }: DurationInputProps): React.ReactElement {
+  const minValue = allowZero ? 0 : 1
   const [unit, setUnit] = useState<Unit>(() => smartUnit(value))
-  const [displayValue, setDisplayValue] = useState<string>(() => {
-    const u = smartUnit(value)
-    return value === 0 ? (allowZero ? '0' : '1') : String(value / MULTIPLIERS[u])
-  })
+  const [displayValue, setDisplayValue] = useState<string>(() => displayFor(value, smartUnit(value), minValue))
   const lastEmittedRef = useRef<number>(value)
 
   useEffect(() => {
@@ -54,17 +57,13 @@ export function DurationInput({ value, onChange, disabled, allowZero }: Duration
       lastEmittedRef.current = value
       const newUnit = smartUnit(value)
       setUnit(newUnit)
-      setDisplayValue(
-        value === 0
-          ? (allowZero ? '0' : '1')
-          : String(value / MULTIPLIERS[newUnit])
-      )
+      setDisplayValue(displayFor(value, newUnit, minValue))
     }
-  }, [value, allowZero])
+  }, [value, minValue])
 
   const handleUnitChange = (newUnit: Unit): void => {
     const parsed = parseInt(displayValue, 10)
-    const displayNum = isNaN(parsed) ? (allowZero ? 0 : 1) : parsed
+    const displayNum = isNaN(parsed) ? minValue : parsed
     setUnit(newUnit)
     lastEmittedRef.current = displayNum * MULTIPLIERS[newUnit]
     onChange(displayNum * MULTIPLIERS[newUnit])
@@ -74,7 +73,7 @@ export function DurationInput({ value, onChange, disabled, allowZero }: Duration
     const raw = e.target.value
     setDisplayValue(raw)
     const parsed = parseInt(raw, 10)
-    if (!isNaN(parsed) && parsed >= (allowZero ? 0 : 1)) {
+    if (!isNaN(parsed) && parsed >= minValue) {
       lastEmittedRef.current = parsed * MULTIPLIERS[unit]
       onChange(parsed * MULTIPLIERS[unit])
     }
@@ -82,7 +81,7 @@ export function DurationInput({ value, onChange, disabled, allowZero }: Duration
 
   const handleBlur = (): void => {
     const parsed = parseInt(displayValue, 10)
-    const valid = !isNaN(parsed) ? Math.max(allowZero ? 0 : 1, parsed) : (allowZero ? 0 : 1)
+    const valid = isNaN(parsed) ? minValue : Math.max(minValue, parsed)
     setDisplayValue(String(valid))
     lastEmittedRef.current = valid * MULTIPLIERS[unit]
     onChange(valid * MULTIPLIERS[unit])
@@ -92,14 +91,14 @@ export function DurationInput({ value, onChange, disabled, allowZero }: Duration
     <div className="flex items-center gap-1.5">
       <Input
         type="number"
-        min={allowZero ? 0 : 1}
+        min={minValue}
         value={displayValue}
         onChange={handleNumberChange}
         onBlur={handleBlur}
         disabled={disabled}
         className="h-8 w-20 text-sm tabular-nums"
       />
-      <Select value={unit} onValueChange={(val) => handleUnitChange(val as Unit)} disabled={disabled}>
+      <Select value={unit} onValueChange={(val) => { handleUnitChange(val as Unit); }} disabled={disabled}>
         <SelectTrigger size="sm">
           <SelectValue />
         </SelectTrigger>

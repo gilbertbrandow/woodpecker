@@ -1,7 +1,10 @@
 import { PageWrapper } from '../components/PageWrapper'
-import * as React from "react";
+import { ignoreHandledError } from '../lib/noop'
+import { cn } from '../lib/utils'
+import { useChartsReady } from '../hooks/useChartsReady'
+import type * as React from "react";
 import { useState, useEffect } from "react";
-import { useNavigate, useParams } from "@tanstack/react-router";
+import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { toast } from "../lib/toast";
 import { ChevronDown, Lock, Plus, Trash2 } from "lucide-react";
 import { useAuth } from "../context/auth";
@@ -114,8 +117,7 @@ function SectionTrigger({
     >
       <span className="flex items-center gap-2 text-sm font-medium">
         <ChevronDown
-          className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200"
-          style={{ transform: open ? "rotate(180deg)" : "rotate(0deg)" }}
+          className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200', open && 'rotate-180')}
         />
         {title}
       </span>
@@ -154,7 +156,7 @@ export function SchedulePage(): React.ReactElement | null {
   const [activeTab, setActiveTab] = useState("configuration");
   const [insightsData, setInsightsData] = useState<ScheduleInsightPoint[] | null>(null);
   const [insightsLoading, setInsightsLoading] = useState(false);
-  const [chartsReady, setChartsReady] = useState(false);
+  const chartsReady = useChartsReady();
   const [statsOpen, setStatsOpen] = useState(true);
   const [usedByOpen, setUsedByOpen] = useState(true);
   const [leaderboardOpen, setLeaderboardOpen] = useState(true);
@@ -185,31 +187,38 @@ export function SchedulePage(): React.ReactElement | null {
           setOrderOpen(false);
           setRepetitionOpen(false);
           setActiveTab("insights");
+          setInsightsLoading(true);
+          api.schedules
+            .insights(s.id)
+            .then((data) => { setInsightsData(data); })
+            .catch(ignoreHandledError)
+            .finally(() => { setInsightsLoading(false); });
           api.training
             .listMine()
-            .then((list) => setMyTraining(list.find((t) => t.scheduleId === s.id) ?? null))
-            .catch(() => setMyTraining(null));
+            .then((list) => { setMyTraining(list.find((t) => t.scheduleId === s.id) ?? null); })
+            .catch(() => { setMyTraining(null); });
         }
         return api.subsets.get(s.subsetId);
       })
-      .then((sub) => setSubset(sub))
-      .catch(() => {})
-      .finally(() => setPageLoading(false));
+      .then((sub) => { setSubset(sub); })
+      .catch(ignoreHandledError)
+      .finally(() => { setPageLoading(false); });
   }, [id, user]);
 
-  useEffect(() => {
-    setChartsReady(true);
-  }, []);
-
-  useEffect(() => {
-    if (activeTab !== "insights" || insightsData !== null || !user) return;
+  const loadInsights = (): void => {
+    if (insightsData !== null || insightsLoading) return;
     setInsightsLoading(true);
     api.schedules
       .insights(id)
-      .then((data) => setInsightsData(data))
-      .catch(() => {})
-      .finally(() => setInsightsLoading(false));
-  }, [activeTab, id, user, insightsData]);
+      .then((data) => { setInsightsData(data); })
+      .catch(ignoreHandledError)
+      .finally(() => { setInsightsLoading(false); });
+  };
+
+  const changeTab = (tab: string): void => {
+    setActiveTab(tab);
+    if (tab === "insights") loadInsights();
+  };
 
   if (authLoading || !user) return null;
 
@@ -248,7 +257,7 @@ export function SchedulePage(): React.ReactElement | null {
       ? Math.round(puzzleCount / Math.min(...runDays))
       : 0;
 
-  const markDirty = (): void => setIsDirty(true);
+  const markDirty = (): void => { setIsDirty(true); };
 
   const handleEnroll = async (): Promise<void> => {
     setEnrolling(true);
@@ -368,7 +377,7 @@ export function SchedulePage(): React.ReactElement | null {
                 <AlertDialogHeader>
                   <AlertDialogTitle>Delete this schedule?</AlertDialogTitle>
                   <AlertDialogDescription>
-                    "{schedule.name}" will be permanently removed. This cannot
+                    &quot;{schedule.name}&quot; will be permanently removed. This cannot
                     be undone.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
@@ -424,14 +433,10 @@ export function SchedulePage(): React.ReactElement | null {
               Subset
             </span>
           </div>
-          <div
+          <Link
+            to="/app/subsets/$subsetId"
+            params={{ subsetId: String(subset.id) }}
             className="flex cursor-pointer items-center gap-4 px-4 py-3 transition-colors hover:bg-muted/50"
-            onClick={() =>
-              void navigate({
-                to: "/app/subsets/$subsetId",
-                params: { subsetId: String(subset.id) },
-              })
-            }
           >
             <span className="flex min-w-0 flex-1 items-center gap-2">
               <ConceptIcon concept="Subset" className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -450,7 +455,7 @@ export function SchedulePage(): React.ReactElement | null {
                 })}
               </span>
             )}
-          </div>
+          </Link>
         </div>
       )}
 
@@ -462,11 +467,12 @@ export function SchedulePage(): React.ReactElement | null {
             </span>
           </div>
 
-          {myTraining === undefined ? (
+          {myTraining === undefined && (
             <div className="px-4 py-3">
               <p className="text-sm text-muted-foreground">Loading…</p>
             </div>
-          ) : myTraining === null ? (
+          )}
+          {myTraining === null && (
             <div className="flex items-center gap-3 px-4 py-3">
               <p className="flex-1 text-sm text-muted-foreground">
                 You are not training this schedule.
@@ -475,15 +481,12 @@ export function SchedulePage(): React.ReactElement | null {
                 {enrolling ? "Starting…" : "Start training"}
               </Button>
             </div>
-          ) : (
-            <div
+          )}
+          {myTraining && (
+            <Link
+              to="/app/training/$trainingId"
+              params={{ trainingId: String(myTraining.id) }}
               className="flex cursor-pointer items-center gap-6 px-4 py-3 transition-colors hover:bg-muted/50"
-              onClick={() =>
-                void navigate({
-                  to: "/app/training/$trainingId",
-                  params: { trainingId: String(myTraining.id) },
-                })
-              }
             >
               <UserAvatar user={{ displayName: user.displayName, avatarUrl: user.avatarUrl, isPresent: user.isPresent, countryCode: user.countryCode }} className="h-7 w-7" />
               <ProgressBar
@@ -497,12 +500,12 @@ export function SchedulePage(): React.ReactElement | null {
                   {formatDate(myTraining.startedAt)}
                 </span>
               </div>
-            </div>
+            </Link>
           )}
         </div>
       )}
 
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-2">
+      <Tabs value={activeTab} onValueChange={changeTab} className="mt-2">
         <TabsList className="mb-6">
           <TabsTrigger value="configuration">Configuration</TabsTrigger>
           <TabsTrigger value="insights">Insights</TabsTrigger>
@@ -540,6 +543,7 @@ export function SchedulePage(): React.ReactElement | null {
                       </TableHeader>
                       <TableBody>
                         {runs.map((run, i) => (
+                          // eslint-disable-next-line react/no-array-index-key -- runs have no identity beyond their position in the schedule
                           <TableRow key={i}>
                             <TableCell className="whitespace-nowrap text-sm text-muted-foreground tabular-nums">
                               Run {i + 1}
@@ -547,7 +551,7 @@ export function SchedulePage(): React.ReactElement | null {
                             <TableCell className="whitespace-nowrap">
                               <DurationInput
                                 value={run.target_hours}
-                                onChange={(h) => updateRun(i, "target_hours", h)}
+                                onChange={(h) => { updateRun(i, "target_hours", h); }}
                                 disabled={locked || isSaving}
                               />
                             </TableCell>
@@ -557,7 +561,7 @@ export function SchedulePage(): React.ReactElement | null {
                               ) : (
                                 <DurationInput
                                   value={run.break_after_hours}
-                                  onChange={(h) => updateRun(i, "break_after_hours", h)}
+                                  onChange={(h) => { updateRun(i, "break_after_hours", h); }}
                                   disabled={locked || isSaving}
                                   allowZero
                                 />
@@ -568,7 +572,7 @@ export function SchedulePage(): React.ReactElement | null {
                                 {runs.length > 1 && (
                                   <button
                                     type="button"
-                                    onClick={() => removeRun(i)}
+                                    onClick={() => { removeRun(i); }}
                                     disabled={isSaving}
                                     className="flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40"
                                     aria-label="Remove run"
@@ -583,7 +587,7 @@ export function SchedulePage(): React.ReactElement | null {
                         {!locked && runs.length < MAX_RUNS && (
                           <TableRow
                             className="cursor-pointer text-muted-foreground hover:bg-muted/50"
-                            onClick={() => !isSaving && addRun()}
+                            onClick={() => { if (!isSaving) addRun(); }}
                           >
                             <TableCell colSpan={4} className="text-sm">
                               <span className="flex items-center gap-1.5">
@@ -761,8 +765,7 @@ export function SchedulePage(): React.ReactElement | null {
                 >
                   <span className="flex items-center gap-2 text-sm font-medium">
                     <ChevronDown
-                      className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200"
-                      style={{ transform: leaderboardOpen ? "rotate(180deg)" : "rotate(0deg)" }}
+                      className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200', leaderboardOpen && 'rotate-180')}
                     />
                     Leaderboard
                   </span>
@@ -775,7 +778,7 @@ export function SchedulePage(): React.ReactElement | null {
                 <div className="pt-4">
                   <ScheduleRunLeaderboard
                     scheduleId={id}
-                    currentUserId={user?.id}
+                    currentUserId={user.id}
                   />
                 </div>
               </CollapsibleContent>
@@ -789,12 +792,7 @@ export function SchedulePage(): React.ReactElement | null {
                 >
                   <span className="flex items-center gap-2 text-sm font-medium">
                     <ChevronDown
-                      className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200"
-                      style={{
-                        transform: statsOpen
-                          ? "rotate(180deg)"
-                          : "rotate(0deg)",
-                      }}
+                      className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200", statsOpen && "rotate-180")}
                     />
                     Stats
                   </span>
@@ -829,8 +827,7 @@ export function SchedulePage(): React.ReactElement | null {
                     <p className="text-sm text-muted-foreground">Loading…</p>
                   )}
                   {!insightsLoading &&
-                    insightsData !== null &&
-                    insightsData.length === 0 && (
+                    insightsData?.length === 0 && (
                       <p className="text-sm text-muted-foreground">
                         No data — configure at least one run with a duration
                         greater than zero.
@@ -894,9 +891,8 @@ export function SchedulePage(): React.ReactElement | null {
                               />
                               <ChartTooltip
                                 content={({ active, payload }) => {
-                                  if (!active || !payload?.length) return null;
-                                  const point = payload[0]
-                                    ?.payload as ScheduleInsightPoint;
+                                  const point = payload.at(0)?.payload as ScheduleInsightPoint | undefined;
+                                  if (!active || point === undefined) return null;
                                   return (
                                     <div className="rounded-md border bg-background px-3 py-2 text-xs shadow-md">
                                       <p className="font-medium">
@@ -939,12 +935,7 @@ export function SchedulePage(): React.ReactElement | null {
                 >
                   <span className="flex items-center gap-2 text-sm font-medium">
                     <ChevronDown
-                      className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200"
-                      style={{
-                        transform: usedByOpen
-                          ? "rotate(180deg)"
-                          : "rotate(0deg)",
-                      }}
+                      className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200", usedByOpen && "rotate-180")}
                     />
                     Used by
                   </span>

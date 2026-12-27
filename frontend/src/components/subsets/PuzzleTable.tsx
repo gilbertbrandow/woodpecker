@@ -1,5 +1,5 @@
-import * as React from 'react'
-import { useState, useEffect, useCallback } from 'react'
+import type * as React from 'react'
+import { useState, useEffect } from 'react'
 import {
   useTable,
   stockFeatures,
@@ -28,6 +28,7 @@ import {
   TableHead,
   TableCell,
 } from '../ui/table'
+import { ignoreHandledError } from '../../lib/noop'
 
 const UNDO_TOAST_DURATION_MS = 8000
 
@@ -37,11 +38,11 @@ const _features = {
   paginatedRowModel: createPaginatedRowModel(),
 } as unknown as StockFeatures
 
-type ColMeta = { className?: string }
+interface ColMeta { className?: string }
 
 const OPENING_MAX_CHARS = 18
 
-type PuzzleTableProps = {
+interface PuzzleTableProps {
   subsetId: number
   locked: boolean
   onTotalChange: (n: number) => void
@@ -51,7 +52,7 @@ function SortHeader({
   column,
   label,
 }: {
-  column: Column<StockFeatures, TrainingItemRow, unknown>
+  column: Column<StockFeatures, TrainingItemRow>
   label: string
 }): React.ReactElement {
   const sorted = column.getIsSorted()
@@ -59,16 +60,10 @@ function SortHeader({
     <button
       type="button"
       className="flex items-center gap-1 hover:text-foreground"
-      onClick={() => column.toggleSorting(sorted === 'asc')}
+      onClick={() => { column.toggleSorting(sorted === 'asc'); }}
     >
       {label}
-      {sorted === 'asc' ? (
-        <ChevronUp className="h-3.5 w-3.5" />
-      ) : sorted === 'desc' ? (
-        <ChevronDown className="h-3.5 w-3.5" />
-      ) : (
-        <ChevronsUpDown className="h-3.5 w-3.5 opacity-40" />
-      )}
+      <SortIndicator sorted={sorted} />
     </button>
   )
 }
@@ -114,71 +109,83 @@ function OpeningCell({ row }: { row: TrainingItemRow }): React.ReactElement {
   )
 }
 
+function SortIndicator({ sorted }: { sorted: false | 'asc' | 'desc' }): React.ReactElement {
+  if (sorted === 'asc') return <ChevronUp className="h-3.5 w-3.5" />
+  if (sorted === 'desc') return <ChevronDown className="h-3.5 w-3.5" />
+  return <ChevronsUpDown className="h-3.5 w-3.5 opacity-40" />
+}
+
+function RatingOrDifficultyCell({ row }: { row: TrainingItemRow }): React.ReactElement {
+  if (row.sourceType === 'LICHESS_TACTIC') return <span className="tabular-nums">{row.rating}</span>
+  if (row.sourceType === 'DECOY') return <span className="text-muted-foreground">—</span>
+  if (row.difficultyMinRating !== null && row.difficultyMaxRating !== null) {
+    return <span className="tabular-nums">{row.difficultyMinRating}–{row.difficultyMaxRating}</span>
+  }
+  return <span className="text-sm">{row.difficultyLabel}</span>
+}
+
+function toSortParams(sorting: SortingState): { sort?: SortColumn; order?: SortOrder } {
+  const first = sorting.at(0)
+  if (!first) return {}
+  const colMap: Partial<Record<string, SortColumn>> = {
+    nbPlays: 'nb_plays',
+    ratingOrDifficulty: 'rating',
+  }
+  const col = colMap[first.id] ?? (first.id as SortColumn)
+  return { sort: col, order: first.desc ? 'desc' : 'asc' }
+}
+
 export function PuzzleTable({ subsetId, locked, onTotalChange }: PuzzleTableProps): React.ReactElement {
   const [puzzles, setPuzzles] = useState<TrainingItemRow[]>([])
   const [total, setTotal] = useState(0)
   const [totalPages, setTotalPages] = useState(1)
   const [pageIndex, setPageIndex] = useState(0)
   const [sorting, setSorting] = useState<SortingState>([])
-  const [initialLoading, setInitialLoading] = useState(true)
-  const [fetching, setFetching] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
+  const [loadedKey, setLoadedKey] = useState<string | null>(null)
   const [discarding, setDiscarding] = useState<number | null>(null)
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({})
   const [discardingSelected, setDiscardingSelected] = useState(false)
 
-  const toSortParams = (s: SortingState): { sort?: SortColumn; order?: SortOrder } => {
-    const first = s[0]
-    if (!first) return {}
-    const colMap: Partial<Record<string, SortColumn>> = {
-      nbPlays: 'nb_plays',
-      ratingOrDifficulty: 'rating',
-    }
-    const col = colMap[first.id] ?? (first.id as SortColumn)
-    return { sort: col, order: first.desc ? 'desc' : 'asc' }
-  }
+  const requestKey = `${subsetId}|${pageIndex}|${reloadKey}|${JSON.stringify(sorting)}`
+  const pending = loadedKey !== requestKey
+  const initialLoading = pending && puzzles.length === 0
+  const fetching = pending && puzzles.length > 0
 
-  const fetchPage = useCallback(
-    async (pi: number, s: SortingState, quiet = false): Promise<void> => {
-      if (quiet) {
-        setFetching(true)
-      } else {
-        setInitialLoading(true)
-      }
-      try {
-        const { sort, order } = toSortParams(s)
-        const result = await api.subsets.getTrainingItems(subsetId, pi + 1, sort, order)
+  useEffect(() => {
+    let cancelled = false
+    const { sort, order } = toSortParams(sorting)
+    api.subsets
+      .getTrainingItems(subsetId, pageIndex + 1, sort, order)
+      .then((result) => {
+        if (cancelled) return
         setPuzzles(result.puzzles)
         setTotalPages(result.totalPages)
         setTotal(result.total)
         onTotalChange(result.total)
-      } catch {
-      } finally {
-        setInitialLoading(false)
-        setFetching(false)
-      }
-    },
-    [subsetId, onTotalChange],
-  )
+      })
+      .catch(ignoreHandledError)
+      .finally(() => { if (!cancelled) setLoadedKey(requestKey) })
+    return () => { cancelled = true }
+  }, [subsetId, pageIndex, sorting, onTotalChange, requestKey])
 
-  useEffect(() => {
-    void fetchPage(pageIndex, sorting, puzzles.length > 0)
-  }, [fetchPage, pageIndex, sorting])
+  const reload = (): void => { setReloadKey((k) => k + 1) }
 
-  const refreshAfterRemoval = async (removedCount: number): Promise<void> => {
+  const refreshAfterRemoval = (removedCount: number): void => {
     setRowSelection({})
     const remaining = puzzles.length - removedCount
     const newPageIndex = remaining <= 0 && pageIndex > 0 ? pageIndex - 1 : pageIndex
     if (newPageIndex !== pageIndex) {
       setPageIndex(newPageIndex)
     } else {
-      await fetchPage(pageIndex, sorting, true)
+      reload()
     }
   }
 
   const undoRemoval = async (trainingItemIds: number[]): Promise<void> => {
     try {
       await Promise.all(trainingItemIds.map((id) => api.subsets.restoreTrainingItem(subsetId, id)))
-      await fetchPage(pageIndex, sorting, true)
+      reload()
       toast.success('Puzzles restored', {
         description: `${trainingItemIds.length} puzzle${trainingItemIds.length === 1 ? '' : 's'} put back.`,
       })
@@ -197,7 +204,7 @@ export function PuzzleTable({ subsetId, locked, onTotalChange }: PuzzleTableProp
     setDiscarding(trainingItemId)
     try {
       await api.subsets.discardTrainingItem(subsetId, trainingItemId)
-      await refreshAfterRemoval(1)
+      refreshAfterRemoval(1)
       announceRemoval([trainingItemId])
     } catch {
     } finally {
@@ -206,12 +213,12 @@ export function PuzzleTable({ subsetId, locked, onTotalChange }: PuzzleTableProp
   }
 
   const handleDiscardSelected = async (): Promise<void> => {
-    const ids = Object.keys(rowSelection).filter((id) => rowSelection[id]).map(Number)
+    const ids = Object.keys(rowSelection).map(Number)
     if (ids.length === 0) return
     setDiscardingSelected(true)
     try {
       await Promise.all(ids.map((id) => api.subsets.discardTrainingItem(subsetId, id)))
-      await refreshAfterRemoval(ids.length)
+      refreshAfterRemoval(ids.length)
       announceRemoval(ids)
     } catch {
     } finally {
@@ -224,14 +231,14 @@ export function PuzzleTable({ subsetId, locked, onTotalChange }: PuzzleTableProp
     header: ({ table }) => (
       <Checkbox
         checked={table.getIsAllPageRowsSelected() || (table.getIsSomePageRowsSelected() && 'indeterminate')}
-        onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+        onCheckedChange={(value) => { table.toggleAllPageRowsSelected(value === true); }}
         aria-label="Select all"
       />
     ),
     cell: ({ row }) => (
       <Checkbox
         checked={row.getIsSelected()}
-        onCheckedChange={(value) => row.toggleSelected(!!value)}
+        onCheckedChange={(value) => { row.toggleSelected(value === true); }}
         aria-label="Select row"
       />
     ),
@@ -272,16 +279,7 @@ export function PuzzleTable({ subsetId, locked, onTotalChange }: PuzzleTableProp
       id: 'ratingOrDifficulty',
       header: ({ column }) => <SortHeader column={column} label="Rating / Level" />,
       meta: { className: 'min-w-32' } satisfies ColMeta,
-      cell: ({ row }) =>
-        row.original.sourceType === 'LICHESS_TACTIC' ? (
-          <span className="tabular-nums">{row.original.rating}</span>
-        ) : row.original.sourceType === 'DECOY' ? (
-          <span className="text-muted-foreground">—</span>
-        ) : row.original.difficultyMinRating != null && row.original.difficultyMaxRating != null ? (
-          <span className="tabular-nums">{row.original.difficultyMinRating}–{row.original.difficultyMaxRating}</span>
-        ) : (
-          <span className="text-sm">{row.original.difficultyLabel}</span>
-        ),
+      cell: ({ row }) => <RatingOrDifficultyCell row={row.original} />,
     },
     {
       id: 'themes',
@@ -381,7 +379,7 @@ export function PuzzleTable({ subsetId, locked, onTotalChange }: PuzzleTableProp
             {table.getHeaderGroups().map((hg) => (
               <TableRow key={hg.id}>
                 {hg.headers.map((h) => (
-                  <TableHead key={h.id} className={`whitespace-nowrap ${(h.column.columnDef.meta as ColMeta | undefined)?.className ?? ''}`}>
+                  <TableHead key={h.id} className={`whitespace-nowrap ${(h.column.columnDef.meta)?.className ?? ''}`}>
                     {h.isPlaceholder ? null : flexRender(h.column.columnDef.header, h.getContext())}
                   </TableHead>
                 ))}
@@ -389,29 +387,30 @@ export function PuzzleTable({ subsetId, locked, onTotalChange }: PuzzleTableProp
             ))}
           </TableHeader>
           <TableBody>
-            {initialLoading ? (
+            {initialLoading && (
               <TableRow>
                 <TableCell colSpan={columns.length} className="py-8 text-center text-sm text-muted-foreground">
                   Loading…
                 </TableCell>
               </TableRow>
-            ) : table.getRowModel().rows.length === 0 ? (
+            )}
+            {!initialLoading && table.getRowModel().rows.length === 0 && (
               <TableRow>
                 <TableCell colSpan={columns.length} className="py-8 text-center text-sm text-muted-foreground">
                   No puzzles yet.
                 </TableCell>
               </TableRow>
-            ) : (
+            )}
+            {!initialLoading &&
               table.getRowModel().rows.map((row) => (
                 <TableRow key={row.id} data-state={row.getIsSelected() ? 'selected' : undefined}>
                   {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id} className={`whitespace-nowrap ${(cell.column.columnDef.meta as ColMeta | undefined)?.className ?? ''}`}>
+                    <TableCell key={cell.id} className={`whitespace-nowrap ${(cell.column.columnDef.meta)?.className ?? ''}`}>
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </TableCell>
                   ))}
                 </TableRow>
-              ))
-            )}
+              ))}
           </TableBody>
         </Table>
       </div>
@@ -424,7 +423,7 @@ export function PuzzleTable({ subsetId, locked, onTotalChange }: PuzzleTableProp
           <Button
             variant="outline"
             size="sm"
-            onClick={() => table.previousPage()}
+            onClick={() => { table.previousPage(); }}
             disabled={!table.getCanPreviousPage() || initialLoading || fetching}
           >
             ← Prev
@@ -435,7 +434,7 @@ export function PuzzleTable({ subsetId, locked, onTotalChange }: PuzzleTableProp
           <Button
             variant="outline"
             size="sm"
-            onClick={() => table.nextPage()}
+            onClick={() => { table.nextPage(); }}
             disabled={!table.getCanNextPage() || initialLoading || fetching}
           >
             Next →

@@ -1,6 +1,7 @@
 import { PageWrapper } from '../components/PageWrapper'
-import * as React from "react";
-import { useState, useEffect, useCallback, useRef } from "react";
+import { ignoreHandledError } from '../lib/noop'
+import type * as React from "react";
+import { useState, useEffect, useCallback, useLayoutEffect, useRef } from "react";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { toast } from "../lib/toast";
 import { CalendarPlus, ChevronDown, Eraser, Lock, MoreHorizontal, Trash2 } from "lucide-react";
@@ -69,7 +70,7 @@ type PendingDialog = "clear" | "lock" | "delete" | null;
 function configFromSubset(s: Subset): SubsetConfig {
   if (!s.config) return DEFAULT_CONFIG;
   return {
-    sources: s.config.sources ?? [DEFAULT_LICHESS_ENTRY],
+    sources: s.config.sources,
     subsetRefs: s.config.subsetRefs,
     excludeSubsets: s.config.excludeSubsets,
   };
@@ -90,6 +91,7 @@ function WithTooltip({
   return (
     <Tooltip>
       <TooltipTrigger asChild>
+        {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- keeps the tooltip reachable by keyboard while the wrapped button is disabled */}
         <span tabIndex={0}>{children}</span>
       </TooltipTrigger>
       <TooltipContent>{tip}</TooltipContent>
@@ -174,7 +176,9 @@ export function SubsetPage(): React.ReactElement | null {
   }, [id]);
 
   const totalRef = useRef(total);
-  totalRef.current = total;
+  useLayoutEffect(() => {
+    totalRef.current = total;
+  });
 
   const handleTotalChange = useCallback(
     (n: number): void => {
@@ -200,8 +204,8 @@ export function SubsetPage(): React.ReactElement | null {
           await loadStats(id);
         }
       })
-      .catch(() => {})
-      .finally(() => setPageLoading(false));
+      .catch(ignoreHandledError)
+      .finally(() => { setPageLoading(false); });
   }, [id, user, loadStats]);
 
   const handleSave = async (): Promise<void> => {
@@ -313,11 +317,9 @@ export function SubsetPage(): React.ReactElement | null {
   const variantFor = (action: Exclude<PrimaryAction, null>): "default" | "outline" =>
     primary === action ? "default" : "outline";
 
-  const fillTip = isDirty
-    ? "Save your changes first"
-    : isFull
-      ? "Subset is already at its target count"
-      : null;
+  let fillTip: string | null = null;
+  if (isDirty) fillTip = "Save your changes first";
+  else if (isFull) fillTip = "Subset is already at its target count";
   const lockTip = total < MIN_LOCK_PUZZLES ? `Need at least ${MIN_LOCK_PUZZLES} puzzles to lock` : null;
 
   return (
@@ -369,7 +371,7 @@ export function SubsetPage(): React.ReactElement | null {
                     <Button
                       size="sm"
                       variant={variantFor("lock")}
-                      onClick={() => setPendingDialog("lock")}
+                      onClick={() => { setPendingDialog("lock"); }}
                       disabled={total < MIN_LOCK_PUZZLES || isBusy}
                     >
                       <Lock className="mr-1.5 h-3.5 w-3.5" />
@@ -385,14 +387,14 @@ export function SubsetPage(): React.ReactElement | null {
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                       <DropdownMenuItem
-                        onSelect={() => setPendingDialog("clear")}
+                        onSelect={() => { setPendingDialog("clear"); }}
                         disabled={total === 0}
                       >
                         <Eraser className="mr-2 h-3.5 w-3.5" />
                         Clear puzzles
                       </DropdownMenuItem>
                       <DropdownMenuItem
-                        onSelect={() => setPendingDialog("delete")}
+                        onSelect={() => { setPendingDialog("delete"); }}
                         className="text-destructive focus:text-destructive"
                       >
                         <Trash2 className="mr-2 h-3.5 w-3.5" />
@@ -437,22 +439,20 @@ export function SubsetPage(): React.ReactElement | null {
 
           <SourceCompositionEditor
             value={{
-              sources: config.sources ?? [],
+              sources: config.sources,
               subsetRefs: config.subsetRefs ?? [],
             }}
-            onChange={(v) =>
-              setConfig((prev) => ({
+            onChange={(v) => { setConfig((prev) => ({
                 ...prev,
                 sources: v.sources,
                 subsetRefs: v.subsetRefs.length > 0 ? v.subsetRefs : undefined,
-              }))
+              })); }
             }
             excludeSubsets={config.excludeSubsets ?? []}
-            onExcludeSubsetsChange={(v) =>
-              setConfig((prev) => ({
+            onExcludeSubsetsChange={(v) => { setConfig((prev) => ({
                 ...prev,
                 excludeSubsets: v.length > 0 ? v : undefined,
-              }))
+              })); }
             }
             disabled={locked || !isOwn || isBusy}
           />
@@ -486,12 +486,12 @@ export function SubsetPage(): React.ReactElement | null {
         </TabsContent>
       </Tabs>
 
-      <AlertDialog open={pendingDialog === "clear"} onOpenChange={(open) => !open && setPendingDialog(null)}>
+      <AlertDialog open={pendingDialog === "clear"} onOpenChange={(open) => { if (!open) setPendingDialog(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Clear all puzzles?</AlertDialogTitle>
             <AlertDialogDescription>
-              All {plural(total, "puzzle")} will be removed from "{subset.name}". The configuration is kept, so you can fill a fresh set afterwards.
+              All {plural(total, "puzzle")} will be removed from &quot;{subset.name}&quot;. The configuration is kept, so you can fill a fresh set afterwards.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -501,7 +501,7 @@ export function SubsetPage(): React.ReactElement | null {
         </AlertDialogContent>
       </AlertDialog>
 
-      <AlertDialog open={pendingDialog === "lock"} onOpenChange={(open) => !open && setPendingDialog(null)}>
+      <AlertDialog open={pendingDialog === "lock"} onOpenChange={(open) => { if (!open) setPendingDialog(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Lock this subset?</AlertDialogTitle>
@@ -516,12 +516,12 @@ export function SubsetPage(): React.ReactElement | null {
         </AlertDialogContent>
       </AlertDialog>
 
-      <AlertDialog open={pendingDialog === "delete"} onOpenChange={(open) => !open && setPendingDialog(null)}>
+      <AlertDialog open={pendingDialog === "delete"} onOpenChange={(open) => { if (!open) setPendingDialog(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this subset?</AlertDialogTitle>
             <AlertDialogDescription>
-              "{subset.name}" and all its puzzles will be permanently removed. This cannot be undone.
+              &quot;{subset.name}&quot; and all its puzzles will be permanently removed. This cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
