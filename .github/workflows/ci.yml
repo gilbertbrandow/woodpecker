@@ -133,6 +133,73 @@ jobs:
         working-directory: frontend
         run: make test
 
+  frontend-bundle-size:
+    name: Frontend bundle size
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: head
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.base_ref }}
+          path: base
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: "head/frontend/.nvmrc"
+          cache: "npm"
+          cache-dependency-path: |
+            head/frontend/package-lock.json
+            base/frontend/package-lock.json
+
+      - name: Build this PR
+        working-directory: head/frontend
+        run: npm ci && npx vite build
+
+      - name: Build base branch
+        working-directory: base/frontend
+        run: npm ci && npx vite build
+
+      - name: Check bundle budget
+        id: budget
+        working-directory: head/frontend
+        run: node scripts/check-bundle-size.mjs --base ../../base/frontend/dist --markdown "$RUNNER_TEMP/bundle-size.md"
+
+      - name: Read report
+        id: report
+        if: always() && steps.budget.outcome != 'skipped'
+        run: |
+          cat "$RUNNER_TEMP/bundle-size.md" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo 'markdown<<REPORT_END'
+            cat "$RUNNER_TEMP/bundle-size.md"
+            echo 'REPORT_END'
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Comment on PR
+        if: always() && steps.report.outcome == 'success'
+        continue-on-error: true
+        uses: actions/github-script@v9
+        env:
+          REPORT: ${{ steps.report.outputs.markdown }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const body = process.env.REPORT;
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
+            const existing = comments.find((comment) => comment.body?.includes('<!-- frontend-bundle-size -->'));
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }
+
   build-backend:
     name: Build backend image
     runs-on: ubuntu-latest

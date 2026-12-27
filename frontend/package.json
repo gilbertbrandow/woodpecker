@@ -14,7 +14,8 @@
     "typecheck": "node node_modules/typescript7/bin/tsc --noEmit",
     "lint": "eslint --max-warnings 0 .",
     "knip": "knip",
-    "check:deps": "node scripts/check-dependency-health.mjs"
+    "check:deps": "node scripts/check-dependency-health.mjs",
+    "check:bundle": "node scripts/check-bundle-size.mjs"
   },
   "dependencies": {
     "@lichess-org/chessground": "^10.5.0",
