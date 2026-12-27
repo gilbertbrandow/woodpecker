@@ -360,12 +360,51 @@ jobs:
             type=gha,scope=edge-rehearsal
           cache-to: type=gha,scope=edge-rehearsal,mode=max
 
-      - name: Rehearse deploys, a failing health check and a failing migration
+      - name: Check out the last release before health checks
+        env:
+          LEGACY_RELEASE: v0.10.2
+        run: |
+          git fetch --no-tags --depth 1 origin "refs/tags/${LEGACY_RELEASE}:refs/tags/${LEGACY_RELEASE}"
+          git worktree add --detach "$RUNNER_TEMP/legacy" "$LEGACY_RELEASE"
+
+      - name: Build legacy backend
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ runner.temp }}/legacy/backend
+          target: prod
+          load: true
+          tags: woodpecker-backend:legacy
+          cache-from: type=gha,scope=backend-legacy
+          cache-to: type=gha,scope=backend-legacy,mode=max
+
+      - name: Build legacy frontend
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ runner.temp }}/legacy/frontend
+          target: prod
+          load: true
+          tags: woodpecker-frontend:legacy
+          cache-from: type=gha,scope=frontend-legacy
+          cache-to: type=gha,scope=frontend-legacy,mode=max
+
+      - name: Build legacy edge
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ runner.temp }}/legacy/deploy/nginx
+          load: true
+          tags: woodpecker-edge:legacy
+          cache-from: type=gha,scope=edge-legacy
+          cache-to: type=gha,scope=edge-legacy,mode=max
+
+      - name: Rehearse deploys, failing health checks, a failing migration and rollbacks to the legacy release
         run: >-
           deploy/scripts/rehearse-deploy.sh
           --backend woodpecker-backend:rehearsal
           --frontend woodpecker-frontend:rehearsal
           --edge woodpecker-edge:rehearsal
+          --legacy-backend woodpecker-backend:legacy
+          --legacy-frontend woodpecker-frontend:legacy
+          --legacy-edge woodpecker-edge:legacy
           --workdir "$RUNNER_TEMP/rehearsal"
 
   build-frontend:

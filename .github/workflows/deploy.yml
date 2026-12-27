@@ -170,7 +170,7 @@ jobs:
             sudo systemctl enable --now woodpecker-backup.timer
 
             echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_ACTOR" --password-stdin
-            bash scripts/deploy.sh --tag "$RELEASE_TAG" --url https://woodpeckerchess.com
+            bash scripts/deploy.sh --tag "$RELEASE_TAG" --url https://woodpeckerchess.com --resolve-local
 
       - name: Smoke test from outside
         run: |

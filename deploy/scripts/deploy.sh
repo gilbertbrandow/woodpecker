@@ -12,6 +12,7 @@ Run from the directory that holds the compose files and .env.
   --no-pull               use images already on the host
   --no-migrate            skip alembic upgrade head (rollbacks to an older release)
   --insecure              pass --insecure to the smoke test
+  --resolve-local         smoke-test this host's edge: resolve the site's hostname to 127.0.0.1
 
 Exit codes: 0 deployed; 1 failed before switching, running containers untouched;
 2 failed after switching and rolled back to the previous tag; 3 failed and could not roll back.
@@ -36,6 +37,7 @@ while [ $# -gt 0 ]; do
     --no-pull) pull=0 ;;
     --no-migrate) migrate=0 ;;
     --insecure) smoke_opts+=(--insecure) ;;
+    --resolve-local) smoke_opts+=(--resolve-local) ;;
     *) usage ;;
   esac
   shift

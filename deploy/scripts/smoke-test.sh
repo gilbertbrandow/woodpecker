@@ -2,7 +2,7 @@
 set -euo pipefail
 
 usage() {
-  echo "usage: smoke-test.sh <base-url> [--insecure]" >&2
+  echo "usage: smoke-test.sh <base-url> [--insecure] [--resolve-local]" >&2
   exit 64
 }
 
@@ -13,6 +13,17 @@ curl_opts=(--silent --output /dev/null --write-out "%{http_code}" --max-time 10)
 while [ $# -gt 0 ]; do
   case "$1" in
     --insecure) curl_opts+=(--insecure) ;;
+    --resolve-local)
+      authority="${base_url#*://}"
+      authority="${authority%%/*}"
+      host="${authority%%:*}"
+      for port in 80 443 "${authority##*:}"; do
+        case "$port" in
+          ''|*[!0-9]*) ;;
+          *) curl_opts+=(--resolve "${host}:${port}:127.0.0.1") ;;
+        esac
+      done
+      ;;
     *) usage ;;
   esac
   shift

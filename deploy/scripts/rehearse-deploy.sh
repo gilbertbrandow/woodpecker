@@ -2,7 +2,7 @@
 set -euo pipefail
 
 usage() {
-  echo "usage: rehearse-deploy.sh --backend <image> --frontend <image> --edge <image> --workdir <empty dir>" >&2
+  echo "usage: rehearse-deploy.sh --backend <image> --frontend <image> --edge <image> --workdir <empty dir> [--legacy-backend <image> --legacy-frontend <image> --legacy-edge <image>]" >&2
   exit 64
 }
 
@@ -10,12 +10,18 @@ backend=""
 frontend=""
 edge=""
 workdir=""
+legacy_backend=""
+legacy_frontend=""
+legacy_edge=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --backend) backend="${2:-}"; shift ;;
     --frontend) frontend="${2:-}"; shift ;;
     --edge) edge="${2:-}"; shift ;;
     --workdir) workdir="${2:-}"; shift ;;
+    --legacy-backend) legacy_backend="${2:-}"; shift ;;
+    --legacy-frontend) legacy_frontend="${2:-}"; shift ;;
+    --legacy-edge) legacy_edge="${2:-}"; shift ;;
     *) usage ;;
   esac
   shift
@@ -30,9 +36,9 @@ export SMOKE_ATTEMPTS="${SMOKE_ATTEMPTS:-6}"
 export SMOKE_DELAY_SECONDS="${SMOKE_DELAY_SECONDS:-5}"
 export REHEARSAL_HTTP_PORT="${REHEARSAL_HTTP_PORT:-8080}"
 export REHEARSAL_HTTPS_PORT="${REHEARSAL_HTTPS_PORT:-8443}"
-site="https://localhost:${REHEARSAL_HTTPS_PORT}"
+site="https://woodpeckerchess.com:${REHEARSAL_HTTPS_PORT}"
 compose_files=(--compose-file docker-compose.yml --compose-file docker-compose-prod.yml --compose-file docker-compose-rehearsal.yml)
-deploy_opts=(--url "$site" --insecure --no-pull --wait-timeout 120 "${compose_files[@]}")
+deploy_opts=(--url "$site" --insecure --resolve-local --no-pull --wait-timeout 120 "${compose_files[@]}")
 
 step() {
   echo
@@ -51,15 +57,17 @@ rehearsal_compose() {
 }
 
 run_deploy() {
-  local status=0
-  (cd "$workdir" && ./scripts/deploy.sh --tag "$1" "${deploy_opts[@]}") > "$workdir/deploy-$1.log" 2>&1 || status=$?
-  cat "$workdir/deploy-$1.log"
+  local status=0 tag="$1"
+  shift
+  (cd "$workdir" && ./scripts/deploy.sh --tag "$tag" "${deploy_opts[@]}" "$@") > "$workdir/deploy-$tag.log" 2>&1 || status=$?
+  cat "$workdir/deploy-$tag.log"
   return "$status"
 }
 
 expect_exit() {
   local expected="$1" tag="$2" status=0
-  run_deploy "$tag" || status=$?
+  shift 2
+  run_deploy "$tag" "$@" || status=$?
   [ "$status" = "$expected" ] || fail "deploy.sh --tag $tag exited $status, expected $expected"
   echo "rehearsal: deploy.sh --tag $tag exited $status as expected"
 }
@@ -69,7 +77,7 @@ running_image() {
 }
 
 assert_serving() {
-  local tag="$1" service id health
+  local tag="$1" service id health user
   for service in backend frontend nginx; do
     [ "$(running_image "$service")" = "${registry}/woodpecker-$( [ "$service" = nginx ] && echo edge || echo "$service"):${tag}" ] \
       || fail "$service runs $(running_image "$service"), expected tag $tag"
@@ -78,8 +86,9 @@ assert_serving() {
   health="$(docker inspect --format '{{.State.Health.Status}}' "$id")"
   [ "$health" = healthy ] || fail "backend health is $health"
   [ "$(cd "$workdir" && grep -E '^IMAGE_TAG=' .env | cut -d= -f2)" = "$tag" ] || fail ".env does not record IMAGE_TAG=$tag"
-  "$repo_root/deploy/scripts/smoke-test.sh" "$site" --insecure > /dev/null || fail "smoke test failed while $tag is serving"
-  echo "rehearsal: $tag is serving; backend Health.Status=$health, User=$(docker inspect --format '{{.Config.User}}' "$id")"
+  "$repo_root/deploy/scripts/smoke-test.sh" "$site" --insecure --resolve-local > /dev/null || fail "smoke test failed while $tag is serving"
+  user="$(docker inspect --format '{{.Config.User}}' "$id")"
+  echo "rehearsal: $tag is serving; backend Health.Status=$health, User=${user:-root}"
 }
 
 container_ids() {
@@ -171,5 +180,34 @@ after="$(container_ids)"
 [ "$before" = "$after" ] || fail "containers changed: before [$before], after [$after]"
 assert_serving r3
 echo "rehearsal: container IDs unchanged: $after"
+
+if [ -n "$legacy_backend" ] && [ -n "$legacy_frontend" ] && [ -n "$legacy_edge" ]; then
+  step "pre-#545 release: an empty database migrated by the legacy image, as production is today"
+  rehearsal_compose down -v --remove-orphans > /dev/null 2>&1
+  sed -i.bak '/^IMAGE_TAG=/d' "$workdir/.env"
+  rm -f "$workdir/.env.bak"
+  docker tag "$legacy_backend" "${registry}/woodpecker-backend:legacy"
+  docker tag "$legacy_frontend" "${registry}/woodpecker-frontend:legacy"
+  docker tag "$legacy_edge" "${registry}/woodpecker-edge:legacy"
+  [ "$(docker image inspect --format '{{.Config.Healthcheck}}' "$legacy_backend")" = "<nil>" ] \
+    || fail "the legacy backend image has its own HEALTHCHECK, so it does not test the compose copy"
+  echo "rehearsal: the legacy backend image has no HEALTHCHECK; docker-compose-prod.yml supplies it"
+  IMAGE_TAG=legacy rehearsal_compose up -d --wait db > /dev/null 2>&1 || fail "the database did not start"
+  IMAGE_TAG=legacy rehearsal_compose run --rm --no-deps -T backend bash -lc 'flask --app app db upgrade' > "$workdir/legacy-migrate.log" 2>&1 \
+    || { cat "$workdir/legacy-migrate.log"; fail "the legacy image could not migrate the empty database"; }
+  expect_exit 0 legacy --no-migrate
+  assert_serving legacy
+
+  step "deploy r6, a branch image whose /health returns 500, on top of the legacy release: rolls back to it"
+  tag_release r6 woodpecker-rehearsal-broken-health
+  expect_exit 2 r6
+  grep -q "rolled back to legacy" "$workdir/deploy-r6.log" || fail "deploy.sh did not name legacy as the rollback tag"
+  assert_serving legacy
+
+  step "deploy r7, a working branch image, on top of the legacy release"
+  tag_release r7 "$backend"
+  expect_exit 0 r7
+  assert_serving r7
+fi
 
 step "all cases passed"

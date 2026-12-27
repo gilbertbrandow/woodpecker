@@ -123,7 +123,7 @@ jobs:
               $COMPOSE exec -T backend alembic downgrade "$TARGET_REV"
             fi
 
-            bash scripts/deploy.sh --tag "$TARGET_TAG" --url https://woodpeckerchess.com --no-pull --no-migrate
+            bash scripts/deploy.sh --tag "$TARGET_TAG" --url https://woodpeckerchess.com --resolve-local --no-pull --no-migrate
 
       - name: Smoke test from outside
         run: bash deploy/scripts/smoke-test.sh https://woodpeckerchess.com
