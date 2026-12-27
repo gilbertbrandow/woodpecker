@@ -37,7 +37,7 @@ See `CONTEXT.md` for the domain glossary. See `pipeline/AGENTS.md` for pipeline-
 - TypeScript only. No `any`. Use `unknown` + type narrowing where needed.
 - Routing via TanStack Router (`@tanstack/react-router`). All routes defined in `frontend/src/router.tsx`.
 - UI primitives from Radix UI (the `radix-ui` package, e.g. `import { Dialog as DialogPrimitive } from 'radix-ui'`), wrapped in `frontend/src/components/ui/`.
-- Styling with Tailwind CSS. No inline styles (ESLint bans `style` props; a value computed at runtime needs a reasoned `eslint-disable-next-line`). Use the `cn()` helper from `src/lib/utils` for conditional classes.
+- Styling with Tailwind CSS v4, configured in CSS (`@theme` in `frontend/src/index.css`; there is no `tailwind.config.js`). No inline styles (ESLint bans `style` props; a value computed at runtime needs a reasoned `eslint-disable-next-line`). Use the `cn()` helper from `src/lib/utils` for conditional classes.
 - ESLint 10 (typescript-eslint and `@eslint-react` strict type-checked, react-hooks, jsx-a11y) runs with zero warnings allowed, and Claude Code hooks run it on every edit. See `frontend/AGENTS.md`.
 - API calls go through `src/lib/request.ts` which wraps `fetch` with `credentials: 'same-origin'`. No external HTTP client. See `frontend/AGENTS.md` for error handling conventions.
 
