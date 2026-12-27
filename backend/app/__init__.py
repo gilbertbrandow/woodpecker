@@ -10,7 +10,7 @@ from sentry_sdk.integrations.sqlalchemy import SqlalchemyIntegration
 from app.cli import register_commands
 from app.errors import register_error_handlers
 from app.exceptions import AppError
-from app.extensions import cors, db, migrate
+from app.extensions import db, migrate
 from app.routes.admin import admin_bp
 from app.routes.auth import auth_bp
 from app.routes.dashboard import dashboard_bp
@@ -76,7 +76,6 @@ def create_app() -> Flask:
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
     db.init_app(app)
-    cors.init_app(app, origins=[os.environ.get("APP_ORIGIN", "http://localhost:5173")], supports_credentials=True)
     migrate.init_app(app, db)
 
     @app.before_request
