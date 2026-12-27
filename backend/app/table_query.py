@@ -165,12 +165,13 @@ class DateFilter:
         if self.op == 'not_set':
             return stmt.where(column.is_(None))
         date_col = sa.func.date(column)
+        from_date = sa.cast(self.from_date, sa.Date)
         if self.op == 'after':
-            return stmt.where(date_col > self.from_date)
+            return stmt.where(date_col > from_date)
         if self.op == 'before':
-            return stmt.where(date_col < self.from_date)
+            return stmt.where(date_col < from_date)
         if self.op in ('between', 'not_between') and self.to_date:
-            cond = date_col.between(self.from_date, self.to_date)
+            cond = date_col.between(from_date, sa.cast(self.to_date, sa.Date))
             return stmt.where(~cond if self.op == 'not_between' else cond)
         return stmt
 

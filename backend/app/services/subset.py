@@ -266,7 +266,7 @@ def _sample_lichess_tactics(
                     e.id,
                     COALESCE(ts.score, 1.0)
                     * CASE
-                        WHEN :mu IS NULL OR :sigma IS NULL THEN 1.0
+                        WHEN CAST(:mu AS float) IS NULL OR CAST(:sigma AS float) IS NULL THEN 1.0
                         ELSE exp(-0.5 * power((e.rating::float - CAST(:mu AS float)) / CAST(:sigma AS float), 2))
                       END
                     * CASE

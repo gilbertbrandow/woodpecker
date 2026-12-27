@@ -9,7 +9,7 @@ Flask-Migrate==4.1.0
 Flask-SQLAlchemy==3.1.1
 sqlalchemy<2.2
 gunicorn==27.0.1
-psycopg2-binary==2.9.13
+psycopg[binary]==3.3.11
 python-chess==1.999.0
 requests==2.34.2
 urllib3>=2.8.1

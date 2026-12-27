@@ -10,7 +10,7 @@ into a browser (e.g. via document.cookie). Nothing is sent over HTTP.
 import os
 import sys
 
-import psycopg2  # type: ignore[import-untyped]
+import psycopg
 from flask import Flask
 from flask.sessions import SecureCookieSessionInterface
 
@@ -32,7 +32,7 @@ def main() -> None:
         print("error: DATABASE_URL is not set", file=sys.stderr)
         sys.exit(1)
 
-    conn = psycopg2.connect(database_url)
+    conn = psycopg.connect(database_url)
     try:
         with conn.cursor() as cur:
             cur.execute("SELECT id FROM users WHERE lichess_username = %s", (username,))
