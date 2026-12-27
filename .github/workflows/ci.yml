@@ -449,8 +449,8 @@ jobs:
           WAIT_ATTEMPTS: "1"
         run: |
           set -uo pipefail
-          bash deploy/scripts/promote-images.sh --repo-prefix "$PREFIX" --commit "$COMMIT" --tag v0.0.1-rehearsal --image backend --image edge
-          status=$?
+          status=0
+          bash deploy/scripts/promote-images.sh --repo-prefix "$PREFIX" --commit "$COMMIT" --tag v0.0.1-rehearsal --image backend --image edge || status=$?
           if [ "$status" -ne 1 ]; then
             echo "::error::promote-images.sh exited ${status} with a missing image, expected 1"
             exit 1
