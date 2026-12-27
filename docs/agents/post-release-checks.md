@@ -15,7 +15,7 @@ The skill is `.claude/skills/post-release-check/`. The issue form is `.github/IS
    - **fail**: open a regular issue with the numbers, then close the check.
    - **inconclusive** (too little data): the run extends the check-by once by a week. If it is still inconclusive, close as not planned.
 
-```
+```text
 waiting for release → waiting for data → due → verdict posted
                             ↑                       │
                             └── inconclusive, once ─┘
