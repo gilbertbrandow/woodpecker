@@ -3,42 +3,40 @@ import * as React from 'react'
 import { useEffect, useCallback, useLayoutEffect } from 'react'
 import { Chess } from 'chess.js'
 import type { DrawShape } from 'chessground/draw'
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore — react-chessground ships no bundled type declarations
-import ReactChessground from 'react-chessground'
+import ReactChessground, { type ReactChessgroundHandle } from 'react-chessground'
 // Vite 8 (rolldown) wraps CJS module.exports as { default: … }; fall back for older bundlers
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const Chessground = (ReactChessground as any).default ?? ReactChessground
+const Chessground = 'default' in ReactChessground ? ReactChessground.default : ReactChessground
 import { Check, X } from 'lucide-react'
 import type { Orientation, PendingPromotion, MoveFeedbackResult } from './boardPage.helpers'
 import { resolvePieceSet } from '../../lib/themes'
+import { cn } from '../../lib/utils'
 
 type CheckColor = 'white' | 'black' | false
 
-type ChessgroundInstance = { cg: { set: (config: { drawable?: { shapes?: DrawShape[] } }) => void } }
 
-type PromotionPickerProps = {
+const SQUARE_LEFT_CLASSES = ['left-0', 'left-[12.5%]', 'left-[25%]', 'left-[37.5%]', 'left-[50%]', 'left-[62.5%]', 'left-[75%]', 'left-[87.5%]'] as const
+const SQUARE_TOP_CLASSES = ['top-0', 'top-[12.5%]', 'top-[25%]', 'top-[37.5%]', 'top-[50%]', 'top-[62.5%]', 'top-[75%]', 'top-[87.5%]'] as const
+
+interface PromotionPickerProps {
   pending: PendingPromotion
   orientation: Orientation
-  squareSize: number
   pieceUrls: Record<string, string>
   onSelect: (piece: 'q' | 'r' | 'b' | 'n') => void
   onCancel: () => void
 }
 
-function PromotionPicker({ pending, orientation, squareSize, pieceUrls, onSelect, onCancel }: PromotionPickerProps): React.ReactElement {
+function PromotionPicker({ pending, orientation, pieceUrls, onSelect, onCancel }: PromotionPickerProps): React.ReactElement {
   const fileIndex = pending.dest.charCodeAt(0) - 97
   const colIndex = orientation === 'white' ? fileIndex : 7 - fileIndex
-  const leftPct = colIndex * 12.5
   const colorPrefix = orientation === 'white' ? 'w' : 'b'
 
   useEffect(() => {
     const handler = (e: KeyboardEvent): void => { if (e.key === 'Escape') onCancel() }
     window.addEventListener('keydown', handler)
-    return () => window.removeEventListener('keydown', handler)
+    return () => { window.removeEventListener('keydown', handler); }
   }, [onCancel])
 
-  const pieces: Array<{ piece: 'q' | 'r' | 'b' | 'n'; label: string; pieceKey: string }> = [
+  const pieces: { piece: 'q' | 'r' | 'b' | 'n'; label: string; pieceKey: string }[] = [
     { piece: 'q', label: 'Queen', pieceKey: `${colorPrefix}Q` },
     { piece: 'r', label: 'Rook', pieceKey: `${colorPrefix}R` },
     { piece: 'b', label: 'Bishop', pieceKey: `${colorPrefix}B` },
@@ -47,29 +45,27 @@ function PromotionPicker({ pending, orientation, squareSize, pieceUrls, onSelect
 
   return (
     <div
+      role="presentation"
       className="absolute inset-0 z-10 bg-background/70"
-      onClick={onCancel}
+      onClick={(e) => { if (e.target === e.currentTarget) onCancel() }}
       onContextMenu={(e) => { e.preventDefault(); onCancel() }}
     >
       <div
-        className="absolute top-0 flex flex-col"
-        style={{ left: `${leftPct}%`, width: squareSize }}
-        onClick={(e) => e.stopPropagation()}
+        className={cn('absolute top-0 flex h-1/2 w-[12.5%] flex-col', SQUARE_LEFT_CLASSES[colIndex])}
       >
         {pieces.map(({ piece, label, pieceKey }) => (
           <button
             key={piece}
             type="button"
-            className="promotion-square flex shrink-0 items-center justify-center"
-            style={{ width: squareSize, height: squareSize }}
-            onClick={() => onSelect(piece)}
+            className="promotion-square flex h-1/4 w-full shrink-0 items-center justify-center"
+            onClick={() => { onSelect(piece); }}
           >
             {pieceUrls[pieceKey] ? (
               <img
                 src={pieceUrls[pieceKey]}
                 alt={label}
                 draggable={false}
-                style={{ width: '100%', height: '100%' }}
+                className="h-full w-full"
               />
             ) : (
               <span className="text-sm font-semibold">{piece.toUpperCase()}</span>
@@ -81,7 +77,7 @@ function PromotionPicker({ pending, orientation, squareSize, pieceUrls, onSelect
   )
 }
 
-type MoveFeedbackBadgeProps = {
+interface MoveFeedbackBadgeProps {
   result: MoveFeedbackResult
   square: string
   orientation: Orientation
@@ -96,14 +92,11 @@ function MoveFeedbackBadge({ result, square, orientation }: MoveFeedbackBadgePro
 
   const col = orientation === 'white' ? file : 7 - file
   const row = orientation === 'white' ? 8 - rank : rank - 1
-  const left = col * 12.5
-  const top = row * 12.5
   const isCorrect = result === 'correct'
 
   return (
     <div
-      className="pointer-events-none absolute z-20"
-      style={{ left: `${left}%`, top: `${top}%`, width: '12.5%', height: '12.5%' }}
+      className={cn('pointer-events-none absolute z-20 h-[12.5%] w-[12.5%]', SQUARE_LEFT_CLASSES[col], SQUARE_TOP_CLASSES[row])}
     >
       <div
         className={`absolute right-[6%] top-[6%] flex h-[38%] w-[38%] items-center justify-center rounded-full border shadow-sm ${
@@ -118,7 +111,7 @@ function MoveFeedbackBadge({ result, square, orientation }: MoveFeedbackBadgePro
   )
 }
 
-export type BoardSurfaceProps = {
+export interface BoardSurfaceProps {
   boardKey: number
   boardSize: number
   fen: string
@@ -158,25 +151,21 @@ export function BoardSurface({
   onPromotionCancel,
 }: BoardSurfaceProps): React.ReactElement {
   const pieceUrls = React.useMemo(() => resolvePieceSet(pieceSetId ?? '').pieces, [pieceSetId])
-  const cgRef = React.useRef<ChessgroundInstance | null>(null)
+  const cgRef = React.useRef<ReactChessgroundHandle | null>(null)
   const drawnShapesRef = React.useRef<DrawShape[]>([])
   const prevBoardKeyRef = React.useRef(boardKey)
   const prevFenRef = React.useRef(fen)
-
-  if (prevBoardKeyRef.current !== boardKey) {
-    prevBoardKeyRef.current = boardKey
-    drawnShapesRef.current = []
-  }
-  if (prevFenRef.current !== fen) {
-    prevFenRef.current = fen
-    drawnShapesRef.current = []
-  }
 
   const handleDrawableChange = useCallback((shapes: DrawShape[]) => {
     drawnShapesRef.current = shapes
   }, [])
 
   useLayoutEffect(() => {
+    if (prevBoardKeyRef.current !== boardKey || prevFenRef.current !== fen) {
+      prevBoardKeyRef.current = boardKey
+      prevFenRef.current = fen
+      drawnShapesRef.current = []
+    }
     cgRef.current?.cg.set({ drawable: { shapes: drawnShapesRef.current } })
   })
 
@@ -191,6 +180,7 @@ export function BoardSurface({
   }, [fen])
 
   return (
+    // eslint-disable-next-line react/forbid-dom-props -- board size is computed from the viewport at runtime
     <div className="chess-board-container relative shrink-0" style={{ width: boardSize, height: boardSize }}>
       <Chessground
         ref={cgRef}
@@ -200,7 +190,7 @@ export function BoardSurface({
         fen={fen}
         orientation={orientation}
         turnColor={orientation}
-        coordinates={true}
+        coordinates
         movable={{
           color: orientation,
           dests,
@@ -227,7 +217,6 @@ export function BoardSurface({
         <PromotionPicker
           pending={pendingPromotion}
           orientation={orientation}
-          squareSize={boardSize / 8}
           pieceUrls={pieceUrls}
           onSelect={onPromotionSelect}
           onCancel={onPromotionCancel}

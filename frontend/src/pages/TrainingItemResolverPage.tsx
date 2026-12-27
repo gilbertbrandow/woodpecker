@@ -1,4 +1,4 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { useEffect } from 'react'
 import { useNavigate, useParams } from '@tanstack/react-router'
 import { api } from '../lib/api'
@@ -55,7 +55,7 @@ export function TrainingItemResolverPage(): React.ReactElement {
       .catch(() => {
         void navigate({ to: '/app/runs/$runId', params: { runId: runIdStr }, replace: true })
       })
-  }, [runId, runTrainingItemId])
+  }, [runId, runTrainingItemId, runIdStr, runTrainingItemIdStr, navigate])
 
   return <BoardPageSkeleton />
 }

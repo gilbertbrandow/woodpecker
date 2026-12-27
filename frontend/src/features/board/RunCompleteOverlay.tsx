@@ -5,7 +5,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { Button } from '../../components/ui/button'
 import type { RunTrainingItemOverview } from '../../lib/api'
 
-type RunCompleteOverlayProps = {
+interface RunCompleteOverlayProps {
   overlayData: NonNullable<RunTrainingItemOverview['runCompleteOverlay']>
   onClose: () => void
 }
@@ -37,11 +37,12 @@ export function RunCompleteOverlay({
     ? 'Training complete!'
     : `Run ${overlayData.runIndex + 1} complete!`
 
-  const body = overlayData.isTrainingComplete
-    ? "Congratulations on finishing the full training set. You've worked through every puzzle — well done."
-    : overlayData.breakDuration !== null
-      ? `You've earned your break. Take a ${overlayData.breakDuration} break now and come back after that.`
-      : 'Ready to head back?'
+  let body = 'Ready to head back?'
+  if (overlayData.isTrainingComplete) {
+    body = "Congratulations on finishing the full training set. You've worked through every puzzle — well done."
+  } else if (overlayData.breakDuration !== null) {
+    body = `You've earned your break. Take a ${overlayData.breakDuration} break now and come back after that.`
+  }
 
   return (
     <div

@@ -6,8 +6,7 @@ export const BOARD_READY_SPAN_OP = 'ui.board.ready'
 
 export function useBoardReadySpan(key: number | null | undefined, ready: boolean, mode: string): void {
   const spanRef = React.useRef<Sentry.Span | null>(null)
-  const modeRef = React.useRef(mode)
-  modeRef.current = mode
+  const readMode = React.useEffectEvent(() => mode)
 
   React.useEffect(() => {
     const span = Sentry.startInactiveSpan({ name: BOARD_READY_SPAN_NAME, op: BOARD_READY_SPAN_OP })
@@ -27,9 +26,9 @@ export function useBoardReadySpan(key: number | null | undefined, ready: boolean
       if (!span) return
       spanRef.current = null
       span.setAttribute('board.ready.abandoned', false)
-      span.setAttribute('board.mode', modeRef.current)
+      span.setAttribute('board.mode', readMode())
       span.end()
     })
-    return () => cancelAnimationFrame(frame)
+    return () => { cancelAnimationFrame(frame); }
   }, [ready, key])
 }

@@ -1,9 +1,9 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { Flag, CalendarDays } from 'lucide-react'
 import { ProgressBar } from '../../components/ProgressBar'
 import { DeltaBadge } from './DeltaBadge'
 
-type ProgressRowProps = {
+interface ProgressRowProps {
   label: string
   value: number
   tooltipLabel: string
@@ -11,7 +11,7 @@ type ProgressRowProps = {
   icon: React.ElementType
 }
 
-export type ProgressCardProps = {
+export interface ProgressCardProps {
   runProgress: Omit<ProgressRowProps, 'icon'>
   trainingProgress: Omit<ProgressRowProps, 'icon'> | null
 }
@@ -24,7 +24,7 @@ function ProgressRow({ label, value, tooltipLabel, delta, icon: Icon }: Progress
           <Icon className="h-3.5 w-3.5 shrink-0" />
           <span>{label}</span>
         </div>
-        <DeltaBadge delta={delta} goodWhenPositive={true} format={(n) => `${n.toFixed(2)}%`} />
+        <DeltaBadge delta={delta} goodWhenPositive format={(n) => `${n.toFixed(2)}%`} />
       </div>
       <ProgressBar value={value} tooltipLabel={tooltipLabel} className="w-full" />
     </div>

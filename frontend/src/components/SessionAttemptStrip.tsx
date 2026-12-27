@@ -2,6 +2,7 @@ import * as React from 'react'
 import { Link } from '@tanstack/react-router'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 import type { SessionAttemptHistoryItem } from '../context/solveSession'
+import { cn } from '../lib/utils'
 
 const BASE_STATUS_CLASS: Record<SessionAttemptHistoryItem['status'], string> = {
   ongoing: 'bg-sky-500',
@@ -20,13 +21,19 @@ const STATUS_LABEL: Record<SessionAttemptHistoryItem['status'], string> = {
 // When overflowing the badge occupies one w-4 slot (same 16px), so total stays 20*maxDots.
 const DOT_SLOT_PX = 20
 
-type SessionAttemptStripProps = {
+interface SessionAttemptStripProps {
   items: SessionAttemptHistoryItem[]
   runId: string
   activeAttemptId?: number | null
   interactive?: boolean
   pulseActive?: boolean
   noMargin?: boolean
+}
+
+function attemptRingClass(isActive: boolean, isClickable: boolean): string {
+  if (isActive) return 'ring-1 ring-foreground/50 cursor-default'
+  if (isClickable) return 'data-[state=closed]:ring-0 data-[state=delayed-open]:ring-1 data-[state=delayed-open]:ring-foreground hover:ring-1 hover:ring-foreground'
+  return 'cursor-default pointer-events-none'
 }
 
 export function SessionAttemptStrip({ items, runId, activeAttemptId, interactive = true, pulseActive = false, noMargin = false }: SessionAttemptStripProps): React.ReactElement | null {
@@ -38,9 +45,9 @@ export function SessionAttemptStrip({ items, runId, activeAttemptId, interactive
     if (!el) return
     setContainerWidth(el.offsetWidth)
     if (typeof ResizeObserver === 'undefined') return
-    const ro = new ResizeObserver(() => setContainerWidth(el.offsetWidth))
+    const ro = new ResizeObserver(() => { setContainerWidth(el.offsetWidth); })
     ro.observe(el)
-    return () => ro.disconnect()
+    return () => { ro.disconnect(); }
   }, [])
 
   if (items.length === 0) {
@@ -64,7 +71,7 @@ export function SessionAttemptStrip({ items, runId, activeAttemptId, interactive
     <div ref={containerRef} className={`${noMargin ? '' : 'mt-3 '}h-6 w-full overflow-hidden`}>
       <div className="flex h-6 w-max items-center gap-1 px-0.5">
         {hiddenCount > 0 && (
-          <Tooltip delayDuration={70} disableHoverableContent={true}>
+          <Tooltip delayDuration={70} disableHoverableContent>
             <TooltipTrigger asChild>
               <span
                 role="img"
@@ -90,17 +97,18 @@ export function SessionAttemptStrip({ items, runId, activeAttemptId, interactive
           const wrapperClassName = [
             'group flex h-4 w-4 items-center justify-center rounded-full transition',
             'focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground',
-            isActive
-              ? 'ring-1 ring-foreground/50 cursor-default'
-              : isClickable
-                ? 'data-[state=closed]:ring-0 data-[state=delayed-open]:ring-1 data-[state=delayed-open]:ring-foreground hover:ring-1 hover:ring-foreground'
-                : 'cursor-default pointer-events-none',
+            attemptRingClass(isActive, isClickable),
           ].join(' ')
 
           const dot = (
             <span
-              className={`rounded-full transition-all duration-150 ${isActive ? 'h-1.5 w-1.5' : `h-2.5 w-2.5 ${isClickable ? 'group-hover:h-1.5 group-hover:w-1.5' : ''}`} ${dotColorClass}`}
-              style={isPulsing ? { animation: 'pulse 1s cubic-bezier(0.4, 0, 0.6, 1) infinite' } : undefined}
+              className={cn(
+                'rounded-full transition-all duration-150',
+                isActive ? 'h-1.5 w-1.5' : 'h-2.5 w-2.5',
+                !isActive && isClickable && 'group-hover:h-1.5 group-hover:w-1.5',
+                isPulsing && 'animate-[pulse_1s_cubic-bezier(0.4,0,0.6,1)_infinite]',
+                dotColorClass,
+              )}
             />
           )
 
@@ -121,7 +129,7 @@ export function SessionAttemptStrip({ items, runId, activeAttemptId, interactive
           )
 
           return (
-            <Tooltip key={item.attemptId} delayDuration={70} disableHoverableContent={true}>
+            <Tooltip key={item.attemptId} delayDuration={70} disableHoverableContent>
               <TooltipTrigger asChild>
                 {trigger}
               </TooltipTrigger>

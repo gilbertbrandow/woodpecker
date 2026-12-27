@@ -1,9 +1,9 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { RunPaceCard } from './RunPaceCard'
 import { AccuracyChartCard } from './AccuracyChartCard'
 import type { RunTrainingItemOverview, UserRef } from '../../lib/api'
 
-type OverviewSidebarLeftProps = {
+interface OverviewSidebarLeftProps {
   paceChart: RunTrainingItemOverview['runPace']['chartData']
   accuracyChart: RunTrainingItemOverview['accuracyChart']
   accuracy: RunTrainingItemOverview['stats']['accuracy']

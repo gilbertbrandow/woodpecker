@@ -1,8 +1,9 @@
 import * as React from 'react'
 import { ChevronUp } from 'lucide-react'
 import { cn } from '../../lib/utils'
+import { rendersContent } from '../../lib/reactNode'
 
-type BoardPageShellProps = {
+interface BoardPageShellProps {
   boardSize: number
   left: React.ReactNode
   center: React.ReactNode
@@ -30,7 +31,7 @@ export function BoardPageShell({
   // touchstart Y captured only when the drag handle is the origin touch target
   const dragStartYRef = React.useRef<number | null>(null)
 
-  const closePanel = React.useCallback((): void => setOpen(false), [])
+  const closePanel = React.useCallback((): void => { setOpen(false); }, [])
 
   const handleOpen = (): void => {
     setOpen(true)
@@ -43,7 +44,7 @@ export function BoardPageShell({
       if (e.key === 'Escape') closePanel()
     }
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    return () => { window.removeEventListener('keydown', onKeyDown); }
   }, [open, closePanel])
 
   // Drag starts only when the user touches the dedicated drag handle, so scroll
@@ -98,19 +99,21 @@ export function BoardPageShell({
     <div className="flex flex-1 flex-col overflow-x-hidden pb-3 lg:pb-0 lg:px-0">
       <div className="flex flex-1 items-start justify-center lg:items-center lg:overflow-hidden lg:px-4">
         <div className="flex w-full items-start justify-center gap-6 lg:justify-center">
+          {/* eslint-disable-next-line react/forbid-dom-props -- height follows the runtime board size */}
           <aside className="hidden min-w-0 flex-1 flex-col gap-4 lg:flex" style={{ height: boardSize + 36 }}>
             {left}
           </aside>
           {center}
+          {/* eslint-disable-next-line react/forbid-dom-props -- height follows the runtime board size */}
           <aside className="hidden min-w-0 flex-1 flex-col gap-2 lg:flex" style={{ height: boardSize + 36 }}>
             {right}
           </aside>
         </div>
       </div>
-      {mobileExtras && (
+      {rendersContent(mobileExtras) && (
         <div className="px-3 lg:hidden">{mobileExtras}</div>
       )}
-      {mobileDrawerContent && (
+      {rendersContent(mobileDrawerContent) && (
         <div className="lg:hidden">
           <div className="px-3">
             <button

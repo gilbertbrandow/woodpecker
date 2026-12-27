@@ -1,9 +1,9 @@
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo } from 'react'
 import type { RunTrainingItemAttemptView, RunTrainingItemOverview, TrainingItemMetaPgnDisplay } from '../../lib/api'
 import { buildLivePgnDisplay, buildContextMoves } from './boardPage.helpers'
 import type { Mode, PlySelection, FailedModeWrongMove } from './boardPage.helpers'
 
-type UsePgnNavigationParams = {
+interface UsePgnNavigationParams {
   mode: Mode
   solvingView: RunTrainingItemAttemptView | null
   session: {
@@ -20,11 +20,31 @@ type UsePgnNavigationParams = {
   overviewPgnDisplayOverride?: TrainingItemMetaPgnDisplay | null
 }
 
-export type PgnNavigationResult = {
+export interface PgnNavigationResult {
   pgnDisplay: TrainingItemMetaPgnDisplay | null
   selectedPly: PlySelection | null
   setSelectedPly: (ply: PlySelection | null) => void
   isAtHead: boolean
+}
+
+function latestSolvingPly(display: TrainingItemMetaPgnDisplay | null): PlySelection | null {
+  if (display === null || display.mainline.length === 0) return null
+  let targetIndex = display.mainline.length - 1
+  while (targetIndex > 0 && display.mainline[targetIndex].moveStatus === null) {
+    targetIndex--
+  }
+  // Walk back past context moves too — auto-select the last actual solving move.
+  while (targetIndex > 0 && display.mainline[targetIndex].moveStatus === 'context') {
+    targetIndex--
+  }
+  return { line: 'main', index: targetIndex }
+}
+
+function liveHeadIndex(display: TrainingItemMetaPgnDisplay | null): number | null {
+  if (display === null) return null
+  const lastIdx = display.mainline.length - 1
+  if (display.mainline.at(-1)?.moveStatus !== 'wrong') return lastIdx
+  return lastIdx >= 1 ? lastIdx - 1 : null
 }
 
 export function usePgnNavigation({
@@ -35,12 +55,6 @@ export function usePgnNavigation({
   boardKey,
   overviewPgnDisplayOverride,
 }: UsePgnNavigationParams): PgnNavigationResult {
-  const [selectedPly, setSelectedPly] = useState<PlySelection | null>(null)
-
-  useEffect(() => {
-    setSelectedPly(null)
-  }, [boardKey])
-
   const livePgnDisplay = useMemo((): TrainingItemMetaPgnDisplay | null => {
     if (mode === 'overview') return null
     if (!solvingView) return null
@@ -74,35 +88,25 @@ export function usePgnNavigation({
 
   const pgnDisplay = mode === 'overview' ? overviewPgnDisplay : livePgnDisplay
 
-  useEffect(() => {
-    if (mode !== 'overview') return
-    if (overviewPgnDisplay === null || overviewPgnDisplay.mainline.length === 0) {
-      setSelectedPly(null)
-      return
-    }
-    let targetIndex = overviewPgnDisplay.mainline.length - 1
-    while (targetIndex > 0 && overviewPgnDisplay.mainline[targetIndex].moveStatus === null) {
-      targetIndex--
-    }
-    // Walk back past context moves too — auto-select the last actual solving move.
-    while (targetIndex > 0 && overviewPgnDisplay.mainline[targetIndex].moveStatus === 'context') {
-      targetIndex--
-    }
-    setSelectedPly({ line: 'main', index: targetIndex })
-  }, [overviewPgnDisplay, mode, overview])
+  const [selectedPly, setSelectedPly] = useState<PlySelection | null>(
+    () => (mode === 'overview' ? latestSolvingPly(overviewPgnDisplay) : null),
+  )
+  const [syncedFrom, setSyncedFrom] = useState({ boardKey, overviewPgnDisplay, mode, overview })
+  const boardChanged = syncedFrom.boardKey !== boardKey
+  const modeChanged = syncedFrom.mode !== mode
+  const overviewChanged = modeChanged || syncedFrom.overviewPgnDisplay !== overviewPgnDisplay || syncedFrom.overview !== overview
+  if (boardChanged || overviewChanged) {
+    setSyncedFrom({ boardKey, overviewPgnDisplay, mode, overview })
+    let next = selectedPly
+    if (boardChanged) next = null
+    if (overviewChanged && mode === 'overview') next = latestSolvingPly(overviewPgnDisplay)
+    // Reset to head whenever we enter failed mode so a stale selectedPly from
+    // focus-mode navigation doesn't leave isAtHead false (disabling Hint/Solution).
+    if (modeChanged && mode === 'failed') next = null
+    if (next !== selectedPly) setSelectedPly(next)
+  }
 
-  // Reset to head whenever we enter failed mode so a stale selectedPly from
-  // focus-mode navigation doesn't leave isAtHead false (disabling Hint/Solution).
-  useEffect(() => {
-    if (mode === 'failed') setSelectedPly(null)
-  }, [mode])
-
-  const lastLiveIdx = (livePgnDisplay?.mainline.length ?? 0) - 1
-  const liveLastMoveIsWrong = livePgnDisplay !== null && livePgnDisplay.mainline[lastLiveIdx]?.moveStatus === 'wrong'
-  const liveHeadIdx: number | null =
-    livePgnDisplay === null ? null
-    : liveLastMoveIsWrong ? (lastLiveIdx >= 1 ? lastLiveIdx - 1 : null)
-    : lastLiveIdx
+  const liveHeadIdx = liveHeadIndex(livePgnDisplay)
 
   const [prevLiveHeadIdx, setPrevLiveHeadIdx] = useState<number | null>(liveHeadIdx)
   if (liveHeadIdx !== prevLiveHeadIdx) {

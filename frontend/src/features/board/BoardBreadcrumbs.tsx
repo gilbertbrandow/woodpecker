@@ -1,4 +1,4 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { Link } from '@tanstack/react-router'
 import { Home } from 'lucide-react'
 import {
@@ -10,7 +10,7 @@ import {
   BreadcrumbPage,
 } from '../../components/ui/breadcrumb'
 
-type BoardBreadcrumbsProps = {
+interface BoardBreadcrumbsProps {
   runIndex: number
   position: number
   trainingId: number | null
@@ -47,14 +47,15 @@ export function BoardBreadcrumbs({
           <>
             <BreadcrumbSeparator />
             <BreadcrumbItem>
-              {linksDisabled ? (
+              {linksDisabled && (
                 <BreadcrumbPage
                   className={disabledClass}
                   title="Navigation disabled while solving"
                 >
                   {scheduleName.length > 8 ? `${scheduleName.slice(0, 5)}...` : scheduleName}
                 </BreadcrumbPage>
-              ) : trainingId !== null ? (
+              )}
+              {!linksDisabled && trainingId !== null && (
                 <BreadcrumbLink asChild>
                   <Link
                     to="/app/training/$trainingId"
@@ -64,7 +65,8 @@ export function BoardBreadcrumbs({
                     {scheduleName.length > 8 ? `${scheduleName.slice(0, 5)}...` : scheduleName}
                   </Link>
                 </BreadcrumbLink>
-              ) : (
+              )}
+              {!linksDisabled && trainingId === null && (
                 <BreadcrumbPage title={scheduleName}>
                   {scheduleName.length > 8 ? `${scheduleName.slice(0, 5)}...` : scheduleName}
                 </BreadcrumbPage>

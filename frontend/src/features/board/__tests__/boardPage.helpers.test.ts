@@ -83,8 +83,8 @@ describe('buildLivePgnDisplay — W1 resolved (correct move found after W1)', ()
     expect(result.mainline[1].moveStatus).toBeNull()
     // W1 demoted to first subvariation
     expect(result.subvariations).toHaveLength(1)
-    expect(result.subvariations![0][0].uci).toBe(WRONG_MOVE_1)
-    expect(result.subvariations![0][0].moveStatus).toBe('wrong')
+    expect(result.subvariations?.[0][0].uci).toBe(WRONG_MOVE_1)
+    expect(result.subvariations?.[0][0].moveStatus).toBe('wrong')
   })
 
   it('W2 at the same position as W1 also goes to subvariations', () => {
@@ -97,8 +97,8 @@ describe('buildLivePgnDisplay — W1 resolved (correct move found after W1)', ()
       [{ uci: WRONG_MOVE_1B, retryPliesAtWrongMove: [] }],
     )
     expect(result.subvariations).toHaveLength(2)
-    expect(result.subvariations![0][0].uci).toBe(WRONG_MOVE_1)
-    expect(result.subvariations![1][0].uci).toBe(WRONG_MOVE_1B)
+    expect(result.subvariations?.[0][0].uci).toBe(WRONG_MOVE_1)
+    expect(result.subvariations?.[1][0].uci).toBe(WRONG_MOVE_1B)
   })
 })
 
@@ -122,7 +122,7 @@ describe('buildLivePgnDisplay — wrong move at a later position (P2)', () => {
     expect(result.mainline[3].moveStatus).toBe('wrong')
     // W1 is in subvariations; W2 is NOT (it's in the mainline)
     expect(result.subvariations).toHaveLength(1)
-    expect(result.subvariations![0][0].uci).toBe(WRONG_MOVE_1)
+    expect(result.subvariations?.[0][0].uci).toBe(WRONG_MOVE_1)
   })
 
   it('demotes first wrong at P2 to subvariation once P2 is resolved', () => {
@@ -140,8 +140,8 @@ describe('buildLivePgnDisplay — wrong move at a later position (P2)', () => {
     expect(result.mainline[result.mainline.length - 1].moveStatus).toBeNull()
     // Both W1 and W2 are in subvariations
     expect(result.subvariations).toHaveLength(2)
-    expect(result.subvariations![0][0].uci).toBe(WRONG_MOVE_1)
-    expect(result.subvariations![1][0].uci).toBe(WRONG_MOVE_2)
+    expect(result.subvariations?.[0][0].uci).toBe(WRONG_MOVE_1)
+    expect(result.subvariations?.[1][0].uci).toBe(WRONG_MOVE_2)
   })
 
   it('second wrong at P2 goes directly to subvariation (only first holds the slot)', () => {
@@ -161,8 +161,8 @@ describe('buildLivePgnDisplay — wrong move at a later position (P2)', () => {
     expect(result.mainline[result.mainline.length - 1].uci).toBe(WRONG_MOVE_2)
     expect(result.mainline[result.mainline.length - 1].moveStatus).toBe('wrong')
     expect(result.subvariations).toHaveLength(2)  // W1 + WRONG_MOVE_2B
-    expect(result.subvariations!.find(sv => sv[0].uci === WRONG_MOVE_2B)).toBeDefined()
-    expect(result.subvariations!.find(sv => sv[0].uci === WRONG_MOVE_2)).toBeUndefined()
+    expect(result.subvariations?.find(sv => sv[0].uci === WRONG_MOVE_2B)).toBeDefined()
+    expect(result.subvariations?.find(sv => sv[0].uci === WRONG_MOVE_2)).toBeUndefined()
   })
 })
 
@@ -301,14 +301,14 @@ describe('buildOverviewPgnDisplay', () => {
   it('adds a wrong-move subvariation for a failed attempt', () => {
     const result = buildOverviewPgnDisplay(OVERVIEW_FEN, OVERVIEW_PLIES, [['d7d6']])
     expect(result.subvariations).toHaveLength(1)
-    expect(result.subvariations![0][0].moveStatus).toBe('wrong')
-    expect(result.subvariations![0][0].san).toBe('d6')
+    expect(result.subvariations?.[0][0].moveStatus).toBe('wrong')
+    expect(result.subvariations?.[0][0].san).toBe('d6')
   })
 
   it('adds one subvariation per distinct wrong move across multiple variations', () => {
     const result = buildOverviewPgnDisplay(OVERVIEW_FEN, OVERVIEW_PLIES, [['d7d6'], ['e7e6']])
     expect(result.subvariations).toHaveLength(2)
-    const sans = result.subvariations!.map((sv) => sv[0].san)
+    const sans = result.subvariations?.map((sv) => sv[0].san)
     expect(sans).toContain('d6')
     expect(sans).toContain('e6')
   })
@@ -319,7 +319,7 @@ describe('buildOverviewPgnDisplay', () => {
     const result = buildOverviewPgnDisplay(OVERVIEW_FEN, plies4, [['d7d5', 'd8d7']])
     expect(result.mainline).toHaveLength(4)
     expect(result.subvariations).toHaveLength(1)
-    expect(result.subvariations![0][0].san).toBe('Qd7')
-    expect(result.subvariations![0][0].moveStatus).toBe('wrong')
+    expect(result.subvariations?.[0][0].san).toBe('Qd7')
+    expect(result.subvariations?.[0][0].moveStatus).toBe('wrong')
   })
 })

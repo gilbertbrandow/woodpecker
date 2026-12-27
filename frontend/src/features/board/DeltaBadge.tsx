@@ -1,7 +1,7 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { Badge } from '../../components/ui/badge'
 
-type DeltaBadgeProps = {
+interface DeltaBadgeProps {
   delta: number | null
   goodWhenPositive: boolean
   format: (n: number) => string

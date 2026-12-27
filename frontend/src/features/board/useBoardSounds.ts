@@ -1,4 +1,5 @@
-import { useRef, useEffect, useCallback } from 'react'
+import { useRef, useEffect, useLayoutEffect, useCallback } from 'react'
+import { ignoreHandledError } from '../../lib/noop'
 
 export type SoundEvent = 'move' | 'capture' | 'check'
 
@@ -52,7 +53,7 @@ export function useBoardSounds(enabled: boolean, theme: string): (event: SoundEv
   const ctxRef = useRef<AudioContext | null>(null)
   const buffersRef = useRef<Partial<Record<SoundEvent, AudioBuffer>>>({})
   const enabledRef = useRef(enabled)
-  enabledRef.current = enabled
+  useLayoutEffect(() => { enabledRef.current = enabled }, [enabled])
   const pendingRef = useRef<{ event: SoundEvent; deadline: number }[]>([])
 
   useEffect(() => {
@@ -65,7 +66,7 @@ export function useBoardSounds(enabled: boolean, theme: string): (event: SoundEv
       void loadSoundBuffer(ctx, theme, file)
         .then((buf) => {
           if (cancelled) return
-          buffersRef.current[event as SoundEvent] = buf
+          buffersRef.current[event] = buf
           if (!enabledRef.current) return
           const now = performance.now()
           const idx = pendingRef.current.findIndex((p) => p.event === event && p.deadline > now)
@@ -74,7 +75,7 @@ export function useBoardSounds(enabled: boolean, theme: string): (event: SoundEv
             playNow(ctx, buf)
           }
         })
-        .catch(() => {})
+        .catch(ignoreHandledError)
     }
     return () => { cancelled = true }
   }, [theme])

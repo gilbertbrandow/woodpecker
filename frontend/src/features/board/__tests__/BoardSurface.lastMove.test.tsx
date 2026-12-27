@@ -3,6 +3,7 @@ import { render, waitFor } from '@testing-library/react'
 import { BoardSurface } from '../BoardSurface'
 import { buildLivePgnDisplay, resolveDisplayBoard } from '../boardPage.helpers'
 import type { BoardState, PlySelection } from '../boardPage.helpers'
+import { noop } from '../../../lib/noop'
 
 const PRELUDE = ['e2e4', 'e7e5']
 const PUZZLE_START_FEN = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2'
@@ -42,9 +43,9 @@ function BoardAt({ board }: { board: BoardState }): React.ReactElement {
       pendingPromotion={board.pendingPromotion}
       moveFeedback={board.moveFeedback}
       animationEnabled={false}
-      onMove={() => {}}
-      onPromotionSelect={() => {}}
-      onPromotionCancel={() => {}}
+      onMove={noop}
+      onPromotionSelect={noop}
+      onPromotionCancel={noop}
     />
   )
 }
@@ -65,32 +66,32 @@ describe('BoardSurface last-move highlight', () => {
   it('highlights the live last move after clicking an earlier PGN move and then the head move', async () => {
     const live = controllerBoard(['f1', 'b5'])
     const { container, rerender } = render(<BoardAt board={displayed(live, null)} />)
-    await waitFor(() => expect(highlightedSquares(container)).toEqual(['b5', 'f1']))
+    await waitFor(() => { expect(highlightedSquares(container)).toEqual(['b5', 'f1']); })
 
     rerender(<BoardAt board={displayed(live, FIRST_PRELUDE_MOVE)} />)
-    await waitFor(() => expect(highlightedSquares(container)).toEqual(['e2', 'e4']))
+    await waitFor(() => { expect(highlightedSquares(container)).toEqual(['e2', 'e4']); })
 
     rerender(<BoardAt board={displayed(live, HEAD_MOVE)} />)
-    await waitFor(() => expect(highlightedSquares(container)).toEqual(['b5', 'f1']))
+    await waitFor(() => { expect(highlightedSquares(container)).toEqual(['b5', 'f1']); })
   })
 
   it('leaves the caller lastMove untouched when another move is displayed', async () => {
     const liveLastMove: [string, string] = ['f1', 'b5']
     const live = controllerBoard(liveLastMove)
     const { container, rerender } = render(<BoardAt board={displayed(live, null)} />)
-    await waitFor(() => expect(highlightedSquares(container)).toEqual(['b5', 'f1']))
+    await waitFor(() => { expect(highlightedSquares(container)).toEqual(['b5', 'f1']); })
 
     rerender(<BoardAt board={displayed(live, FIRST_PRELUDE_MOVE)} />)
-    await waitFor(() => expect(highlightedSquares(container)).toEqual(['e2', 'e4']))
+    await waitFor(() => { expect(highlightedSquares(container)).toEqual(['e2', 'e4']); })
 
     expect(liveLastMove).toEqual(['f1', 'b5'])
   })
 
   it('removes the highlight when lastMove becomes undefined', async () => {
     const { container, rerender } = render(<BoardAt board={controllerBoard(['f1', 'b5'])} />)
-    await waitFor(() => expect(highlightedSquares(container)).toEqual(['b5', 'f1']))
+    await waitFor(() => { expect(highlightedSquares(container)).toEqual(['b5', 'f1']); })
 
     rerender(<BoardAt board={controllerBoard(undefined)} />)
-    await waitFor(() => expect(highlightedSquares(container)).toEqual([]))
+    await waitFor(() => { expect(highlightedSquares(container)).toEqual([]); })
   })
 })

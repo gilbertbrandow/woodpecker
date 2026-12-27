@@ -1,12 +1,12 @@
 import * as React from 'react'
 
-type BoardResizeHandleProps = {
+interface BoardResizeHandleProps {
   boardSize: number
   onResize: (size: number) => void
   onCommit: () => void
 }
 
-type DragStart = { x: number; y: number; size: number }
+interface DragStart { x: number; y: number; size: number }
 
 export function BoardResizeHandle({ boardSize, onResize, onCommit }: BoardResizeHandleProps): React.ReactElement {
   const dragStartRef = React.useRef<DragStart | null>(null)

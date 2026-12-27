@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react'
 import type { SoundEvent } from './useBoardSounds'
 import { sanToSoundEvents } from './useBoardSounds'
 import { useNavigate } from '@tanstack/react-router'
@@ -29,20 +29,21 @@ import {
   INITIAL_OPPONENT_MOVE_DELAY_MS,
 } from './boardPage.helpers'
 import type { Mode, Orientation, PendingPromotion, MoveFeedbackResult, MoveFeedbackState, BoardState, FailedModeWrongMove } from './boardPage.helpers'
+import { ignoreHandledError, noop } from '../../lib/noop'
 
 export type { Mode, Orientation, PendingPromotion, MoveFeedbackResult, BoardState, FailedModeWrongMove }
 
-export type TimerState = {
+export interface TimerState {
   elapsedTenths: number
   targetMinSolveTenths: number | null
   targetMaxSolveTenths: number | null
 }
 
-export type OverviewState = {
+export interface OverviewState {
   data: RunTrainingItemOverview | null
 }
 
-export type BoardPageActions = {
+export interface BoardPageActions {
   handleUserMove: (orig: string, dest: string) => void
   onPromotionPieceSelected: (piece: 'q' | 'r' | 'b' | 'n') => void
   onPromotionCancel: () => void
@@ -55,7 +56,7 @@ export type BoardPageActions = {
   commitBoardResize: () => void
 }
 
-export type BoardPageControllerResult = {
+export interface BoardPageControllerResult {
   mode: Mode
   solvingView: RunTrainingItemAttemptView | null
   board: BoardState
@@ -76,7 +77,7 @@ export type BoardPageControllerResult = {
   actions: BoardPageActions
 }
 
-export type BoardPageControllerParams = {
+export interface BoardPageControllerParams {
   runId: number
   runTrainingItemId: number
   attemptId: number | null
@@ -88,17 +89,19 @@ export type BoardPageControllerParams = {
 
 export function useBoardPageController(params: BoardPageControllerParams): BoardPageControllerResult {
   const { runId, runTrainingItemId, attemptId, runIdStr, runTrainingItemIdStr, routeKind, onPlaySound } = params
-  const playSoundRef = useRef<(event: SoundEvent) => void>(() => {})
-  playSoundRef.current = onPlaySound ?? (() => {})
+  const playSoundRef = useRef<(event: SoundEvent) => void>(onPlaySound ?? noop)
   const navigate = useNavigate()
   const { user } = useAuth()
   const { attemptHistory, registerAttemptStart, markAttemptResolved } = useSolveSession()
   useChessTheme(user?.boardTheme, user?.pieceTheme)
 
   const opponentMoveDelayRef = useRef(user?.opponentMoveDelayMs ?? 300)
-  opponentMoveDelayRef.current = user?.opponentMoveDelayMs ?? 300
   const animationDurationRef = useRef(user?.animationDurationMs ?? 150)
-  animationDurationRef.current = user?.animationDurationMs ?? 150
+  useLayoutEffect(() => {
+    playSoundRef.current = onPlaySound ?? noop
+    opponentMoveDelayRef.current = user?.opponentMoveDelayMs ?? 300
+    animationDurationRef.current = user?.animationDurationMs ?? 150
+  })
 
   const chessRef = useRef<Chess | null>(null)
   const modeRef = useRef<Mode>('loading')
@@ -122,7 +125,7 @@ export function useBoardPageController(params: BoardPageControllerParams): Board
   })
   const failedUserMovesRef = useRef<string[]>([])
   const failedModeWrongMovesRef = useRef<FailedModeWrongMove[]>([])
-  const concludeFnRef = useRef<() => Promise<void>>(async () => {})
+  const concludeFnRef = useRef<() => Promise<void>>(() => Promise.resolve())
   const concludingRef = useRef(false)
   const concludePromiseRef = useRef<Promise<void> | null>(null)
   const skipNextLoadRef = useRef(false)
@@ -165,10 +168,10 @@ export function useBoardPageController(params: BoardPageControllerParams): Board
   const [boardSize, setBoardSize] = useState(() => computeBoardSize(boardScale))
 
   useEffect(() => {
-    const compute = (): void => setBoardSize(computeBoardSize(boardScale))
+    const compute = (): void => { setBoardSize(computeBoardSize(boardScale)); }
     compute()
     window.addEventListener('resize', compute)
-    return () => window.removeEventListener('resize', compute)
+    return () => { window.removeEventListener('resize', compute); }
   }, [boardScale])
 
   const boardScaleRef = useRef(boardScale)
@@ -485,7 +488,7 @@ export function useBoardPageController(params: BoardPageControllerParams): Board
     if (currentAttemptId === null) return
     const handler = (e: BeforeUnloadEvent): void => { e.preventDefault() }
     window.addEventListener('beforeunload', handler)
-    return () => window.removeEventListener('beforeunload', handler)
+    return () => { window.removeEventListener('beforeunload', handler); }
   }, [currentAttemptId])
 
   useEffect(() => {
@@ -555,7 +558,9 @@ export function useBoardPageController(params: BoardPageControllerParams): Board
     }
   }, [enterFailed, markAttemptResolved, navigateToOverview, runId])
 
-  concludeFnRef.current = conclude
+  useLayoutEffect(() => {
+    concludeFnRef.current = conclude
+  }, [conclude])
 
   const applyOpponentMove = useCallback((uci: string): void => {
     const chess = chessRef.current
@@ -631,7 +636,7 @@ export function useBoardPageController(params: BoardPageControllerParams): Board
               setOverview(refreshed)
               cachedOverviewPuzzleRef.current = refreshed
             })
-            .catch(() => {})
+            .catch(ignoreHandledError)
         }
       }
       scheduleTimeout(() => {
@@ -661,7 +666,7 @@ export function useBoardPageController(params: BoardPageControllerParams): Board
       hideMoveFeedbackBadge()
       applyOpponentMove(opponentUci)
     }, opponentMoveDelayRef.current)
-  }, [setFen, applyOpponentMove, hideMoveFeedbackBadge, setMoveFeedback, navigateToOverview, scheduleTimeout])
+  }, [setFen, applyOpponentMove, hideMoveFeedbackBadge, setMoveFeedback, navigateToOverview, scheduleTimeout, runId])
 
   const resolveWrongMove = useCallback((
     orig: string,
@@ -712,7 +717,7 @@ export function useBoardPageController(params: BoardPageControllerParams): Board
           void api.attempts.appendVariation(runId, rtiId, failedAttemptId, [...failedUserMovesRef.current, uci])
             .then(() => api.runs.getOverview(runId, rtiId, failedAttemptId))
             .then(({ overview: updatedOverview }) => { setOverview(updatedOverview) })
-            .catch(() => {})
+            .catch(ignoreHandledError)
         }
       }
     }
@@ -738,7 +743,7 @@ export function useBoardPageController(params: BoardPageControllerParams): Board
       inputBlockedRef.current = false
       setInputBlocked(false)
     }, WRONG_REVERT_MS)
-  }, [setFen, setMoveFeedback, hideMoveFeedbackBadge, scheduleTimeout, enterFailed])
+  }, [setFen, setMoveFeedback, hideMoveFeedbackBadge, scheduleTimeout, enterFailed, runId])
 
   const handleUserMove = useCallback((orig: string, dest: string): void => {
     if (inputBlockedRef.current) return
@@ -754,7 +759,7 @@ export function useBoardPageController(params: BoardPageControllerParams): Board
     const moveIndex = moveIndexRef.current
 
     if (isPromotion) {
-      const currentStep = solutionMoves[moveIndex]
+      const currentStep = solutionMoves.at(moveIndex)
       const expectedBase = resolveStep(currentStep ?? '').slice(0, 4)
       const promotionPieces = ['q', 'r', 'b', 'n'] as const
       const squareLeadsToCheckmate = promotionPieces.some((p) => resultsInCheckmate(chess, orig, dest, p))
@@ -811,8 +816,8 @@ export function useBoardPageController(params: BoardPageControllerParams): Board
   }, [])
 
   const handleShowHint = useCallback((): void => {
-    const next = solutionMovesRef.current[moveIndexRef.current]
-    if (!next) return
+    const next = solutionMovesRef.current.at(moveIndexRef.current)
+    if (next === undefined || next === '') return
     setHintSquare(resolveStep(next).slice(0, 2))
   }, [])
 
