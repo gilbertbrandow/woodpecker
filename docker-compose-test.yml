@@ -10,3 +10,7 @@ services:
       LICHESS_CLIENT_ID: test
       LICHESS_REDIRECT_URI: http://localhost/callback
       MAX_USERS: "0"
+
+volumes:
+  pgdata:
+    name: woodpecker-test-pgdata
