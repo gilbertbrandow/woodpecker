@@ -1,8 +1,6 @@
 import os
 
-from berserk.exceptions import ResponseError as BerserkError
 from flask import Blueprint, Response, jsonify, redirect, request, session
-from requests.exceptions import RequestException
 from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.wrappers import Response as WerkzeugResponse
 
@@ -18,6 +16,7 @@ from app.services.auth_service import (
     is_access_approved,
     update_waitlist_email,
 )
+from app.services.lichess_client import LichessUnavailableError
 from app.services.validation import validate_display_name, validate_email
 from app.user_schema import user_to_dict
 
@@ -50,7 +49,7 @@ def callback() -> WerkzeugResponse:
 
     try:
         result = get_or_create_user(access_token)
-    except (BerserkError, RequestException, SQLAlchemyError, KeyError):
+    except (LichessUnavailableError, SQLAlchemyError):
         return redirect(f"{APP_ORIGIN}?error=user_fetch_failed")
 
     status = result["status"]

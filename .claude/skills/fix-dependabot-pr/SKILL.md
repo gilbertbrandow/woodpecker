@@ -99,7 +99,7 @@ Read the exact error messages from the CI log. Then:
 1. Look at what changed in the PR — which package was bumped and from which version to which.
 2. Check if the package has a changelog, migration guide, or release notes:
    - For npm: `gh api https://registry.npmjs.org/<package>` or search npm for the package changelog.
-   - For pip: PyPI or the project's GitHub releases page.
+   - For uv (backend): PyPI or the project's GitHub releases page.
 3. Read the failing files in the codebase to understand what needs updating.
 
 Apply the minimal fix required to make CI pass. Do not refactor unrelated code.
@@ -139,7 +139,7 @@ When this applies, **do not attempt a partial fix**. Instead:
 2. Present these options and ask which to take:
 
    **Option 1 — Pin to the previous working version**
-   Update `package.json` (or `requirements.txt`) to pin to the last known-good version and regenerate the lockfile. Push to the PR branch or create a new commit on main. This stops dependabot from re-opening the same PR immediately.
+   Update `package.json` (or `backend/pyproject.toml`, then `uv lock` in `backend/`) to pin to the last known-good version and regenerate the lockfile. Push to the PR branch or create a new commit on main. This stops dependabot from re-opening the same PR immediately.
 
    **Option 2 — Close the PR with a comment**
 

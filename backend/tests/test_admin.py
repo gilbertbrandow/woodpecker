@@ -1,4 +1,5 @@
 """Tests for admin routes and admin_required decorator."""
+from contextlib import AbstractContextManager
 from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock, patch
 
@@ -7,6 +8,7 @@ import sqlalchemy as sa
 from flask import Flask
 
 from app.models.user import User, WaitlistEntry, WhitelistEntry
+from app.services.lichess_client import LichessAccount
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -43,22 +45,12 @@ def _make_whitelist(db_session, *, username: str) -> WhitelistEntry:
     return entry
 
 
-def _make_lichess_mock(username: str) -> MagicMock:
-    mock_client = MagicMock()
-    mock_client.account.get.return_value = {"username": username, "avatar": None}
-    return mock_client
+def _make_lichess_account(username: str) -> LichessAccount:
+    return {"username": username}
 
 
-def _patch_berserk(mock_client: MagicMock):  # type: ignore[misc]
-    import contextlib
-
-    @contextlib.contextmanager
-    def _ctx():  # type: ignore[misc]
-        with patch("app.services.auth_service.berserk.TokenSession"), \
-             patch("app.services.auth_service.berserk.Client", return_value=mock_client):
-            yield
-
-    return _ctx()
+def _patch_lichess_account(account: LichessAccount) -> AbstractContextManager[MagicMock]:
+    return patch("app.services.lichess_client.get_account", return_value=account)
 
 
 # ── admin_required ────────────────────────────────────────────────────────────
@@ -683,7 +675,7 @@ class TestLastLoginAt:
         _make_user(db_session, username="returninguser")
         db_session.commit()
 
-        with _patch_berserk(_make_lichess_mock("returninguser")):
+        with _patch_lichess_account(_make_lichess_account("returninguser")):
             from app.services.auth_service import get_or_create_user
             get_or_create_user("fake_token")
 
@@ -695,7 +687,7 @@ class TestLastLoginAt:
         assert user.last_login_at is not None
 
     def test_onboarding_does_not_create_user(self, app: Flask, db_session) -> None:  # type: ignore[misc]
-        with patch.dict("os.environ", {"MAX_USERS": "10"}), _patch_berserk(_make_lichess_mock("freshonboarder")):
+        with patch.dict("os.environ", {"MAX_USERS": "10"}), _patch_lichess_account(_make_lichess_account("freshonboarder")):
             from app.services.auth_service import get_or_create_user
             result = get_or_create_user("fake_token")
 

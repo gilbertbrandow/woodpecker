@@ -1,7 +1,5 @@
 setup:
-	python3 -m venv .venv
-	.venv/bin/pip install --upgrade pip
-	.venv/bin/pip install -r requirements.txt
+	uv sync --locked
 
 lint:
 	.venv/bin/ruff check app/ migrations/ tests/

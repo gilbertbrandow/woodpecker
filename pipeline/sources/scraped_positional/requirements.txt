@@ -1,1 +1,1 @@
-python-chess>=1.999
+chess>=2.1

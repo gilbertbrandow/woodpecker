@@ -1,11 +1,9 @@
-import requests as http
 from flask import Blueprint, Response, jsonify, request, session
 
 from app.decorators import login_required
 from app.extensions import db
-from app.models.user import User
 from app.services.flags import is_valid_flag
-from app.services.settings import update_user_settings
+from app.services.settings import refresh_country_from_lichess, update_user_settings
 from app.user_schema import user_to_dict
 
 settings_bp = Blueprint("settings", __name__, url_prefix="/settings")
@@ -49,24 +47,5 @@ def patch_settings() -> tuple[Response, int] | Response:
 @settings_bp.post("/refresh-country")
 @login_required
 def refresh_country() -> tuple[Response, int] | Response:
-    user_id: int = session["user_id"]
-    user = db.session.get(User, user_id)
-    if not user:
-        return jsonify({"error": "user not found"}), 404
-    try:
-        resp = http.get(
-            f"https://lichess.org/api/user/{user.lichess_username}",
-            headers={"User-Agent": "woodpecker/1.0"},
-            timeout=10,
-        )
-    except http.exceptions.RequestException:
-        return jsonify({"title": "Could not reach Lichess", "detail": "Failed to fetch country from your Lichess profile. Try again later."}), 502
-    if resp.ok:
-        try:
-            profile = resp.json().get("profile") or {}
-        except ValueError:
-            return jsonify({"title": "Lichess error", "detail": "Unexpected response from Lichess API."}), 502
-        raw = profile.get("flag") or profile.get("country")
-        user.country_code = raw if isinstance(raw, str) and is_valid_flag(raw) else None
-        db.session.commit()
+    user = refresh_country_from_lichess(session["user_id"])
     return jsonify(user_to_dict(user))

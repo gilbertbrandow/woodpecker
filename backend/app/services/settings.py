@@ -1,6 +1,7 @@
 from app.exceptions import NotFoundError, ValidationError
 from app.extensions import db
 from app.models.user import User
+from app.services import lichess_client
 from app.services.validation import (
     validate_avatar_url,
     validate_board_theme,
@@ -50,4 +51,15 @@ def update_user_settings(
         user.animation_duration_ms = animation_duration_ms
 
     db.session.commit()
+    return user
+
+
+def refresh_country_from_lichess(user_id: int) -> User:
+    user = db.session.get(User, user_id)
+    if not user:
+        raise NotFoundError("User not found", "The requested user account could not be found.")
+    profile = lichess_client.get_user_profile(user.lichess_username)
+    if profile is not None:
+        user.country_code = lichess_client.profile_country_code(profile)
+        db.session.commit()
     return user

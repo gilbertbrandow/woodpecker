@@ -38,8 +38,8 @@ class ScrapedPositionalPuzzle(Base):
     )
     game_id: Mapped[int] = mapped_column(Integer, ForeignKey("source_games.id"), nullable=False)
 
-    game: Mapped["SourceGame"] = relationship("SourceGame")
-    training_item: Mapped["TrainingItem"] = relationship(
+    game: Mapped[SourceGame] = relationship("SourceGame")
+    training_item: Mapped[TrainingItem] = relationship(
         "TrainingItem", back_populates="positional_puzzle", uselist=False
     )
     difficulty: Mapped[ScrapedPositionalDifficulty] = relationship("ScrapedPositionalDifficulty")

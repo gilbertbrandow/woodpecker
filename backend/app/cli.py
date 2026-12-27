@@ -6,9 +6,10 @@ from urllib.parse import urlsplit
 
 import chess
 import click
-import requests
 import sqlalchemy as sa
 from flask import Flask
+
+from app.services import lichess_client
 
 TABLE_CONTRACTS_TS = Path(__file__).resolve().parents[2] / "frontend" / "src" / "generated" / "tableContracts.ts"
 
@@ -69,12 +70,10 @@ def register_commands(app: Flask) -> None:
     @app.cli.command("backfill-country")
     def backfill_country() -> None:
         """Fetch country_code from Lichess public API for users missing it."""
-        import requests as http
         import sqlalchemy as sa
 
         from app.extensions import db
         from app.models.user import User
-        from app.services.flags import is_valid_flag
 
         users = db.session.scalars(
             sa.select(User).where(User.country_code.is_(None))
@@ -88,18 +87,13 @@ def register_commands(app: Flask) -> None:
         updated = 0
         for user in users:
             try:
-                resp = http.get(
-                    f"https://lichess.org/api/user/{user.lichess_username}",
-                    timeout=5,
+                country_code = lichess_client.profile_country_code(
+                    lichess_client.get_user_profile(user.lichess_username, timeout=5)
                 )
-                if resp.ok:
-                    data = resp.json()
-                    profile = data.get("profile") or {}
-                    raw = profile.get("flag") or profile.get("country")
-                    if raw and isinstance(raw, str) and is_valid_flag(raw):
-                        user.country_code = raw
-                        updated += 1
-            except http.exceptions.RequestException:
+                if country_code:
+                    user.country_code = country_code
+                    updated += 1
+            except lichess_client.LichessUnavailableError:
                 click.echo(f"  Warning: failed to fetch {user.lichess_username}")
             time.sleep(0.1)  # ~10 req/s, well under Lichess rate limit
 
@@ -148,23 +142,8 @@ def register_commands(app: Flask) -> None:
             return " ".join(uci)
 
         def _fetch_games(game_ids: list[str], strict: bool = True) -> dict[str, dict]:
-            headers: dict[str, str] = {"Accept": "application/x-ndjson"}
-            if api_token:
-                headers["Authorization"] = f"Bearer {api_token}"
-            resp = requests.post(
-                "https://lichess.org/api/games/export/_ids",
-                params={"opening": "true"},
-                data=",".join(game_ids),
-                headers={**headers, "Content-Type": "text/plain"},
-                timeout=60,
-                stream=True,
-            )
-            resp.raise_for_status()
             result: dict[str, dict] = {}
-            for raw_line in resp.iter_lines():
-                if not raw_line:
-                    continue
-                game = json.loads(raw_line)
+            for game in lichess_client.export_games_by_ids(game_ids, api_token):
                 gid = game.get("id", "")
                 if gid:
                     san_moves = game.get("moves", "")
@@ -321,7 +300,7 @@ def register_commands(app: Flask) -> None:
                 batch = ids_list[batch_start: batch_start + batch_size]
                 try:
                     api_data = _fetch_games(batch, strict=False)
-                except requests.HTTPError as exc:
+                except lichess_client.LichessUnavailableError as exc:
                     click.echo(f"  Warning: API error for batch at offset {batch_start}: {exc}")
                     continue
                 for lichess_id in batch:
@@ -519,7 +498,7 @@ def register_commands(app: Flask) -> None:
                         if api_needed:
                             try:
                                 api_data = _fetch_games(api_needed, strict=False)
-                            except requests.HTTPError as exc:
+                            except lichess_client.LichessUnavailableError as exc:
                                 click.echo(f"  Warning: API error for Pass 5 batch: {exc}")
                                 api_data = {}
                             time.sleep(1.0)

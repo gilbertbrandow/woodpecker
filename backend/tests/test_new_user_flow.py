@@ -1,5 +1,6 @@
 """Tests for the new user flow: cap, whitelist, waitlist, display name, onboarding."""
 import os
+from contextlib import AbstractContextManager
 from datetime import UTC, datetime
 from unittest.mock import MagicMock, patch
 
@@ -11,6 +12,7 @@ from app import auth_session
 from app.exceptions import ValidationError
 from app.models.user import User, WaitlistEntry, WhitelistEntry
 from app.services.auth_service import decide_access
+from app.services.lichess_client import LichessAccount
 from app.services.validation import validate_display_name
 
 # ── Access decision (pure, no DB) ─────────────────────────────────────────────
@@ -83,23 +85,15 @@ class TestDisplayNameValidation:
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
-def _make_lichess_mock(username: str, avatar: str | None = None) -> MagicMock:
-    mock_client = MagicMock()
-    mock_client.account.get.return_value = {"username": username, "avatar": avatar}
-    return mock_client
+def _make_lichess_account(username: str, avatar: str | None = None) -> LichessAccount:
+    account: LichessAccount = {"username": username}
+    if avatar is not None:
+        account["avatar"] = avatar
+    return account
 
 
-def _patch_berserk(mock_client: MagicMock):  # type: ignore[misc]
-    """Patch both TokenSession and Client in auth_service."""
-    import contextlib
-
-    @contextlib.contextmanager
-    def _ctx():  # type: ignore[misc]
-        with patch("app.services.auth_service.berserk.TokenSession"), \
-             patch("app.services.auth_service.berserk.Client", return_value=mock_client):
-            yield
-
-    return _ctx()
+def _patch_lichess_account(account: LichessAccount) -> AbstractContextManager[MagicMock]:
+    return patch("app.services.lichess_client.get_account", return_value=account)
 
 
 # ── Cap behavior ──────────────────────────────────────────────────────────────
@@ -107,7 +101,7 @@ def _patch_berserk(mock_client: MagicMock):  # type: ignore[misc]
 @pytest.mark.integration
 class TestCapBehavior:
     def test_user_below_cap_gets_onboarding(self, app: Flask, db_session) -> None:  # type: ignore[misc]
-        with patch.dict(os.environ, {"MAX_USERS": "5"}), _patch_berserk(_make_lichess_mock("newuser1")):
+        with patch.dict(os.environ, {"MAX_USERS": "5"}), _patch_lichess_account(_make_lichess_account("newuser1")):
             from app.services.auth_service import get_or_create_user
             result = get_or_create_user("fake_token")
             assert result["status"] == "onboarding"
@@ -123,13 +117,13 @@ class TestCapBehavior:
             db_session.add(user)
         db_session.commit()
 
-        with patch.dict(os.environ, {"MAX_USERS": "3"}), _patch_berserk(_make_lichess_mock("newcomer")):
+        with patch.dict(os.environ, {"MAX_USERS": "3"}), _patch_lichess_account(_make_lichess_account("newcomer")):
             from app.services.auth_service import get_or_create_user
             result = get_or_create_user("fake_token")
             assert result["status"] == "waitlisted"
 
     def test_zero_max_users_waitlists_everyone(self, app: Flask, db_session) -> None:  # type: ignore[misc]
-        with patch.dict(os.environ, {"MAX_USERS": "0"}), _patch_berserk(_make_lichess_mock("zeroucap")):
+        with patch.dict(os.environ, {"MAX_USERS": "0"}), _patch_lichess_account(_make_lichess_account("zeroucap")):
             from app.services.auth_service import get_or_create_user
             result = get_or_create_user("fake_token")
             assert result["status"] == "waitlisted"
@@ -154,7 +148,7 @@ class TestWhitelistBypass:
         db_session.add(entry)
         db_session.commit()
 
-        with patch.dict(os.environ, {"MAX_USERS": "5"}), _patch_berserk(_make_lichess_mock("wlspecial")):
+        with patch.dict(os.environ, {"MAX_USERS": "5"}), _patch_lichess_account(_make_lichess_account("wlspecial")):
             from app.services.auth_service import get_or_create_user
             result = get_or_create_user("fake_token")
             assert result["status"] == "onboarding"
@@ -169,7 +163,7 @@ class TestWhitelistBypass:
         db_session.add(entry)
         db_session.commit()
 
-        with patch.dict(os.environ, {"MAX_USERS": "0"}), _patch_berserk(_make_lichess_mock("WlMixed")):
+        with patch.dict(os.environ, {"MAX_USERS": "0"}), _patch_lichess_account(_make_lichess_account("WlMixed")):
             from app.services.auth_service import get_or_create_user
             result = get_or_create_user("fake_token")
             assert result["status"] == "onboarding"
@@ -189,7 +183,7 @@ class TestExistingUserAlwaysActive:
             db_session.add(user)
         db_session.commit()
 
-        with patch.dict(os.environ, {"MAX_USERS": "1"}), _patch_berserk(_make_lichess_mock("existingcap0")):
+        with patch.dict(os.environ, {"MAX_USERS": "1"}), _patch_lichess_account(_make_lichess_account("existingcap0")):
             from app.services.auth_service import get_or_create_user
             result = get_or_create_user("fake_token")
             assert result["status"] == "active"
@@ -205,7 +199,7 @@ class TestExistingUserAlwaysActive:
         db_session.add(user)
         db_session.commit()
 
-        with patch.dict(os.environ, {"MAX_USERS": "1"}), _patch_berserk(_make_lichess_mock("ChessUser")):
+        with patch.dict(os.environ, {"MAX_USERS": "1"}), _patch_lichess_account(_make_lichess_account("ChessUser")):
             from app.services.auth_service import get_or_create_user
             result = get_or_create_user("fake_token")
             assert result["status"] == "active"
@@ -227,10 +221,10 @@ class TestWaitlistIdempotency:
         db_session.commit()
 
         with patch.dict(os.environ, {"MAX_USERS": "3"}):
-            with _patch_berserk(_make_lichess_mock("idempwaiter")):
+            with _patch_lichess_account(_make_lichess_account("idempwaiter")):
                 from app.services.auth_service import get_or_create_user
                 get_or_create_user("token1")
-            with _patch_berserk(_make_lichess_mock("idempwaiter")):
+            with _patch_lichess_account(_make_lichess_account("idempwaiter")):
                 get_or_create_user("token2")
 
         count = db_session.execute(

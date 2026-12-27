@@ -11,6 +11,7 @@ All user-facing errors must be raised as `AppError` subclasses from `app/excepti
 | `ConflictError` | 409 | The action conflicts with current resource state |
 | `ForbiddenError` | 403 | The authenticated user lacks permission |
 | `UnsupportedParameterError` | 400 | A table request uses a parameter its TableContract does not declare (raised by `TableQuery`) |
+| `LichessUnavailableError` | 502 | Lichess cannot be reached or answers with an error or malformed body (raised by `lichess_client`) |
 
 Both `title` and `detail` are required — no optional fields. `title` is the short label shown in the toast; `detail` is the user-facing sentence explaining what went wrong. Both are shown verbatim in the frontend.
 
@@ -95,3 +96,16 @@ def list_things() -> Response:
 ## Services own errors, routes own HTTP
 
 Business logic and all raises live in `backend/app/services/`. Route handlers only parse the request, call a service, and return JSON. A route handler that raises an `AppError` directly is a code smell.
+
+## Lichess API
+
+All calls to Lichess go through `app/services/lichess_client.py`, a thin wrapper over `requests` that owns the base URL, the `User-Agent`, bearer-token auth, timeouts and error mapping. Routes and other services never import `requests` for Lichess. Failures surface as `LichessUnavailableError`; patch the client's functions (e.g. `app.services.lichess_client.get_account`) in tests.
+
+## Dependencies
+
+- Declared in `pyproject.toml`: runtime dependencies in `[project]` with lower bounds only, dev tools in `[dependency-groups] dev`. `[tool.uv] package = false` because the backend is an application, not a package. `requires-python = "==3.15.*"` matches the Docker image.
+- Exact versions, including transitive ones, live in `uv.lock`. Change dependencies with `uv add <pkg>`, `uv add --dev <pkg>` or `uv remove <pkg>`, and commit `pyproject.toml` and `uv.lock` together. Installs use `uv sync --locked`, which fails when the lock is out of date.
+- `make setup` runs `uv sync --locked` into `backend/.venv`; the other Make targets use `.venv/bin/...`.
+- Every runtime dependency must be justified in the PR that adds it. Prefer the standard library or an existing dependency.
+- The Docker image has three stages: `builder` syncs runtime deps into `/opt/venv` with a pinned uv; `dev` adds the dev group (used by `make up` and `make test`, with the source mounted at `/app`); `prod` copies only `/opt/venv`, `app/` and `migrations/` into a fresh `python:3.15-slim`, runs as the non-root `app` user, and starts gunicorn as PID 1. uv, pip and dev tools never reach `prod`.
+- Dependabot updates `pyproject.toml` and `uv.lock` together (`versioning-strategy: increase`), and bumps the uv image through the `FROM ghcr.io/astral-sh/uv:<version> AS uv` line.

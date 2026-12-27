@@ -21,7 +21,7 @@ updates:
         patterns:
           - "*"
 
-  - package-ecosystem: pip
+  - package-ecosystem: uv
     directory: /backend
     schedule:
       interval: daily
@@ -29,6 +29,7 @@ updates:
       - dependencies
       - backend
     open-pull-requests-limit: 5
+    versioning-strategy: increase
     groups:
       backend-minor-patch:
         update-types:

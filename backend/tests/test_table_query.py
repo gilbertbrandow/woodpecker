@@ -71,7 +71,7 @@ class _FakeStmt:
     def __init__(self) -> None:
         self.clauses: list[object] = []
 
-    def where(self, clause: object) -> "_FakeStmt":
+    def where(self, clause: object) -> _FakeStmt:
         self.clauses.append(clause)
         return self
 

@@ -1,15 +1,12 @@
 steps:
-  - name: Set up Python
-    uses: actions/setup-python@v5
+  - name: Set up uv
+    uses: astral-sh/setup-uv@v10.4.2
     with:
-      python-version: "3.12"
+      version: "0.14.0"
 
   - name: Install backend dependencies
     working-directory: backend
-    run: |
-      python -m venv .venv
-      .venv/bin/pip install --upgrade pip
-      .venv/bin/pip install -r requirements.txt
+    run: uv sync --locked
 
   - name: Set up Node
     uses: actions/setup-node@v4

@@ -42,7 +42,7 @@ class LichessTactic(Base):
     nb_plays: Mapped[int] = mapped_column(Integer, nullable=False)
     game_id: Mapped[int] = mapped_column(Integer, ForeignKey("source_games.id"), nullable=False)
 
-    game: Mapped["SourceGame"] = relationship("SourceGame")
+    game: Mapped[SourceGame] = relationship("SourceGame")
     training_item: Mapped[TrainingItem] = relationship(
         "TrainingItem", back_populates="lichess_tactic"
     )

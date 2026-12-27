@@ -27,7 +27,8 @@ See `CONTEXT.md` for the domain glossary. See `pipeline/AGENTS.md` for pipeline-
 
 ### Python
 
-- Python 3.12. Full mypy-compatible type annotations on all functions and class attributes.
+- Python 3.15. Full mypy-compatible type annotations on all functions and class attributes.
+- Backend dependencies live in `backend/pyproject.toml` (runtime in `[project]`, dev tools in the `dev` dependency group) and are locked in `backend/uv.lock`. Add or change them with `uv add` / `uv add --dev` / `uv lock` in `backend/`, never by hand-editing the lock. See `backend/AGENTS.md`.
 - `snake_case` for Python identifiers, `camelCase` for all JSON response keys.
 - Use `ruff` for linting. No unused imports, no bare `except`.
 - When accessing `schedule.config` (a `dict[str, object]`), always validate types with `isinstance` before use.

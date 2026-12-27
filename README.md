@@ -24,7 +24,7 @@ Compose a puzzle set from Lichess Tactics, Scraped Positional puzzles, and Decoy
 | --- | --- | --- |
 | Docker + Docker Compose | Running the app locally; Docker-based tests | [docs.docker.com](https://docs.docker.com/get-docker/) |
 | nvm | Native frontend setup/tests (`make test-frontend`, `make -C frontend setup/test`) | `curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh \| bash` |
-| Python 3.12 | Native backend setup/tests (`make -C backend setup/test`) | [python.org](https://www.python.org/downloads/) or system package manager |
+| uv | Native backend setup/tests (`make -C backend setup/test`); installs Python 3.15 for the backend on first run | [docs.astral.sh/uv](https://docs.astral.sh/uv/getting-started/installation/) (`brew install uv`) |
 
 ### Getting started
 

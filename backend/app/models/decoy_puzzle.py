@@ -27,10 +27,10 @@ class DecoyPuzzle(Base):
     move_number: Mapped[int] = mapped_column(Integer, nullable=False)
     game_id: Mapped[int] = mapped_column(Integer, ForeignKey("source_games.id"), nullable=False)
 
-    training_item: Mapped["TrainingItem"] = relationship(
+    training_item: Mapped[TrainingItem] = relationship(
         "TrainingItem", back_populates="decoy_puzzle", uselist=False
     )
-    game: Mapped["SourceGame"] = relationship("SourceGame")
+    game: Mapped[SourceGame] = relationship("SourceGame")
 
     __table_args__ = (
         Index("ix_decoy_puzzles_game_id", "game_id"),
