@@ -1,0 +1,78 @@
+name: Post-release check
+description: Measure whether a merged change did what it should in production. Filed when the PR merges; see docs/agents/post-release-checks.md.
+title: "Post-release check: <area> after #<PR>"
+labels:
+  - post-release-check
+body:
+  - type: dropdown
+    id: status
+    attributes:
+      label: Status
+      description: Moved forward by `/post-release-check check`. Edit this section of the body when it changes.
+      options:
+        - waiting for release
+        - waiting for data
+        - due
+        - verdict posted
+      default: 0
+    validations:
+      required: true
+  - type: input
+    id: trigger
+    attributes:
+      label: Trigger
+      description: The PR that shipped the change, and its issue.
+      placeholder: "PR #517, issue #516"
+    validations:
+      required: true
+  - type: input
+    id: area
+    attributes:
+      label: Area
+      description: One short name for what is being checked. Only one check per area is open at a time.
+      placeholder: frontend load time
+    validations:
+      required: true
+  - type: input
+    id: released-in
+    attributes:
+      label: Released in
+      description: Release tag and deploy time. Filled in after the release that contains the merge commit is deployed.
+      placeholder: "_pending_ (e.g. v0.10.1, deployed 2026-12-27 00:25 UTC)"
+  - type: textarea
+    id: hypothesis
+    attributes:
+      label: Hypothesis
+      description: One sentence. What should change, and why.
+      placeholder: Splitting the board into a lazy chunk lowers `/` LCP p75 because the landing page no longer downloads chess code.
+    validations:
+      required: true
+  - type: textarea
+    id: checks
+    attributes:
+      label: Checks
+      description: One row per measurable check. Name the query from `.claude/skills/investigate-performance/SKILL.md` or give the source (Sentry search, CloudWatch alarm, cron monitor, log line, DB count). The baseline window ends at merge time. Thresholds are set now and not changed later. Put exclusions in the query so both windows use them, e.g. `span.duration:<30000` for pageloads capped at 30 s.
+      value: |
+        | Metric | Query / source | Baseline (value, window, n) | Pass threshold | Minimum n |
+        | ------ | -------------- | --------------------------- | -------------- | --------- |
+        |        |                |                             |                |           |
+    validations:
+      required: true
+  - type: input
+    id: check-by
+    attributes:
+      label: Check by
+      description: Deploy date + N days (default 7). Filled in with the release.
+      placeholder: _pending_
+  - type: input
+    id: supersedes
+    attributes:
+      label: Supersedes
+      description: The older open check on the same area, closed as superseded when this one is filed.
+      placeholder: "#438, or none"
+  - type: textarea
+    id: verdict
+    attributes:
+      label: Verdict
+      description: Left empty. The check run posts the verdict as a comment and the maintainer acts on it.
+      value: _To be posted on the check-by date._

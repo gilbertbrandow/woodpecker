@@ -6,6 +6,12 @@
 
 <!-- What should reviewers pay particular attention to? e.g. a tricky query, a new abstraction, a migration, a security-sensitive change -->
 
+## Post-release check
+
+Post-release check: none / what to measure
+
+<!-- "none", or the production signal that should change and how you would tell. Filed as a post-release-check issue on merge, see docs/agents/post-release-checks.md -->
+
 ## Checklist
 
 - [ ] Issue number included
