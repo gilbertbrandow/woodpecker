@@ -13,3 +13,9 @@ The skills speak in terms of five canonical triage roles. This file maps those r
 When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the label string in the right-hand column.
 
 `needs-info` maps to `question` because that label already existed in the repo before this workflow was adopted.
+
+## Other workflow labels
+
+| Label | Meaning |
+| ----- | ------- |
+| `post-release-check` | Measures a merged change in production after release. Not a triage role; see `docs/agents/post-release-checks.md`. |

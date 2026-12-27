@@ -162,6 +162,10 @@ GitHub Issues for `gilbertbrandow/woodpecker`, using the `gh` CLI. See `docs/age
 
 Five canonical roles mapped to GitHub labels (`needs-triage`, `question`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
 
+### Post-release checks
+
+Issues labelled `post-release-check` measure a merged change in production. Filed on merge with `/post-release-check create <PR>`, checked weekly with `/post-release-check check`. See `docs/agents/post-release-checks.md`.
+
 ### Domain docs
 
 Single-context repo — `CONTEXT.md` at root, `docs/adr/` for architectural decisions. See `docs/agents/domain.md`.
