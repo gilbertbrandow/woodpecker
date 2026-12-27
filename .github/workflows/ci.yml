@@ -314,6 +314,60 @@ jobs:
           sarif_file: trivy.sarif
           category: backend
 
+  deploy-rehearsal:
+    name: Deploy rehearsal
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build backend
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: backend
+          target: prod
+          load: true
+          tags: woodpecker-backend:rehearsal
+          cache-from: |
+            type=gha,scope=backend
+            type=gha,scope=backend-rehearsal
+          cache-to: type=gha,scope=backend-rehearsal,mode=max
+
+      - name: Build frontend
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: frontend
+          target: prod
+          load: true
+          tags: woodpecker-frontend:rehearsal
+          cache-from: |
+            type=gha,scope=frontend
+            type=gha,scope=frontend-rehearsal
+          cache-to: type=gha,scope=frontend-rehearsal,mode=max
+
+      - name: Build edge
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: deploy/nginx
+          load: true
+          tags: woodpecker-edge:rehearsal
+          cache-from: |
+            type=gha,scope=edge
+            type=gha,scope=edge-rehearsal
+          cache-to: type=gha,scope=edge-rehearsal,mode=max
+
+      - name: Rehearse deploys, a failing health check and a failing migration
+        run: >-
+          deploy/scripts/rehearse-deploy.sh
+          --backend woodpecker-backend:rehearsal
+          --frontend woodpecker-frontend:rehearsal
+          --edge woodpecker-edge:rehearsal
+          --workdir "$RUNNER_TEMP/rehearsal"
+
   build-frontend:
     name: Build frontend image
     runs-on: ubuntu-latest

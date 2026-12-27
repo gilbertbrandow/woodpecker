@@ -1,0 +1,13 @@
+services:
+  db:
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  nginx:
+    volumes:
+      - ./letsencrypt:/etc/letsencrypt:ro
+      - ./certbot:/var/www/certbot:ro
+
+volumes:
+  pgdata:
+    name: woodpecker-rehearsal-pgdata
