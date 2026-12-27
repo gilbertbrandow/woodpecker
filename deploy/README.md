@@ -39,7 +39,7 @@ The t3.micro handles the current load comfortably. When it no longer does, signa
 | Backend OOM / memory pressure | Same resize; t3.small = 2 GB RAM |
 | P95 API latency > 2 s at low concurrency | Check Sentry traces for slow queries first; resize if DB-bound |
 
-After resizing to t3.small, increase Gunicorn from 1 to 2 workers in `docker-compose-prod.yml`. This doubles concurrent request capacity within the same instance.
+After resizing to t3.small, increase Gunicorn from 1 to 2 workers in the `prod` stage `CMD` of `backend/Dockerfile`. This doubles concurrent request capacity within the same instance.
 
 **Do not resize via Terraform** — changing `instance_type` would destroy and recreate the instance, and `prevent_destroy = true` blocks this anyway. Use the AWS console instead: stop → Actions → Change instance type → start. In-place, no data risk, ~5 min downtime.
 

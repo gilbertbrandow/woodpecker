@@ -45,4 +45,4 @@ COPY app /app/app
 COPY migrations /app/migrations
 USER app
 EXPOSE 8000
-CMD ["gunicorn", "-b", "0.0.0.0:8000", "app:create_app()", "--workers", "2", "--threads", "4", "--timeout", "60"]
+CMD ["gunicorn", "-b", "0.0.0.0:8000", "app:create_app()", "--workers", "1", "--threads", "4", "--timeout", "60"]

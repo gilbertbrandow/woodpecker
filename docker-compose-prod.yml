@@ -14,7 +14,6 @@ services:
     image: ghcr.io/${GHCR_OWNER}/woodpecker-backend:${IMAGE_TAG:-latest}
     build:
       target: prod
-    command: ["bash", "-lc", "gunicorn -b 0.0.0.0:8000 'app:create_app()' --workers 1 --threads 4 --timeout 60"]
     expose:
       - "8000"
     environment:
