@@ -37,7 +37,8 @@ See `CONTEXT.md` for the domain glossary. See `pipeline/AGENTS.md` for pipeline-
 - TypeScript only. No `any`. Use `unknown` + type narrowing where needed.
 - Routing via TanStack Router (`@tanstack/react-router`). All routes defined in `frontend/src/router.tsx`.
 - UI primitives from Radix UI (`@radix-ui/*`), wrapped in `frontend/src/components/ui/`.
-- Styling with Tailwind CSS. No inline styles. Use the `cn()` helper from `src/lib/utils` for conditional classes.
+- Styling with Tailwind CSS. No inline styles (ESLint bans `style` props; a value computed at runtime needs a reasoned `eslint-disable-next-line`). Use the `cn()` helper from `src/lib/utils` for conditional classes.
+- ESLint (typescript-eslint strict type-checked, react-hooks, jsx-a11y) runs with zero warnings allowed. See `frontend/AGENTS.md`.
 - API calls go through `src/lib/request.ts` which wraps `fetch` with `credentials: 'same-origin'`. No external HTTP client. See `frontend/AGENTS.md` for error handling conventions.
 
 ### Testing
@@ -64,7 +65,7 @@ Use `make` targets at the repo root — run `make` or inspect the `Makefile` for
 - **Local dev** — `make up`, `make up-build`.
 - **Tests** — `make test` runs unit tests; `make test-integration` adds DB-dependent tests; `make test-all` runs everything.
 - **Migrations** — `make migrate msg="..."` to generate, `make migrate-upgrade` to apply.
-- **Lint** — `make lint`.
+- **Lint** — `make lint` (frontend part: `make -C frontend lint`, typecheck + ESLint).
 - **Pipeline** — see `pipeline/AGENTS.md` and `pipeline/Makefile`.
 
 ### Error handling and Sentry

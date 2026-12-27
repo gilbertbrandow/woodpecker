@@ -1,5 +1,21 @@
 # Frontend Agent Guide
 
+## Lint and typecheck
+
+`make -C frontend lint` (also part of the root `make lint`) runs both:
+
+- `npm run typecheck` — `tsc --noEmit` with TypeScript 7 (`node_modules/typescript7`).
+- `npm run lint` — `eslint --max-warnings 0 .` with the flat config in `eslint.config.js`.
+
+typescript-eslint cannot load TypeScript 7 yet, so the root `typescript` dependency stays on 6.x for ESLint and the compiler runs from the `typescript7` alias. Do not bump the root `typescript` to 7 until typescript-eslint supports it.
+
+The config is deliberately strict: typescript-eslint `strictTypeChecked` + `stylisticTypeChecked`, every `react-hooks` rule (including the React Compiler rules) as an error, `jsx-a11y` strict, and a ban on `style` props. Any warning fails the build.
+
+- Fix the code, not the rule. Prefer deriving state during render, event handlers, `useEffectEvent`, and the hooks in `src/hooks/` (`useDraftState`, `useQueryResults`, `useChartsReady`, `useHeldValue`) over effects that call `setState`.
+- Without `noUncheckedIndexedAccess`, `arr[i]` is typed non-null, so a runtime guard on it is flagged as unnecessary. Use `arr.at(i)` (typed `T | undefined`) or `Object.hasOwn` for record lookups.
+- Use `rendersContent(node)` from `src/lib/reactNode` instead of truthiness checks on `ReactNode`.
+- A suppression must be `// eslint-disable-next-line <rule> -- <reason>` on the line directly above the reported line. Unused directives are errors. Inline `style` is only allowed this way, for values computed at runtime (board size, progress widths, chart colours).
+
 ## Error handling and toasts
 
 ### The one import rule
@@ -108,7 +124,7 @@ const FILTERS: FiltersOf<typeof SOURCE> = [
 - Columns are built with `serverCol` / `serverActionCol`. A column is sortable when its `id` or `accessorKey` is a sort in the contract; `enableSorting` is a type error.
 - The default sort comes from the contract. URL params the contract does not declare (sorts, operators, values) are dropped when the table hydrates.
 - `filters` only type-checks for keys, kinds and values the contract declares. Multi filters need a label for every contract value. Operator menus only show the contract's operators, including `set` / `not_set`.
-- Fixed filters and params (e.g. `subsetId`, `locked`, `tz`) go into `tableSource` options, typed against the contract. Use `select` to map a response that is not `{ items, total }`, and `observeFetch` to watch page changes.
+- Fixed filters and params (e.g. `subsetId`, `locked`, `tz`) go into `tableSource` options, typed against the contract. Use `select` to map a response that is not `{ items, total }`. Cells that need the absolute row position read `table.options.meta.rowOffset`, which `ServerDataTable` sets from the page its rows came from.
 
 ### Key props
 

@@ -7,11 +7,12 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "node node_modules/typescript7/bin/tsc && vite build",
     "preview": "vite preview",
     "test": "vitest",
     "test:run": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "node node_modules/typescript7/bin/tsc --noEmit",
+    "lint": "eslint --max-warnings 0 ."
   },
   "dependencies": {
     "@radix-ui/react-alert-dialog": "^1.2.6",
@@ -53,6 +54,7 @@
     "vaul": "^1.1.2"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@tailwindcss/postcss": "^4.3.5",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
@@ -61,10 +63,17 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "autoprefixer": "^10.7.1",
+    "eslint": "^9.39.5",
+    "eslint-plugin-jsx-a11y": "^6.10.2",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.1",
     "jsdom": "^31.3.0",
     "postcss": "^8.5.35",
     "tailwindcss": "^4.2.4",
-    "typescript": "^7.1.2",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.77.0",
+    "typescript7": "npm:typescript@^7.1.2",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"
   }
