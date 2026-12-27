@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, use, useEffect, useMemo, useState } from 'react'
 
 type Theme = 'light' | 'dark' | 'system'
 
@@ -17,9 +17,10 @@ interface ThemeContextValue {
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null)
+ThemeContext.displayName = 'ThemeContext'
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>(readStoredTheme)
+  const [theme, setTheme] = useState<Theme>(readStoredTheme)
 
   useEffect(() => {
     const root = window.document.documentElement
@@ -35,18 +36,18 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }
   }, [theme])
 
-  const setTheme = useCallback((next: Theme) => {
+  const persistTheme = useCallback((next: Theme) => {
     localStorage.setItem('theme', next)
-    setThemeState(next)
+    setTheme(next)
   }, [])
 
-  const value = useMemo(() => ({ theme, setTheme }), [theme, setTheme])
+  const value = useMemo(() => ({ theme, setTheme: persistTheme }), [theme, persistTheme])
 
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
+  return <ThemeContext value={value}>{children}</ThemeContext>
 }
 
 export function useTheme(): ThemeContextValue {
-  const context = useContext(ThemeContext)
+  const context = use(ThemeContext)
   if (!context) throw new Error('useTheme must be used within ThemeProvider')
   return context
 }

@@ -1,13 +1,10 @@
-import * as React from 'react'
+import type * as React from 'react'
 import * as TabsPrimitive from '@radix-ui/react-tabs'
 import { cn } from '../../lib/utils'
 
 export const Tabs = TabsPrimitive.Root
 
-export const TabsList = React.forwardRef<
-  React.ComponentRef<typeof TabsPrimitive.List>,
-  React.ComponentPropsWithoutRef<typeof TabsPrimitive.List>
->(({ className, ...props }, ref) => (
+export const TabsList = ({ className, ref, ...props }: React.ComponentProps<typeof TabsPrimitive.List>) => (
   <TabsPrimitive.List
     ref={ref}
     className={cn(
@@ -16,13 +13,10 @@ export const TabsList = React.forwardRef<
     )}
     {...props}
   />
-))
+)
 TabsList.displayName = TabsPrimitive.List.displayName
 
-export const TabsTrigger = React.forwardRef<
-  React.ComponentRef<typeof TabsPrimitive.Trigger>,
-  React.ComponentPropsWithoutRef<typeof TabsPrimitive.Trigger>
->(({ className, ...props }, ref) => (
+export const TabsTrigger = ({ className, ref, ...props }: React.ComponentProps<typeof TabsPrimitive.Trigger>) => (
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(
@@ -31,13 +25,10 @@ export const TabsTrigger = React.forwardRef<
     )}
     {...props}
   />
-))
+)
 TabsTrigger.displayName = TabsPrimitive.Trigger.displayName
 
-export const TabsContent = React.forwardRef<
-  React.ComponentRef<typeof TabsPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof TabsPrimitive.Content>
->(({ className, ...props }, ref) => (
+export const TabsContent = ({ className, ref, ...props }: React.ComponentProps<typeof TabsPrimitive.Content>) => (
   <TabsPrimitive.Content
     ref={ref}
     className={cn(
@@ -46,5 +37,5 @@ export const TabsContent = React.forwardRef<
     )}
     {...props}
   />
-))
+)
 TabsContent.displayName = TabsPrimitive.Content.displayName

@@ -37,6 +37,7 @@ interface SolveSessionContextValue {
 }
 
 const SolveSessionContext = React.createContext<SolveSessionContextValue | null>(null)
+SolveSessionContext.displayName = 'SolveSessionContext'
 
 function isSessionAttemptStatus(value: unknown): value is SessionAttemptStatus {
   return value === 'ongoing' || value === 'solved' || value === 'failed'
@@ -179,14 +180,14 @@ export function SolveSessionProvider({ children }: { children: React.ReactNode }
   }), [state.attemptHistory, registerAttemptStart, markAttemptResolved, clearSession])
 
   return (
-    <SolveSessionContext.Provider value={value}>
+    <SolveSessionContext value={value}>
       {children}
-    </SolveSessionContext.Provider>
+    </SolveSessionContext>
   )
 }
 
 export function useSolveSession(): SolveSessionContextValue {
-  const context = React.useContext(SolveSessionContext)
+  const context = React.use(SolveSessionContext)
   if (!context) {
     throw new Error('useSolveSession must be used within SolveSessionProvider')
   }

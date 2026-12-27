@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, use, useEffect, useMemo, useState } from 'react'
 import { flushSync } from 'react-dom'
 import * as Sentry from '@sentry/react'
 import { api, type AuthUser, type OnboardingState, type WaitlistedState } from '../lib/api'
@@ -15,6 +15,7 @@ export interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
+AuthContext.displayName = 'AuthContext'
 
 function PresencePing(): null {
   usePresencePing()
@@ -51,6 +52,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = useCallback(async (): Promise<void> => {
     await api.auth.logout()
     Sentry.setUser(null)
+    // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- callers navigate right after logout, so the router must already see the cleared user
     flushSync(() => {
       setUser(null)
       setOnboarding(null)
@@ -71,15 +73,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   )
 
   return (
-    <AuthContext.Provider value={value}>
+    <AuthContext value={value}>
       {user && <PresencePing />}
       {children}
-    </AuthContext.Provider>
+    </AuthContext>
   )
 }
 
 export function useAuth(): AuthContextValue {
-  const context = useContext(AuthContext)
+  const context = use(AuthContext)
   if (!context) throw new Error('useAuth must be used within AuthProvider')
   return context
 }

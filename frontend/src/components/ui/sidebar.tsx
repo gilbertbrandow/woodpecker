@@ -24,9 +24,10 @@ interface SidebarContextProps {
 }
 
 const SidebarContext = React.createContext<SidebarContextProps | null>(null)
+SidebarContext.displayName = 'SidebarContext'
 
 export function useSidebar(): SidebarContextProps {
-  const context = React.useContext(SidebarContext)
+  const context = React.use(SidebarContext)
   if (!context) throw new Error('useSidebar must be used within a SidebarProvider.')
   return context
 }
@@ -47,8 +48,8 @@ export function SidebarProvider({
 }: SidebarProviderProps): React.ReactElement {
   const isMobile = useIsMobile()
   const [openMobile, setOpenMobile] = React.useState(false)
-  const [_open, _setOpen] = React.useState(defaultOpen)
-  const open = openProp ?? _open
+  const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen)
+  const open = openProp ?? uncontrolledOpen
 
   const setOpen = React.useCallback(
     (value: boolean) => {
@@ -56,7 +57,7 @@ export function SidebarProvider({
       if (setOpenProp) {
         setOpenProp(openState)
       } else {
-        _setOpen(openState)
+        setUncontrolledOpen(openState)
       }
       document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`
     },
@@ -87,7 +88,7 @@ export function SidebarProvider({
   )
 
   return (
-    <SidebarContext.Provider value={contextValue}>
+    <SidebarContext value={contextValue}>
       <TooltipProvider delayDuration={0}>
         <div
           data-slot="sidebar-wrapper"
@@ -97,7 +98,7 @@ export function SidebarProvider({
           {children}
         </div>
       </TooltipProvider>
-    </SidebarContext.Provider>
+    </SidebarContext>
   )
 }
 
@@ -218,6 +219,7 @@ export function SidebarRail({ className, ...props }: React.ComponentProps<'butto
   const { toggleSidebar } = useSidebar()
   return (
     <button
+      type="button"
       data-sidebar="rail"
       data-slot="sidebar-rail"
       aria-label="Toggle Sidebar"
@@ -405,41 +407,39 @@ type SidebarMenuButtonProps = React.ComponentProps<'button'> & {
   tooltip?: string | React.ComponentProps<typeof TooltipContent>
 } & VariantProps<typeof sidebarMenuButtonVariants>
 
-export const SidebarMenuButton = React.forwardRef<HTMLButtonElement, SidebarMenuButtonProps>(
-  ({ asChild = false, isActive = false, variant = 'default', size = 'default', tooltip, className, ...props }, ref) => {
-    const Comp = asChild ? Slot : 'button'
-    const { isMobile, state } = useSidebar()
+export const SidebarMenuButton = ({ asChild = false, isActive = false, variant = 'default', size = 'default', tooltip, className, ref, ...props }: SidebarMenuButtonProps & { ref?: React.Ref<HTMLButtonElement> }) => {
+  const Comp = asChild ? Slot : 'button'
+  const { isMobile, state } = useSidebar()
 
-    const button = (
-      <Comp
-        ref={ref}
-        data-slot="sidebar-menu-button"
-        data-sidebar="menu-button"
-        data-size={size}
-        data-active={isActive ? 'true' : undefined}
-        className={cn(sidebarMenuButtonVariants({ variant, size }), className)}
-        {...props}
+  const button = (
+    <Comp
+      ref={ref}
+      data-slot="sidebar-menu-button"
+      data-sidebar="menu-button"
+      data-size={size}
+      data-active={isActive ? 'true' : undefined}
+      className={cn(sidebarMenuButtonVariants({ variant, size }), className)}
+      {...props}
+    />
+  )
+
+  if (tooltip === undefined || tooltip === '') return button
+
+  const tooltipProps: React.ComponentProps<typeof TooltipContent> =
+    typeof tooltip === 'string' ? { children: tooltip } : tooltip
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{button}</TooltipTrigger>
+      <TooltipContent
+        side="right"
+        align="center"
+        hidden={state !== 'collapsed' || isMobile}
+        {...tooltipProps}
       />
-    )
-
-    if (tooltip === undefined || tooltip === '') return button
-
-    const tooltipProps: React.ComponentProps<typeof TooltipContent> =
-      typeof tooltip === 'string' ? { children: tooltip } : tooltip
-
-    return (
-      <Tooltip>
-        <TooltipTrigger asChild>{button}</TooltipTrigger>
-        <TooltipContent
-          side="right"
-          align="center"
-          hidden={state !== 'collapsed' || isMobile}
-          {...tooltipProps}
-        />
-      </Tooltip>
-    )
-  },
-)
+    </Tooltip>
+  )
+}
 SidebarMenuButton.displayName = 'SidebarMenuButton'
 
 type SidebarMenuActionProps = React.ComponentProps<'button'> & {

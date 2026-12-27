@@ -9,22 +9,22 @@ export type ChartConfig = Record<
 
 interface ChartContextProps { config: ChartConfig }
 const ChartContext = React.createContext<ChartContextProps | null>(null)
+ChartContext.displayName = 'ChartContext'
 
 export function useChart(): ChartContextProps {
-  const ctx = React.useContext(ChartContext)
+  const ctx = React.use(ChartContext)
   if (!ctx) throw new Error('useChart must be used within ChartContainer')
   return ctx
 }
 
-export const ChartContainer = React.forwardRef<
-  HTMLDivElement,
-  React.ComponentProps<'div'> & {
-    config: ChartConfig
-    children: React.ComponentProps<typeof RechartsPrimitive.ResponsiveContainer>['children']
-  }
->(({ id, className, children, config, ...props }, ref) => {
-  const uid = React.useId()
-  const chartId = `chart-${id ?? uid.replace(/:/g, '')}`
+type ChartContainerProps = React.ComponentProps<'div'> & {
+  config: ChartConfig
+  children: React.ComponentProps<typeof RechartsPrimitive.ResponsiveContainer>['children']
+}
+
+export const ChartContainer = ({ id, className, children, config, ref, ...props }: ChartContainerProps) => {
+  const uniqueId = React.useId()
+  const chartId = `chart-${id ?? uniqueId.replace(/:/g, '')}`
 
   const contextValue = React.useMemo(() => ({ config }), [config])
   const innerRef = React.useRef<HTMLDivElement>(null)
@@ -34,8 +34,7 @@ export const ChartContainer = React.forwardRef<
     (el: HTMLDivElement | null) => {
       innerRef.current = el
       if (typeof ref === 'function') ref(el)
-      else if (ref !== null)
-        (ref).current = el
+      else if (ref) ref.current = el
     },
     [ref],
   )
@@ -56,7 +55,7 @@ export const ChartContainer = React.forwardRef<
     .join('')
 
   return (
-    <ChartContext.Provider value={contextValue}>
+    <ChartContext value={contextValue}>
       <div
         data-chart={chartId}
         ref={mergedRef}
@@ -66,16 +65,16 @@ export const ChartContainer = React.forwardRef<
         )}
         {...props}
       >
-        {cssVars && <style dangerouslySetInnerHTML={{ __html: cssVars }} />}
+        {cssVars && <style>{cssVars}</style>}
         {hasSize && (
           <RechartsPrimitive.ResponsiveContainer width="100%" height="100%" minWidth={0}>
             {children}
           </RechartsPrimitive.ResponsiveContainer>
         )}
       </div>
-    </ChartContext.Provider>
+    </ChartContext>
   )
-})
+}
 ChartContainer.displayName = 'ChartContainer'
 
 export const ChartTooltip = RechartsPrimitive.Tooltip
@@ -103,43 +102,41 @@ export interface ChartTooltipContentProps {
   hideLabel?: boolean
 }
 
-export const ChartTooltipContent = React.forwardRef<HTMLDivElement, ChartTooltipContentProps>(
-  ({ active, payload, label, labelFormatter, formatter, hideLabel = false, className }, ref) => {
-    const { config } = useChart()
+export const ChartTooltipContent = ({ active, payload, label, labelFormatter, formatter, hideLabel = false, className, ref }: ChartTooltipContentProps & { ref?: React.Ref<HTMLDivElement> }) => {
+  const { config } = useChart()
 
-    if (!active || payload === undefined || payload.length === 0) return null
+  if (!active || payload === undefined || payload.length === 0) return null
 
-    return (
-      <div
-        ref={ref}
-        className={cn('rounded border bg-background px-3 py-2 text-xs shadow-md', className)}
-      >
-        {!hideLabel && (
-          <p className="mb-1 font-medium text-foreground">
-            {labelFormatter ? labelFormatter(displayText(label), payload) : displayText(label)}
-          </p>
-        )}
-        <div className="flex flex-col gap-0.5">
-          {payload.map((item, i) => {
-            const key = typeof item.dataKey === 'string' ? item.dataKey : ''
-            const cfg = Object.hasOwn(config, key) ? config[key] : undefined
-            const value = item.value
-            const color = item.color ?? cfg?.color ?? `hsl(var(--chart-${i + 1}))`
-            return (
-              // eslint-disable-next-line react/no-array-index-key -- tooltip rows are rebuilt from the hovered payload and hold no state
-              <div key={i} className="flex items-center gap-1.5">
-                {/* eslint-disable-next-line react/forbid-dom-props -- series color comes from chart config and may be a CSS variable */}
-                <span className="h-2 w-2 shrink-0 rounded-sm" style={{ background: color }} />
-                <span className="text-muted-foreground">{cfg?.label ?? key}</span>
-                <span className="ml-auto pl-4 font-medium tabular-nums text-foreground">
-                  {formatter ? formatter(value, key, item) : displayText(value)}
-                </span>
-              </div>
-            )
-          })}
-        </div>
+  return (
+    <div
+      ref={ref}
+      className={cn('rounded border bg-background px-3 py-2 text-xs shadow-md', className)}
+    >
+      {!hideLabel && (
+        <p className="mb-1 font-medium text-foreground">
+          {labelFormatter ? labelFormatter(displayText(label), payload) : displayText(label)}
+        </p>
+      )}
+      <div className="flex flex-col gap-0.5">
+        {payload.map((item, i) => {
+          const key = typeof item.dataKey === 'string' ? item.dataKey : ''
+          const cfg = Object.hasOwn(config, key) ? config[key] : undefined
+          const value = item.value
+          const color = item.color ?? cfg?.color ?? `hsl(var(--chart-${i + 1}))`
+          return (
+            // eslint-disable-next-line @eslint-react/no-array-index-key -- tooltip rows are rebuilt from the hovered payload and hold no state
+            <div key={i} className="flex items-center gap-1.5">
+              {/* eslint-disable-next-line woodpecker/no-style-prop -- series color comes from chart config and may be a CSS variable */}
+              <span className="h-2 w-2 shrink-0 rounded-sm" style={{ background: color }} />
+              <span className="text-muted-foreground">{cfg?.label ?? key}</span>
+              <span className="ml-auto pl-4 font-medium tabular-nums text-foreground">
+                {formatter ? formatter(value, key, item) : displayText(value)}
+              </span>
+            </div>
+          )
+        })}
       </div>
-    )
-  },
-)
+    </div>
+  )
+}
 ChartTooltipContent.displayName = 'ChartTooltipContent'
