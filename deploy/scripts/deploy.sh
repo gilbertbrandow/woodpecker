@@ -176,6 +176,7 @@ fi
 verify_digests
 
 for image in $(at "$target" config --images); do
+  case "$image" in "${IMAGE_PREFIX:-ghcr.io/${GHCR_OWNER}/woodpecker-}"*) ;; *) continue ;; esac
   docker image inspect "$image" > /dev/null 2>&1 \
     || fail "$EXIT_UNTOUCHED" "${image} is not on the host; running containers untouched"
 done
