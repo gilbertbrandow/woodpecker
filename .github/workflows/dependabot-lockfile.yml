@@ -24,7 +24,7 @@ jobs:
 
       - name: Regenerate lockfile
         working-directory: frontend
-        run: npm install
+        run: npm install && npm dedupe
 
       - name: Commit if lockfile changed
         working-directory: frontend

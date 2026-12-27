@@ -13,7 +13,9 @@
     "test:run": "vitest run",
     "typecheck": "node node_modules/typescript7/bin/tsc --noEmit",
     "lint": "eslint --max-warnings 0 .",
-    "knip": "knip"
+    "knip": "knip",
+    "check:deps": "node scripts/check-dependency-health.mjs",
+    "check:bundle": "node scripts/check-bundle-size.mjs"
   },
   "dependencies": {
     "@lichess-org/chessground": "^10.5.0",
@@ -38,9 +40,11 @@
     "vaul": "^1.1.2"
   },
   "devDependencies": {
+    "@e18e/eslint-plugin": "^0.8.1",
     "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
     "@eslint-react/eslint-plugin": "^5.30.10",
     "@eslint/js": "^10.0.1",
+    "@eslint/json": "^2.1.2",
     "@stylistic/eslint-plugin": "^6.1.1",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/jest-dom": "^8.0.0",

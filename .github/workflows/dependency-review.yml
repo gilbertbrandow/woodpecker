@@ -22,3 +22,5 @@ jobs:
         with:
           comment-summary-in-pr: always
           fail-on-severity: high
+          warn-on-openssf-scorecard-level: 3
+          deny-packages: pkg:npm/react-chessground, pkg:npm/chessground, pkg:npm/react-scripts, pkg:npm/tailwindcss-animate

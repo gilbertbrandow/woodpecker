@@ -1,0 +1,11 @@
+{
+  "stale": {
+    "clsx": "Tiny, finished library; no changes needed",
+    "class-variance-authority": "Tiny, finished library used by the shadcn wrappers",
+    "vaul": "Kept on purpose: replacing it adds risk for little gain",
+    "@types/canvas-confetti": "Types track canvas-confetti, which is current",
+    "cmdk": "Kept on purpose: rewriting the comboboxes risks bugs",
+    "chess.js": "Stable core rules engine; no known issues"
+  },
+  "duplicates": {}
+}
