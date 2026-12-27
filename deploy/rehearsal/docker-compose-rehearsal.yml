@@ -1,0 +1,16 @@
+services:
+  db:
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  nginx:
+    ports: !override
+      - "${REHEARSAL_HTTP_PORT:-8080}:80"
+      - "${REHEARSAL_HTTPS_PORT:-8443}:443"
+    volumes:
+      - ./letsencrypt:/etc/letsencrypt:ro
+      - ./certbot:/var/www/certbot:ro
+
+volumes:
+  pgdata:
+    name: woodpecker-rehearsal-pgdata

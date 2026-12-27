@@ -20,6 +20,12 @@ services:
       FLASK_ENV: production
       SESSION_COOKIE_SECURE: "1"
       APP_ORIGIN: ${APP_ORIGIN:?set APP_ORIGIN}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      start_period: 30s
+      retries: 3
 
   frontend:
     image: ghcr.io/${GHCR_OWNER}/woodpecker-frontend:${IMAGE_TAG:-latest}
@@ -55,6 +61,8 @@ services:
       - /etc/letsencrypt:/etc/letsencrypt:ro
       - /var/www/certbot:/var/www/certbot:ro
     depends_on:
-      - backend
-      - frontend
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_started
     restart: unless-stopped

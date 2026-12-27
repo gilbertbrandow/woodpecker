@@ -1,0 +1,106 @@
+name: Build images
+
+on:
+  push:
+    branches: ["main"]
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    name: Build, scan and push ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: backend
+            context: backend
+            target: prod
+          - image: frontend
+            context: frontend
+            target: prod
+          - image: edge
+            context: deploy/nginx
+            target: ""
+          - image: backup
+            context: deploy/backup
+            target: ""
+    env:
+      IMAGE: ${{ matrix.image }}
+      REF: ghcr.io/${{ github.repository_owner }}/woodpecker-${{ matrix.image }}:sha-${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GHCR_TOKEN }}
+
+      - name: Frontend build arguments
+        id: args
+        if: matrix.image == 'frontend'
+        env:
+          VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          {
+            echo 'value<<ARGS_END'
+            echo "VITE_SENTRY_DSN=${VITE_SENTRY_DSN}"
+            echo "VITE_SENTRY_RELEASE=${COMMIT}"
+            echo 'ARGS_END'
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          target: ${{ matrix.target }}
+          load: true
+          tags: woodpecker-${{ matrix.image }}:scan
+          build-args: ${{ steps.args.outputs.value }}
+          secrets: ${{ matrix.image == 'frontend' && format('sentry_auth_token={0}', secrets.SENTRY_AUTH_TOKEN) || '' }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,scope=${{ matrix.image }},mode=max
+
+      - name: Scan with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: woodpecker-${{ matrix.image }}:scan
+          format: sarif
+          output: trivy.sarif
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: CRITICAL,HIGH
+          cache: "true"
+          version: "v0.75.0"
+
+      - name: Upload Trivy results
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        if: always()
+        with:
+          sarif_file: trivy.sarif
+          category: ${{ matrix.image }}
+
+      - name: Push the scanned image
+        run: |
+          set -euo pipefail
+          docker tag "woodpecker-${IMAGE}:scan" "$REF"
+          docker push "$REF"
+          digest=$(docker buildx imagetools inspect "$REF" | awk '/^Digest:/ {print $2; exit}')
+          echo "| ${IMAGE} | \`${REF}\` | \`${digest}\` |" >> "$GITHUB_STEP_SUMMARY"

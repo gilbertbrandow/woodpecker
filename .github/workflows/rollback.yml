@@ -67,23 +67,40 @@ jobs:
     name: Roll back EC2 to ${{ inputs.tag }}
     needs: validate
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     environment:
       name: production
       url: https://woodpeckerchess.com
     steps:
-      - name: Switch images, optionally downgrade migrations
-        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
-        env:
-          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
-          GHCR_ACTOR: ${{ github.actor }}
-          GHCR_OWNER: ${{ github.repository_owner }}
-          TARGET_TAG: ${{ inputs.tag }}
-          DOWNGRADE_MIGRATIONS: ${{ inputs.downgrade_migrations }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Copy deploy scripts to EC2
+        uses: appleboy/scp-action@ff85246acaad7bdce478db94a363cd2bf7c90345 # v1.0.0
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ubuntu
           key: ${{ secrets.EC2_SSH_KEY }}
-          envs: GHCR_TOKEN,GHCR_ACTOR,GHCR_OWNER,TARGET_TAG,DOWNGRADE_MIGRATIONS
+          source: "deploy/scripts/deploy.sh,deploy/scripts/smoke-test.sh"
+          target: /opt/woodpecker/scripts/
+          strip_components: 2
+
+      - name: Optionally downgrade migrations, switch, smoke test
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+        env:
+          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
+          GHCR_ACTOR: ${{ github.actor }}
+          TARGET_TAG: ${{ inputs.tag }}
+          DOWNGRADE_MIGRATIONS: ${{ inputs.downgrade_migrations }}
+          DEPLOY_ANNOTATE: "1"
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ubuntu
+          key: ${{ secrets.EC2_SSH_KEY }}
+          command_timeout: 20m
+          envs: GHCR_TOKEN,GHCR_ACTOR,TARGET_TAG,DOWNGRADE_MIGRATIONS,DEPLOY_ANNOTATE
           script: |
             set -euo pipefail
             cd /opt/woodpecker
@@ -93,8 +110,7 @@ jobs:
             echo "Current: ${CURRENT_TAG:-unknown}  Target: $TARGET_TAG  Downgrade migrations: $DOWNGRADE_MIGRATIONS"
 
             echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_ACTOR" --password-stdin
-            IMAGE_TAG="$TARGET_TAG" $COMPOSE pull
-            docker pull "ghcr.io/${GHCR_OWNER}/woodpecker-backup:${TARGET_TAG}"
+            IMAGE_TAG="$TARGET_TAG" $COMPOSE --profile backup pull
 
             if [ "$DOWNGRADE_MIGRATIONS" = "true" ]; then
               TARGET_REV=$(IMAGE_TAG="$TARGET_TAG" $COMPOSE run --rm --no-deps -T backend sh -c 'alembic heads 2>/dev/null || flask --app app db heads' \
@@ -107,31 +123,7 @@ jobs:
               $COMPOSE exec -T backend alembic downgrade "$TARGET_REV"
             fi
 
-            if grep -qE '^IMAGE_TAG=' .env; then
-              sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=${TARGET_TAG}/" .env
-            else
-              echo "IMAGE_TAG=${TARGET_TAG}" >> .env
-            fi
+            bash scripts/deploy.sh --tag "$TARGET_TAG" --url https://woodpeckerchess.com --resolve-local --no-pull --no-migrate
 
-            IMAGE_TAG="$TARGET_TAG" $COMPOSE up -d --remove-orphans
-            $COMPOSE restart nginx
-
-            echo "Waiting for backend..."
-            for _ in $(seq 1 30); do
-              $COMPOSE exec -T backend true 2>/dev/null && break
-              sleep 2
-            done
-            $COMPOSE ps --format '{{.Service}}: {{.Image}} — {{.Status}}'
-
-      - name: Smoke check
-        run: |
-          for path in / /app /api/auth/ping; do
-            code=000
-            for _ in $(seq 1 12); do
-              code=$(curl -s -o /dev/null -w "%{http_code}" "https://woodpeckerchess.com${path}" || true)
-              case "$code" in 2??) break ;; esac
-              sleep 5
-            done
-            echo "${path}: ${code}"
-            case "$code" in 2??) ;; *) echo "::error::${path} returned ${code} after 60 s"; exit 1 ;; esac
-          done
+      - name: Smoke test from outside
+        run: bash deploy/scripts/smoke-test.sh https://woodpeckerchess.com

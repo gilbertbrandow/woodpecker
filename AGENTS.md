@@ -117,6 +117,7 @@ Rules:
 
 - Never hand-edit an existing migration file. Generate a new one to fix mistakes.
 - Every migration needs a working `downgrade()` that undoes its `upgrade()`.
+- **Expand and contract.** A deploy runs `alembic upgrade head` with the new image while the previous release still serves, and an automatic rollback brings the previous release back without downgrading (see "How deploys work" in `deploy/README.md`). So every migration must work with the previous release's code. Add columns (nullable or with a server default) and tables in one release; stop using them in code, then drop or rename them in a later release. Never rename or drop something the running release still reads or writes in the same release that stops using it.
 - An index on an existing table is created with `postgresql_concurrently=True` inside `op.get_context().autocommit_block()`, never a plain `op.create_index`. See `backend/AGENTS.md`.
 - Bulk inserts inside migrations must use `sa.text()` with named params and a list of dicts — not the ORM layer.
 - The migration must be safe for a fresh DB (no assumptions about existing data) unless the PR description explicitly states otherwise.
