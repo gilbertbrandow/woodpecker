@@ -38,7 +38,6 @@ from sources.decoy.importer import (
     otb_game_key,
 )
 
-
 _SYNCED_COLUMNS = (
     "lichess_id", "moves", "white", "black", "white_elo", "black_elo",
     "white_title", "black_title", "event", "date", "eco", "opening_id",

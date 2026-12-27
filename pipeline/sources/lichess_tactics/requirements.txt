@@ -1,2 +1,1 @@
-zstandard>=0.25
 chess>=2.1

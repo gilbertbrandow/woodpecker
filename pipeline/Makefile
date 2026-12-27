@@ -12,13 +12,16 @@ RAW_MOUNT      = -v $(PIPELINE_DIR)/data/raw:/app/pipeline/data/raw
 # ── Dev tooling ────────────────────────────────────────────────────────────────
 
 setup:
-	python3 -m venv $(PIPELINE_DIR)/.venv
-	$(PIPELINE_DIR)/.venv/bin/pip install --upgrade pip
-	$(PIPELINE_DIR)/.venv/bin/pip install -r $(PIPELINE_DIR)/requirements.txt
+	cd $(PIPELINE_DIR) && uv sync --locked
+	uv export --project $(REPO_DIR)/backend --locked --no-dev --no-hashes --no-emit-project --quiet -o $(PIPELINE_DIR)/.venv/backend-requirements.txt
+	uv pip install --python $(PIPELINE_DIR)/.venv \
+		-r $(PIPELINE_DIR)/.venv/backend-requirements.txt \
+		-r $(PIPELINE_DIR)/requirements.txt \
+		$(addprefix -r ,$(wildcard $(PIPELINE_DIR)/sources/*/requirements.txt))
 
 lint:
 	$(PIPELINE_DIR)/.venv/bin/ruff check $(PIPELINE_DIR)
-	cd $(REPO_DIR) && $(REPO_DIR)/backend/.venv/bin/mypy pipeline/
+	cd $(REPO_DIR) && $(PIPELINE_DIR)/.venv/bin/mypy pipeline/
 
 # ── Images ─────────────────────────────────────────────────────────────────────
 

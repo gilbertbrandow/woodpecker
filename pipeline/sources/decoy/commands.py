@@ -2,16 +2,16 @@ from pathlib import Path
 
 import click
 
-from db import Session
-from downloader import ensure_source_file
-from run_support import execute_import_run
-from sources.decoy.importer import import_decoys
-from sources.decoy.repair import repair_decoy_games
 from app.models.source_import_run import (
     DecoySourceRunMetadata,
     SourceImportOperation,
     SourceImportSource,
 )
+from db import Session
+from downloader import ensure_source_file
+from run_support import execute_import_run
+from sources.decoy.importer import import_decoys
+from sources.decoy.repair import repair_decoy_games
 
 
 @click.group("decoy")

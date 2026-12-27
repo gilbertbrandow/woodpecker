@@ -4,10 +4,11 @@ from typing import cast
 
 import click
 import sqlalchemy as sa
-from app.models.lichess_tactic_theme import LichessTacticTheme
-from app.models.theme_category import ThemeCategory
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
+
+from app.models.lichess_tactic_theme import LichessTacticTheme
+from app.models.theme_category import ThemeCategory
 
 THEME_CATEGORIES: dict[str, ThemeCategory] = {
     # NOISE — eval-threshold labels and puzzle-length descriptors with no pattern value

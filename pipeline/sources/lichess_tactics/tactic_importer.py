@@ -9,13 +9,18 @@ from urllib.parse import urlsplit, urlunsplit
 import click
 import sqlalchemy as sa
 import zstandard
-from sqlalchemy import select, func, text as sa_text
+from sqlalchemy import func, select
+from sqlalchemy import text as sa_text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
 
 from app.models.game import SourceGame
-from app.models.lichess_tactic import LichessTactic, lichess_tactic_theme_links, lichess_tactic_openings
+from app.models.lichess_tactic import (
+    LichessTactic,
+    lichess_tactic_openings,
+    lichess_tactic_theme_links,
+)
 from app.models.lichess_tactic_theme import LichessTacticTheme
 from app.models.opening import Opening
 from sources.common.source_game import fetch_full_game_data, upsert_source_games
@@ -92,7 +97,7 @@ def _player_oriented_game_url(game_url: str, fen: str) -> str:
     return urlunsplit((parsed.scheme, parsed.netloc, normalized_path, parsed.query, parsed.fragment))
 
 
-def _load_cache(session: Session, model: type[LichessTacticTheme] | type[Opening]) -> dict[str, int]:
+def _load_cache(session: Session, model: type[LichessTacticTheme | Opening]) -> dict[str, int]:
     rows = session.execute(select(model.name, model.id)).all()
     return {name: id_ for name, id_ in rows}
 
@@ -253,7 +258,7 @@ def process_tactic_batch(
         )
         result = cast(CursorResult[Any], session.execute(stmt))
         session.commit()
-        inserted_count = result.rowcount if result.rowcount >= 0 else 0
+        inserted_count = max(result.rowcount, 0)
 
     # --- Step 4: Theme and opening associations ---
     if inserted_count > 0:

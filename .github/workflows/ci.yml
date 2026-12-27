@@ -335,6 +335,20 @@ jobs:
         with:
           persist-credentials: false
 
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+
+      - name: Install dependencies
+        working-directory: deploy/backup
+        run: uv sync --locked
+
+      - name: Lint
+        working-directory: deploy/backup
+        run: |
+          .venv/bin/ruff check .
+          .venv/bin/mypy backup.py
+
       - name: Build
         run: docker build -t woodpecker-backup:ci deploy/backup/
 
@@ -344,6 +358,22 @@ jobs:
           -e SENTRY_DSN=https://public@o0.ingest.sentry.io/0
           woodpecker-backup:ci
           python -c "import backup, sentry_sdk; backup._init_sentry(); assert sentry_sdk.get_client().is_active()"
+
+      - name: Smoke test runtime user and tools
+        run: >-
+          docker run --rm woodpecker-backup:ci
+          sh -c 'test "$(id -u):$(id -g)" = "10001:10001" && pg_dump --version && ! command -v pip && ! command -v uv'
+
+      - name: Installed packages match uv.lock
+        env:
+          NORMALIZE: |
+            import re, sys
+            names = (line.strip().split("==", 1) for line in sys.stdin if line.strip())
+            print("\n".join(sorted(f"{re.sub(r'[-_.]+', '-', name).lower()}=={version}" for name, version in names)))
+        run: |
+          uv export --project deploy/backup --locked --no-dev --no-hashes --no-emit-project --no-header --no-annotate | python3 -c "$NORMALIZE" > "$RUNNER_TEMP/expected.txt"
+          docker run --rm woodpecker-backup:ci python -c "import importlib.metadata as m; [print(f'{d.name}=={d.version}') for d in m.distributions()]" | python3 -c "$NORMALIZE" > "$RUNNER_TEMP/installed.txt"
+          diff "$RUNNER_TEMP/expected.txt" "$RUNNER_TEMP/installed.txt"
 
       - name: Scan with Trivy
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -363,6 +393,24 @@ jobs:
         with:
           sarif_file: trivy.sarif
           category: backup
+
+  pipeline-lint:
+    name: Pipeline lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+
+      - name: Install dependencies
+        run: make -C pipeline setup
+
+      - name: lint
+        run: make -C pipeline lint
 
   build-pipeline:
     name: Build pipeline images
@@ -440,3 +488,18 @@ jobs:
         with:
           sarif_file: trivy-lichess-tactics.sarif
           category: pipeline-lichess-tactics
+
+      - name: Build scraped-positional image
+        run: docker build -f pipeline/sources/scraped_positional/Dockerfile -t woodpecker-pipeline-scraped-positional .
+
+      - name: Build decoy image
+        run: docker build -f pipeline/sources/decoy/Dockerfile -t woodpecker-pipeline-decoy .
+
+      - name: Smoke test pipeline images
+        run: |
+          for image in base openings lichess-tactics scraped-positional decoy; do
+            echo "::group::woodpecker-pipeline-$image"
+            docker run --rm "woodpecker-pipeline-$image" --help
+            docker run --rm --entrypoint python "woodpecker-pipeline-$image" -c "import importlib.util, app.models, db; assert importlib.util.find_spec('psycopg'); assert importlib.util.find_spec('psycopg2') is None"
+            echo "::endgroup::"
+          done

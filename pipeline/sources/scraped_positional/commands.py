@@ -2,17 +2,17 @@ from pathlib import Path
 
 import click
 
+from app.models.source_import_run import (
+    ScrapedPositionalSourceRunMetadata,
+    SourceImportOperation,
+    SourceImportSource,
+)
 from db import Session
 from downloader import ensure_source_file
 from run_support import execute_import_run
 from sources.scraped_positional.difficulty_seeder import seed_difficulties
 from sources.scraped_positional.puzzle_importer import import_puzzles
 from sources.scraped_positional.theme_seeder import seed_themes
-from app.models.source_import_run import (
-    ScrapedPositionalSourceRunMetadata,
-    SourceImportOperation,
-    SourceImportSource,
-)
 
 _IMPORT_OPTIONS = [
     click.option("--limit", type=int, default=None, help="Maximum number of puzzles to import"),

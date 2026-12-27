@@ -112,6 +112,22 @@ The EC2 instance has an IAM instance profile that grants write access to the bac
 
 The backup container reports check-ins to Sentry Cron Monitors (`woodpecker-backup` monitor in the `woodpecker-backend` project). A missed or failed check-in triggers a Sentry alert. The monitor is created automatically on first successful run.
 
+### Backup image
+
+`deploy/backup/` is its own uv project. Runtime dependencies (`boto3`, `sentry-sdk`) are in `pyproject.toml` under `[project]`, the dev group holds `boto3-stubs[s3]`, mypy and ruff, and exact versions live in `uv.lock`. Dependabot updates both files together.
+
+The Dockerfile follows the backend's pattern: a builder stage syncs the runtime dependencies into `/opt/venv` with a pinned uv, and the runtime stage is a fresh `python:3.15-slim` with `postgresql-client`, the venv and `backup.py`. pip, uv and the stubs never reach the image, and the container runs as the non-root `app` user (UID and GID `10001`). The systemd unit passes no `--user` and mounts nothing, so it needs no change for the non-root user: `pg_dump` output goes to a temp file in `/tmp`.
+
+Lint locally from `deploy/backup/`:
+
+```bash
+uv sync --locked
+.venv/bin/ruff check .
+.venv/bin/mypy backup.py
+```
+
+CI runs the same lint in the "Build backup image" job, then checks that the image runs as UID `10001`, has `pg_dump` and no pip or uv, and installs exactly the packages `uv export --locked --no-dev` lists.
+
 ### Files on the server
 
 | Path | Purpose |
