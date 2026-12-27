@@ -1,6 +1,6 @@
 import { vi, beforeEach, describe, it, expect } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
-import { TooltipProvider } from '@radix-ui/react-tooltip'
+import { TooltipProvider } from '../ui/tooltip'
 import { ServerDataTable, serverCol, type FiltersOf, type ServerColumn } from '../ServerDataTable'
 import type { TableFetchParams, TablePage, TableSource } from '../../lib/tableContract'
 

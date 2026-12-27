@@ -2,7 +2,7 @@ import type * as React from 'react'
 import { vi } from 'vitest'
 import type * as ReactRouter from '@tanstack/react-router'
 import { render, screen } from '@testing-library/react'
-import { TooltipProvider } from '@radix-ui/react-tooltip'
+import { TooltipProvider } from '../ui/tooltip'
 import { SessionAttemptStrip } from '../SessionAttemptStrip'
 import type { SessionAttemptHistoryItem } from '../../context/solveSession'
 

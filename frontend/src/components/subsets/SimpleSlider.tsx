@@ -1,5 +1,5 @@
 import type * as React from 'react'
-import * as SliderPrimitive from '@radix-ui/react-slider'
+import { Slider as SliderPrimitive } from 'radix-ui'
 import { cn } from '../../lib/utils'
 
 export const SimpleSlider = ({ className, ref, ...props }: React.ComponentProps<typeof SliderPrimitive.Root>) => (

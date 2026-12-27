@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as DialogPrimitive from '@radix-ui/react-dialog'
+import { Dialog as DialogPrimitive } from 'radix-ui'
 import { ComposedChart, Line, XAxis, YAxis, CartesianGrid, ReferenceLine, ReferenceDot, usePlotArea, useXAxisScale, useYAxisScale } from 'recharts'
 import type { DotProps } from 'recharts'
 import { CheckSquare, Square, Plus, X, Trash2 } from 'lucide-react'

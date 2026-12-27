@@ -1,7 +1,7 @@
 import type * as React from 'react'
 import { vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import { TooltipProvider } from '@radix-ui/react-tooltip'
+import { TooltipProvider } from '../ui/tooltip'
 import { DataTable, col } from '../DataTable'
 import type { StockFeatures } from '@tanstack/react-table'
 import type { ColumnDef } from '@tanstack/react-table'
