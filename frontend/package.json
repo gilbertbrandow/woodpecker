@@ -13,7 +13,8 @@
     "test:run": "vitest run",
     "typecheck": "node node_modules/typescript7/bin/tsc --noEmit",
     "lint": "eslint --max-warnings 0 .",
-    "knip": "knip"
+    "knip": "knip",
+    "check:deps": "node scripts/check-dependency-health.mjs"
   },
   "dependencies": {
     "@lichess-org/chessground": "^10.5.0",

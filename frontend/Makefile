@@ -4,7 +4,7 @@ setup:
 	$(NVM) && npm install
 
 lint:
-	$(NVM) && npm run typecheck && npm run lint && npm run knip
+	$(NVM) && npm run typecheck && npm run lint && npm run knip && npm run check:deps
 
 test:
 	$(NVM) && npm run test:run
