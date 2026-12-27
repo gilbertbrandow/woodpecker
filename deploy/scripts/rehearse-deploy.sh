@@ -28,8 +28,11 @@ registry="ghcr.io/${owner}"
 export COMPOSE_PROJECT_NAME=woodpecker-rehearsal
 export SMOKE_ATTEMPTS="${SMOKE_ATTEMPTS:-6}"
 export SMOKE_DELAY_SECONDS="${SMOKE_DELAY_SECONDS:-5}"
+export REHEARSAL_HTTP_PORT="${REHEARSAL_HTTP_PORT:-8080}"
+export REHEARSAL_HTTPS_PORT="${REHEARSAL_HTTPS_PORT:-8443}"
+site="https://localhost:${REHEARSAL_HTTPS_PORT}"
 compose_files=(--compose-file docker-compose.yml --compose-file docker-compose-prod.yml --compose-file docker-compose-rehearsal.yml)
-deploy_opts=(--url https://localhost --insecure --no-pull --wait-timeout 120 "${compose_files[@]}")
+deploy_opts=(--url "$site" --insecure --no-pull --wait-timeout 120 "${compose_files[@]}")
 
 step() {
   echo
@@ -75,7 +78,7 @@ assert_serving() {
   health="$(docker inspect --format '{{.State.Health.Status}}' "$id")"
   [ "$health" = healthy ] || fail "backend health is $health"
   [ "$(cd "$workdir" && grep -E '^IMAGE_TAG=' .env | cut -d= -f2)" = "$tag" ] || fail ".env does not record IMAGE_TAG=$tag"
-  "$repo_root/deploy/scripts/smoke-test.sh" https://localhost --insecure > /dev/null || fail "smoke test failed while $tag is serving"
+  "$repo_root/deploy/scripts/smoke-test.sh" "$site" --insecure > /dev/null || fail "smoke test failed while $tag is serving"
   echo "rehearsal: $tag is serving; backend Health.Status=$health, User=$(docker inspect --format '{{.Config.User}}' "$id")"
 }
 
@@ -104,8 +107,8 @@ POSTGRES_USER=woodpecker
 POSTGRES_PASSWORD=rehearsal
 SECRET_KEY=rehearsal-secret
 LICHESS_CLIENT_ID=woodpecker-rehearsal
-LICHESS_REDIRECT_URI=https://localhost/api/auth/callback
-APP_ORIGIN=https://localhost
+LICHESS_REDIRECT_URI=${site}/api/auth/callback
+APP_ORIGIN=${site}
 SESSION_COOKIE_SECURE=1
 MAX_USERS=0
 SENTRY_DSN=

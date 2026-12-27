@@ -100,7 +100,7 @@ The **Deploy rehearsal** PR check (`ci.yml`) runs `deploy/scripts/rehearse-deplo
 2. A backend whose `/health` returns 500: `deploy.sh` exits 2, names the tag it rolled back to, and the previous tag serves again.
 3. A failing migration: `deploy.sh` exits 1 and every container ID is unchanged.
 
-Run it locally the same way, with a `--workdir` that Docker can mount (under your home directory on Docker Desktop for Mac). It binds ports 80 and 443 and uses the compose project `woodpecker-rehearsal` with volume `woodpecker-rehearsal-pgdata`:
+Run it locally the same way, with a `--workdir` that Docker can mount (under your home directory on Docker Desktop for Mac). It needs Docker Compose 2.24.4 or later (for `!override`), binds ports 8080 and 8443 (`REHEARSAL_HTTP_PORT`, `REHEARSAL_HTTPS_PORT`) and uses the compose project `woodpecker-rehearsal` with volume `woodpecker-rehearsal-pgdata`:
 
 ```bash
 docker build --target prod -t woodpecker-backend:rehearsal backend/
