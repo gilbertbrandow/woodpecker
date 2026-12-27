@@ -6,14 +6,18 @@ from typing import Any, cast
 
 import click
 import sqlalchemy as sa
-from sqlalchemy import func, select, text as sa_text
+from sqlalchemy import func, select
+from sqlalchemy import text as sa_text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
 
 from app.models.opening import Opening
 from app.models.scraped_positional_difficulty import ScrapedPositionalDifficulty
-from app.models.scraped_positional_puzzle import ScrapedPositionalPuzzle, scraped_positional_theme_links
+from app.models.scraped_positional_puzzle import (
+    ScrapedPositionalPuzzle,
+    scraped_positional_theme_links,
+)
 from app.models.scraped_positional_theme import ScrapedPositionalTheme
 from sources.common.source_game import upsert_source_games
 from sources.scraped_positional.enrichment import OPENING_PLY_CUTOFF, enrich_batch

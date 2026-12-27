@@ -8,14 +8,14 @@ from urllib.parse import urlsplit
 import click
 import requests
 import sqlalchemy as sa
-from sqlalchemy import func, select, text as sa_text
+from sqlalchemy import func, select
+from sqlalchemy import text as sa_text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from app.models.decoy_puzzle import DecoyPuzzle
 from app.models.game import SourceGame as Game
 from app.models.opening import Opening
-
 
 PROGRESS_INTERVAL = 500
 EXPECTED_SCHEMA_VERSION = 2

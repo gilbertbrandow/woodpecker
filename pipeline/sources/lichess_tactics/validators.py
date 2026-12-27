@@ -1,8 +1,12 @@
 import click
-from sqlalchemy import select, func, distinct
+from sqlalchemy import distinct, func, select
 from sqlalchemy.orm import Session
 
-from app.models.lichess_tactic import LichessTactic, lichess_tactic_theme_links, lichess_tactic_openings
+from app.models.lichess_tactic import (
+    LichessTactic,
+    lichess_tactic_openings,
+    lichess_tactic_theme_links,
+)
 
 
 def validate_links(session: Session) -> None:

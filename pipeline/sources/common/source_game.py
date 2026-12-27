@@ -5,7 +5,7 @@ Used by the LichessTactic and ScrapedPositional importers to resolve the
 source_games rows their puzzles' game_id foreign keys point at.
 """
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 import chess
@@ -93,7 +93,7 @@ def fetch_full_game_data(
         created_at = game.get("createdAt")
         date_str: str | None = None
         if created_at:
-            date_str = datetime.fromtimestamp(created_at / 1000, tz=timezone.utc).strftime("%Y.%m.%d")
+            date_str = datetime.fromtimestamp(created_at / 1000, tz=UTC).strftime("%Y.%m.%d")
 
         result[gid] = {
             "moves_san": san_moves,

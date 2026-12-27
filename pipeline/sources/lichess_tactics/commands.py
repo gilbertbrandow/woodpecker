@@ -2,17 +2,17 @@ from pathlib import Path
 
 import click
 
+from app.models.source_import_run import (
+    LichessTacticsSourceRunMetadata,
+    SourceImportOperation,
+    SourceImportSource,
+)
 from db import Session
 from downloader import ensure_source_file
 from run_support import execute_import_run
-from sources.lichess_tactics.theme_importer import import_themes
 from sources.lichess_tactics.tactic_importer import import_tactics
+from sources.lichess_tactics.theme_importer import import_themes
 from sources.lichess_tactics.validators import validate_links as _validate_links
-from app.models.source_import_run import (
-    LichessTacticsSourceRunMetadata,
-    SourceImportSource,
-    SourceImportOperation,
-)
 
 
 @click.group("lichess-tactics")

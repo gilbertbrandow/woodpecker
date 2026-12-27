@@ -1,2 +1,8 @@
+[lint]
+ignore = ["BLE001", "SIM115"]
+
+[lint.isort]
+known-first-party = ["app", "db", "downloader", "openings", "run_support", "sources"]
+
 [lint.per-file-ignores]
 "cli.py" = ["E402"]
