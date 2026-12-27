@@ -4,13 +4,13 @@ import type * as React from 'react'
 // Filter spec types
 // ---------------------------------------------------------------------------
 
-export type SearchFilterSpec = {
+export interface SearchFilterSpec {
   allowedOps?: readonly string[]
   type: 'search'
   key: string
 }
 
-export type OperatorOption = {
+export interface OperatorOption {
   value: string
   label: string
   symbol?: string
@@ -19,7 +19,7 @@ export type OperatorOption = {
   iconPlural?: React.ReactNode
 }
 
-export type MultiFilterSpec = {
+export interface MultiFilterSpec {
   allowedOps?: readonly string[]
   type: 'multi'
   key: string
@@ -29,44 +29,44 @@ export type MultiFilterSpec = {
   nullable?: boolean
 }
 
-export type CustomFilterSpec<TItem> = {
+export interface CustomFilterSpec<TItem> {
   allowedOps?: readonly string[]
   type: 'custom'
   key: string
-  render: (value: TItem[], onChange: (items: TItem[]) => void) => React.ReactNode
-  serialize: (items: TItem[]) => string[]
-  resolveInstant?: (id: string) => TItem | null
-  resolveIds?: (ids: string[]) => Promise<TItem[]>
+  render(value: TItem[], onChange: (items: TItem[]) => void): React.ReactNode
+  serialize(items: TItem[]): string[]
+  resolveInstant?(id: string): TItem | null
+  resolveIds?(ids: string[]): Promise<TItem[]>
   label?: string
   icon?: React.ComponentType<{ className?: string }>
   defaultItems?: TItem[]
-  renderContent?: (value: TItem[], onChange: (items: TItem[]) => void) => React.ReactNode
-  getChipLabel?: (items: TItem[]) => string
-  renderChipValue?: (items: TItem[]) => React.ReactNode
+  renderContent?(value: TItem[], onChange: (items: TItem[]) => void): React.ReactNode
+  getChipLabel?(items: TItem[]): string
+  renderChipValue?(items: TItem[]): React.ReactNode
 }
 
 // Entity filter: multi-select of async-resolved entities (users, subsets, schedules, etc.).
 // Same data contract as multi — op is URL-persisted and sent to the backend.
 // Only differs from multi in: async ID resolution and a custom editor/chip component.
-export type EntityFilterSpec<TItem> = {
+export interface EntityFilterSpec<TItem> {
   allowedOps?: readonly string[]
   type: 'entity'
   key: string
-  render: (value: TItem[], onChange: (items: TItem[]) => void) => React.ReactNode
-  serialize: (items: TItem[]) => string[]
-  resolveInstant?: (id: string) => TItem | null
-  resolveIds?: (ids: string[]) => Promise<TItem[]>
+  render(value: TItem[], onChange: (items: TItem[]) => void): React.ReactNode
+  serialize(items: TItem[]): string[]
+  resolveInstant?(id: string): TItem | null
+  resolveIds?(ids: string[]): Promise<TItem[]>
   label?: string
   icon?: React.ComponentType<{ className?: string }>
   defaultItems?: TItem[]
-  renderContent?: (value: TItem[], onChange: (items: TItem[]) => void) => React.ReactNode
-  getChipLabel?: (items: TItem[]) => string
-  renderChipValue?: (items: TItem[], pendingCount: number) => React.ReactNode
+  renderContent?(value: TItem[], onChange: (items: TItem[]) => void): React.ReactNode
+  getChipLabel?(items: TItem[]): string
+  renderChipValue?(items: TItem[], pendingCount: number): React.ReactNode
   nullable?: boolean
   editorClassName?: string
 }
 
-export type EntityVal = { op: 'is' | 'is_not' | 'set' | 'not_set'; items: unknown[]; pendingCount?: number }
+export interface EntityVal { op: 'is' | 'is_not' | 'set' | 'not_set'; items: unknown[]; pendingCount?: number }
 
 // Set filter: the row value is a set; operators describe the relationship between
 // the filter selection (F) and the row's set (R).
@@ -74,38 +74,38 @@ export type EntityVal = { op: 'is' | 'is_not' | 'set' | 'not_set'; items: unknow
 //   superset  — F ⊆ R      — row has all selected items
 //   subset    — R ⊆ F      — row's items are all within the selection
 //   disjoint  — R ∩ F = ∅  — row has none of the selected items
-export type SetVal = { op: 'overlaps' | 'superset' | 'subset' | 'disjoint'; items: unknown[] }
+export interface SetVal { op: 'overlaps' | 'superset' | 'subset' | 'disjoint'; items: unknown[] }
 
-export type SetFilterSpec<TItem> = {
+export interface SetFilterSpec<TItem> {
   allowedOps?: readonly string[]
   type: 'set'
   key: string
-  render: (value: TItem[], onChange: (items: TItem[]) => void) => React.ReactNode
-  serialize: (items: TItem[]) => string[]
-  resolveInstant?: (id: string) => TItem | null
-  resolveIds?: (ids: string[]) => Promise<TItem[]>
+  render(value: TItem[], onChange: (items: TItem[]) => void): React.ReactNode
+  serialize(items: TItem[]): string[]
+  resolveInstant?(id: string): TItem | null
+  resolveIds?(ids: string[]): Promise<TItem[]>
   label?: string
   icon?: React.ComponentType<{ className?: string }>
-  getChipLabel?: (items: TItem[]) => string
-  renderChipValue?: (items: TItem[]) => React.ReactNode
-  renderContent?: (value: TItem[], onChange: (items: TItem[]) => void) => React.ReactNode
+  getChipLabel?(items: TItem[]): string
+  renderChipValue?(items: TItem[]): React.ReactNode
+  renderContent?(value: TItem[], onChange: (items: TItem[]) => void): React.ReactNode
 }
 
-export type DateVal = {
+export interface DateVal {
   op: 'after' | 'before' | 'between' | 'not_between' | 'set' | 'not_set'
   from: string
   to?: string
 }
 
-export type RangeVal = {
+export interface RangeVal {
   op: 'is' | 'is_not' | 'gt' | 'gte' | 'lt' | 'lte' | 'between' | 'not_between' | 'set' | 'not_set'
   from?: number
   to?: number
 }
 
-export type MultiVal = { op: 'is' | 'is_not' | 'set' | 'not_set'; values: string[] }
+export interface MultiVal { op: 'is' | 'is_not' | 'set' | 'not_set'; values: string[] }
 
-export type DateFilterSpec = {
+export interface DateFilterSpec {
   allowedOps?: readonly string[]
   type: 'date'
   key: string
@@ -114,7 +114,7 @@ export type DateFilterSpec = {
   nullable?: boolean
 }
 
-export type RangeFilterSpec = {
+export interface RangeFilterSpec {
   allowedOps?: readonly string[]
   type: 'range'
   key: string
@@ -127,7 +127,7 @@ export type RangeFilterSpec = {
   nullable?: boolean
 }
 
-export type DurationFilterSpec = {
+export interface DurationFilterSpec {
   allowedOps?: readonly string[]
   type: 'duration'
   key: string
@@ -142,9 +142,9 @@ export type DurationFilterSpec = {
 export type FilterSpec =
   | SearchFilterSpec
   | MultiFilterSpec
-  | CustomFilterSpec<any>
-  | EntityFilterSpec<any>
-  | SetFilterSpec<any>
+  | CustomFilterSpec<unknown>
+  | EntityFilterSpec<unknown>
+  | SetFilterSpec<unknown>
   | DateFilterSpec
   | RangeFilterSpec
   | DurationFilterSpec

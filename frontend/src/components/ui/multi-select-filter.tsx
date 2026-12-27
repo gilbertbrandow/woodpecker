@@ -3,14 +3,15 @@ import { Check, ChevronsUpDown } from 'lucide-react'
 import { Popover, PopoverTrigger, PopoverContent } from './popover'
 import { Command, CommandList, CommandGroup, CommandItem } from './command'
 import { cn } from '../../lib/utils'
+import { rendersContent } from '../../lib/reactNode'
 
-export type MultiSelectOption = {
+export interface MultiSelectOption {
   value: string
   label: string
   icon?: React.ReactNode
 }
 
-type MultiSelectFilterProps = {
+interface MultiSelectFilterProps {
   label: string
   options: MultiSelectOption[]
   selected: string[]
@@ -54,9 +55,8 @@ export function MultiSelectFilter({
             className,
           )}
         >
-          {noneSelected ? (
-            <span>{`All ${label.toLowerCase()}`}</span>
-          ) : isPartial ? (
+          {noneSelected && <span>{`All ${label.toLowerCase()}`}</span>}
+          {!noneSelected && isPartial && (
             <>
               {visibleOptions.map((o) => (
                 <span
@@ -73,7 +73,8 @@ export function MultiSelectFilter({
                 </span>
               )}
             </>
-          ) : (
+          )}
+          {!noneSelected && !isPartial && (
             <>
               <span className="text-foreground">{`All ${label}`}</span>
               <span className="rounded-sm bg-muted px-1 font-mono text-xs text-foreground">
@@ -93,8 +94,8 @@ export function MultiSelectFilter({
                 <CommandItem
                   key={option.value}
                   value={option.value}
-                  onSelect={() => toggle(option.value)}
-                  onMouseDown={(e) => e.preventDefault()}
+                  onSelect={() => { toggle(option.value); }}
+                  onMouseDown={(e) => { e.preventDefault(); }}
                 >
                   <div
                     className={cn(
@@ -106,7 +107,7 @@ export function MultiSelectFilter({
                   >
                     <Check className="h-3 w-3" />
                   </div>
-                  {option.icon && (
+                  {rendersContent(option.icon) && (
                     <span className="mr-2 flex items-center">{option.icon}</span>
                   )}
                   {option.label}

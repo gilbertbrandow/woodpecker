@@ -6,7 +6,7 @@ import type { PlySelection } from './boardPage.helpers'
 import { TrainingItemTypeBadge } from '../../components/TrainingItemTypeBadge'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../components/ui/tooltip'
 
-type DisplayMoveMin = {
+interface DisplayMoveMin {
   san: string
   uci?: string
   moveNumber: number
@@ -14,7 +14,7 @@ type DisplayMoveMin = {
   moveStatus: 'correct' | 'wrong' | 'opponent' | 'context' | null
 }
 
-type TrainingItemMetaPgnDisplayMin = {
+interface TrainingItemMetaPgnDisplayMin {
   mainline: DisplayMoveMin[]
   subvariations: DisplayMoveMin[][] | null
 }
@@ -75,7 +75,7 @@ function MoveToken({
     <button
       type="button"
       data-pgn-selected={isSelected || undefined}
-      onClick={() => onPlyClick(plyTarget)}
+      onClick={() => { onPlyClick(plyTarget); }}
       className={cn(
         'inline rounded px-0.5 outline-none',
         isSelected ? 'bg-foreground text-background' : 'cursor-pointer hover:bg-muted',
@@ -115,8 +115,19 @@ function MoveSequence({
 }
 
 
-function formatEval(pvs: Array<{ cp?: number; mate?: number }>): string {
-  const pv = pvs[0]
+function branchConnectorHeightClass(index: number, count: number): string {
+  if (index === count - 1) return 'h-[0.85em]'
+  if (index === 0) return 'h-[calc(100%+1rem)]'
+  return 'h-[calc(100%+0.5rem)]'
+}
+
+function isSamePly(a: PlySelection, b: PlySelection): boolean {
+  if (a.line === 'subvariation' && b.line === 'subvariation') return a.index === b.index && a.subIndex === b.subIndex
+  return a.line === b.line && a.index === b.index
+}
+
+function formatEval(pvs: { cp?: number; mate?: number }[]): string {
+  const pv = pvs.at(0)
   if (!pv) return '0.00'
   if (pv.mate !== undefined) return pv.mate > 0 ? `M${pv.mate}` : `-M${Math.abs(pv.mate)}`
   const p = (pv.cp ?? 0) / 100
@@ -159,14 +170,14 @@ function DecoyEvalSection({
   const resolvedCp = React.useMemo((): number | null => {
     if (selectedPly?.line === 'subvariation') {
       const sv = pgnDisplay?.subvariations?.[selectedPly.subIndex]?.[0]
-      return sv?.uci != null ? (cpByUci.get(sv.uci) ?? null) : null
+      return sv?.uci !== undefined ? (cpByUci.get(sv.uci) ?? null) : null
     }
 
     if (selectedPly?.line === 'main') {
       const selectedMove = pgnDisplay?.mainline[selectedPly.index]
       if (selectedMove?.moveStatus === 'correct') {
         // Viewing a specific accepted move in the mainline.
-        return selectedMove.uci != null ? (cpByUci.get(selectedMove.uci) ?? null) : null
+        return selectedMove.uci !== undefined ? (cpByUci.get(selectedMove.uci) ?? null) : null
       }
     }
 
@@ -179,7 +190,7 @@ function DecoyEvalSection({
   return (
     <div className="flex items-center gap-2 border-t border-border px-3 py-1.5 leading-[1.75em]">
       <span className="shrink-0 text-xs text-muted-foreground">Eval</span>
-      {resolvedCp != null ? (
+      {resolvedCp !== null ? (
         <>
           <span className="font-mono text-xs font-semibold tabular-nums">{formatEval([{ cp: resolvedCp }])}</span>
           <span className="text-xs text-muted-foreground">depth {source.depth}</span>
@@ -224,7 +235,7 @@ function computePrevPly(
   return selected.index > 0 ? { line: 'main', index: selected.index - 1 } : null
 }
 
-type OpeningInfo = { eco: string; displayName: string }
+interface OpeningInfo { eco: string; displayName: string }
 
 function TacticMeta({
   focusMode,
@@ -240,7 +251,7 @@ function TacticMeta({
   badge: 'LICHESS_TACTIC' | 'SCRAPED_POSITIONAL'
   ratingLabel: React.ReactNode
   opening: OpeningInfo | null
-  themes: Array<{ name: string; displayName: string | null; description?: string | null }>
+  themes: { name: string; displayName: string | null; description?: string | null }[]
   trainingItemId?: number
 }): React.ReactElement {
   if (focusMode) {
@@ -337,7 +348,7 @@ function ScrapedPositionalSection({
   trainingItemId?: number
 }): React.ReactElement {
   const ratingLabel =
-    source.difficulty.minRating != null && source.difficulty.maxRating != null
+    source.difficulty.minRating !== null && source.difficulty.maxRating !== null
       ? `${source.difficulty.minRating}–${source.difficulty.maxRating}`
       : source.difficulty.label
   return (
@@ -357,7 +368,7 @@ function PlayerLabel({ name, title, elo }: { name: string; title: string | null;
   return (
     <span className="flex items-center gap-1 text-xs">
       {title && (
-        <span className="font-semibold" style={{ color: 'hsl(37, 74%, 43%)' }}>{title}</span>
+        <span className="font-semibold text-[hsl(37,74%,43%)]">{title}</span>
       )}
       <span>{name}</span>
       {elo !== null && (
@@ -402,9 +413,9 @@ function DecoyGameInfo({ g }: { g: DecoyGame }): React.ReactElement {
   )
 }
 
-type RowEntry = { move: DisplayMoveMin; idx: number }
-type SvEntry = { moves: DisplayMoveMin[]; si: number }
-type MoveRow = {
+interface RowEntry { move: DisplayMoveMin; idx: number }
+interface SvEntry { moves: DisplayMoveMin[]; si: number }
+interface MoveRow {
   moveNumber: number
   white: RowEntry | null
   black: RowEntry | null
@@ -412,7 +423,7 @@ type MoveRow = {
   svAfterBlack?: SvEntry[]
 }
 
-export type PgnLayout = { rows: MoveRow[] }
+export interface PgnLayout { rows: MoveRow[] }
 
 // Pure transform from a PGN display to the layout structure used by PgnColumnView.
 // Extracted for independent testability; the component just maps this to JSX.
@@ -422,24 +433,22 @@ export type PgnLayout = { rows: MoveRow[] }
 // (variation branches at end-of-row).
 export function computePgnLayout(pgnDisplay: TrainingItemMetaPgnDisplayMin): PgnLayout {
   const rows: MoveRow[] = []
-  let current: MoveRow | null = null
   for (let i = 0; i < pgnDisplay.mainline.length; i++) {
     const move = pgnDisplay.mainline[i]
+    const current = rows.at(-1)
     if (move.isWhite) {
-      current = { moveNumber: move.moveNumber, white: { move, idx: i }, black: null }
-      rows.push(current)
-    } else if (current && current.moveNumber === move.moveNumber) {
+      rows.push({ moveNumber: move.moveNumber, white: { move, idx: i }, black: null })
+    } else if (current?.moveNumber === move.moveNumber) {
       current.black = { move, idx: i }
     } else {
-      current = { moveNumber: move.moveNumber, white: null, black: { move, idx: i } }
-      rows.push(current)
+      rows.push({ moveNumber: move.moveNumber, white: null, black: { move, idx: i } })
     }
   }
 
   if (pgnDisplay.subvariations && pgnDisplay.mainline.length > 1) {
     for (let si = 0; si < pgnDisplay.subvariations.length; si++) {
       const sv = pgnDisplay.subvariations[si]
-      const firstMove = sv?.[0]
+      const firstMove = sv.at(0)
       if (!firstMove) continue
       const branchIdx = pgnDisplay.mainline.findIndex(
         m => m.moveNumber === firstMove.moveNumber && m.isWhite === firstMove.isWhite,
@@ -499,16 +508,19 @@ function ColumnMoveCell({
 }): React.ReactElement {
   const { isSelected, isOpponent } = moveCellState(entry, selectedPly, headIndex, firstOpponentIdx)
 
-  const content = entry ? (
-    <>
-      <span className="font-chess">{entry.move.san}</span>
-      {entry.move.moveStatus === 'wrong' && (
-        <span className="text-red-600 dark:text-red-400">??</span>
-      )}
-    </>
-  ) : showPlaceholder ? (
-    <span className="block text-center opacity-40">...</span>
-  ) : null
+  let content: React.ReactNode = null
+  if (entry) {
+    content = (
+      <>
+        <span className="font-chess">{entry.move.san}</span>
+        {entry.move.moveStatus === 'wrong' && (
+          <span className="text-red-600 dark:text-red-400">??</span>
+        )}
+      </>
+    )
+  } else if (showPlaceholder) {
+    content = <span className="block text-center opacity-40">...</span>
+  }
 
   const cls = cn(
     'flex-[0_0_43.5%] border-border px-2 py-0.5 text-sm leading-[1.75em] outline-none',
@@ -527,7 +539,7 @@ function ColumnMoveCell({
     <button
       type="button"
       data-pgn-selected={isSelected || undefined}
-      onClick={() => onPlyClick({ line: 'main', index: entry.idx })}
+      onClick={() => { onPlyClick({ line: 'main', index: entry.idx }); }}
       className={cls}
     >
       {content}
@@ -541,7 +553,7 @@ function VariationLines({
   onPlyClick,
   isLast = false,
 }: {
-  svEntries: Array<{ moves: DisplayMoveMin[]; si: number }>
+  svEntries: { moves: DisplayMoveMin[]; si: number }[]
   selectedPly: PlySelection | null | undefined
   onPlyClick: ((ply: PlySelection) => void) | undefined
   isLast?: boolean
@@ -561,11 +573,7 @@ function VariationLines({
                 className={cn(
                   'pointer-events-none absolute left-[-16px] w-[8px] border-l-2 border-border',
                   i === 0 ? '-top-2' : 'top-0',
-                  i === svEntries.length - 1
-                    ? 'h-[0.85em]'
-                    : i === 0
-                      ? 'h-[calc(100%+1rem)]'
-                      : 'h-[calc(100%+0.5rem)]',
+                  branchConnectorHeightClass(i, svEntries.length),
                 )}
               >
                 <span className={cn(
@@ -680,9 +688,12 @@ function PgnDisplayBlock({
   // When the last mainline move is a wrong move and no ply is explicitly selected,
   // the board has already reverted to the pre-wrong-move position. Point headIndex
   // at the move before the wrong move so the highlight matches the board.
-  const headIndex = (selectedPly === null || selectedPly === undefined) && pgnDisplay.mainline.length > 0
-    ? (pgnDisplay.mainline[lastIdx]?.moveStatus === 'wrong' ? (lastIdx > 0 ? lastIdx - 1 : undefined) : lastIdx)
-    : undefined
+  let headIndex: number | undefined
+  if ((selectedPly === null || selectedPly === undefined) && lastIdx >= 0) {
+    const lastMoveIsWrong = pgnDisplay.mainline[lastIdx].moveStatus === 'wrong'
+    if (!lastMoveIsWrong) headIndex = lastIdx
+    else if (lastIdx > 0) headIndex = lastIdx - 1
+  }
 
   // Only the first opponent move gets the puzzle-start orange ring.
   const firstOpponentRaw = pgnDisplay.mainline.findIndex(m => m.moveStatus === 'opponent')
@@ -700,9 +711,7 @@ function PgnDisplayBlock({
       prev === null ||
       selectedPly === null ||
       selectedPly === undefined ||
-      prev.line !== selectedPly.line ||
-      prev.index !== selectedPly.index ||
-      (prev.line === 'subvariation' && selectedPly.line === 'subvariation' && prev.subIndex !== selectedPly.subIndex)
+      !isSamePly(prev, selectedPly)
     prevPlyRef.current = selectedPly
 
     const mainlineLen = pgnDisplay.mainline.length
@@ -754,7 +763,7 @@ function PgnDisplayBlock({
       ro.disconnect()
     })
     ro.observe(container)
-    return () => ro.disconnect()
+    return () => { ro.disconnect(); }
   }, [])
 
   return (
@@ -823,13 +832,10 @@ function SourceSection({
   if (source.sourceType === 'SCRAPED_POSITIONAL') {
     return <ScrapedPositionalSection source={source} focusMode={focusMode} runPosition={runPosition} opening={opening} trainingItemId={trainingItemId} />
   }
-  if (source.sourceType === 'DECOY') {
-    return <DecoySection focusMode={focusMode} runPosition={runPosition} opening={opening} game={game} trainingItemId={trainingItemId} />
-  }
-  return null
+  return <DecoySection focusMode={focusMode} runPosition={runPosition} opening={opening} game={game} trainingItemId={trainingItemId} />
 }
 
-type TrainingItemMetaCardProps = {
+interface TrainingItemMetaCardProps {
   source: SourceMetadata
   opening: TrainingItemOpening | null
   game: DecoyGame | null
@@ -842,7 +848,7 @@ type TrainingItemMetaCardProps = {
   fillHeight?: boolean
 }
 
-type PuzzleSummary = {
+interface PuzzleSummary {
   puzzleId: string | number
   ratingDisplay: string | number
   sourceType: 'LICHESS_TACTIC' | 'SCRAPED_POSITIONAL' | 'DECOY' | null
@@ -860,21 +866,18 @@ function resolvePuzzleSummary(source: SourceMetadata, trainingItemId: number | u
     const { minRating, maxRating, label } = source.difficulty
     return {
       puzzleId: trainingItemId ?? source.internalId,
-      ratingDisplay: minRating != null && maxRating != null ? `${minRating}–${maxRating}` : label,
+      ratingDisplay: minRating !== null && maxRating !== null ? `${minRating}–${maxRating}` : label,
       sourceType: 'SCRAPED_POSITIONAL',
     }
   }
-  if (source.sourceType === 'DECOY') {
-    return {
-      puzzleId: trainingItemId ?? '—',
-      ratingDisplay: source.moveNumber,
-      sourceType: 'DECOY',
-    }
+  return {
+    puzzleId: trainingItemId ?? '—',
+    ratingDisplay: source.moveNumber,
+    sourceType: 'DECOY',
   }
-  return { puzzleId: '', ratingDisplay: '', sourceType: null }
 }
 
-type MobileOverviewMetaBarProps = {
+interface MobileOverviewMetaBarProps {
   source: SourceMetadata
   opening: TrainingItemOpening | null
   game: DecoyGame | null
@@ -905,7 +908,7 @@ export function MobileOverviewMetaBar({
     <div className="overflow-hidden rounded-md border border-border bg-background">
       <button
         type="button"
-        onClick={() => setIsOpen((v) => !v)}
+        onClick={() => { setIsOpen((v) => !v); }}
         disabled={!hasDetails}
         className="flex w-full items-center justify-between gap-2 px-3 py-3.5"
       >
@@ -1014,7 +1017,7 @@ export function TrainingItemMetaCard({
     }
 
     document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
+    return () => { document.removeEventListener('keydown', handleKeyDown); }
   }, [onPlyClick, selectedPly, pgnDisplay])
 
   return (
@@ -1031,7 +1034,7 @@ export function TrainingItemMetaCard({
       </div>
       {pgnDisplay !== null && pgnDisplay.mainline.length > 0 && (
         <div className="-mx-3 flex min-h-0 flex-auto flex-col border-t border-border">
-          <PgnDisplayBlock pgnDisplay={pgnDisplay} selectedPly={selectedPly} onPlyClick={onPlyClick} scrollable={true} />
+          <PgnDisplayBlock pgnDisplay={pgnDisplay} selectedPly={selectedPly} onPlyClick={onPlyClick} scrollable />
           {!focusMode && source.sourceType === 'DECOY' && (
             <DecoyEvalSection source={source} selectedPly={selectedPly} pgnDisplay={pgnDisplay} />
           )}

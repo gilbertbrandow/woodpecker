@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect } from 'react'
 import { useBreadcrumbContext, type BreadcrumbParent } from '../context/breadcrumb'
 
 export function useSetBreadcrumbTitle(
@@ -7,15 +7,11 @@ export function useSetBreadcrumbTitle(
   concept?: string | null,
 ): void {
   const { setTitle } = useBreadcrumbContext()
-  const parentsJson = useMemo(
-    () => (dynamicParents ? JSON.stringify(dynamicParents) : null),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [JSON.stringify(dynamicParents)],
-  )
+  const parentsJson = dynamicParents ? JSON.stringify(dynamicParents) : null
 
   useEffect(() => {
     const parents = parentsJson ? (JSON.parse(parentsJson) as BreadcrumbParent[]) : undefined
     setTitle(title ?? null, parents, concept ?? null)
-    return () => setTitle(null)
+    return () => { setTitle(null); }
   }, [title, parentsJson, concept, setTitle])
 }

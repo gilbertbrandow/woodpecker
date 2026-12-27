@@ -1,5 +1,5 @@
 import { PageWrapper } from '../components/PageWrapper'
-import * as React from 'react'
+import type * as React from 'react'
 import { useState } from 'react'
 import { useAuth } from '../context/auth'
 import { useSetBreadcrumbTitle } from '../hooks/useSetBreadcrumbTitle'
@@ -23,7 +23,7 @@ export function ScrapedPositionalSourcePage(): React.ReactElement | null {
         summary="Positional puzzles curated from Lichess games, each with a single constructive answer."
         aboutContent={<ScrapedPositionalAbout />}
         exploreContent={exploreOpened ? <ScrapedPositionalExplore /> : null}
-        onExploreTabOpen={() => setExploreOpened(true)}
+        onExploreTabOpen={() => { setExploreOpened(true); }}
       />
     </PageWrapper>
   )

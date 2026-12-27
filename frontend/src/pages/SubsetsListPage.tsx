@@ -1,5 +1,5 @@
 import { PageWrapper } from '../components/PageWrapper'
-import * as React from 'react'
+import type * as React from 'react'
 import { Link } from '@tanstack/react-router'
 import { Plus, LibraryBig } from 'lucide-react'
 import { useAuth } from '../context/auth'

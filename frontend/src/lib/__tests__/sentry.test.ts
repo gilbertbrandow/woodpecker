@@ -34,14 +34,14 @@ describe('initSentry', () => {
     initSentry(router)
     expect(Sentry.tanstackRouterBrowserTracingIntegration).toHaveBeenCalledWith(router)
     expect(Sentry.webVitalsIntegration).toHaveBeenCalled()
-    const config = vi.mocked(Sentry.init).mock.calls[0]?.[0]
-    expect(config?.integrations).toEqual([{ name: 'TanstackRouterTracing' }, { name: 'WebVitals' }])
+    const [[config]] = vi.mocked(Sentry.init).mock.calls
+    expect(config.integrations).toEqual([{ name: 'TanstackRouterTracing' }, { name: 'WebVitals' }])
   })
 
   it('propagates traces to the app origin and localhost', () => {
     initSentry({})
-    const config = vi.mocked(Sentry.init).mock.calls[0]?.[0]
-    const targets = config?.tracePropagationTargets ?? []
+    const [[config]] = vi.mocked(Sentry.init).mock.calls
+    const targets = config.tracePropagationTargets ?? []
     expect(targets.some((t) => t instanceof RegExp && t.test('https://woodpeckerchess.com/api'))).toBe(true)
     expect(targets.some((t) => t instanceof RegExp && t.test('http://localhost:8000'))).toBe(true)
   })

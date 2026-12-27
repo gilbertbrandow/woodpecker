@@ -2,7 +2,7 @@ import * as React from 'react'
 import { cn } from '../lib/utils'
 import { useLocation, useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { useAuth } from '../context/auth'
-import { Clock, CheckCircle2, XCircle, ClockArrowUp, ClockArrowDown, ExternalLink, Lightbulb, Eye, Loader2 } from 'lucide-react'
+import { CheckCircle2, XCircle, ExternalLink, Lightbulb, Eye, Loader2 } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../components/ui/tooltip'
 import { Button } from '../components/ui/button'
 import { UserAvatar } from '../components/UserAvatar'
@@ -32,6 +32,16 @@ import { useBoardSounds, sanToSoundEvents } from '../features/board/useBoardSoun
 import { BoardPageSkeleton } from '../features/board/BoardPageSkeleton'
 import { useBoardReadySpan } from '../features/board/useBoardReadySpan'
 import { useIsDesktop } from '../hooks/use-mobile'
+import { useHeldValue } from '../hooks/useHeldValue'
+import { ignoreHandledError } from '../lib/noop'
+import { TIME_TARGET_BADGES, type TimeTargetState } from '../features/board/timeTargetBadges'
+
+
+function timerBarHue(leftPct: number): number {
+  if (leftPct >= 60) return 60 + ((leftPct - 60) / 40) * 60
+  if (leftPct >= 20) return ((leftPct - 20) / 40) * 60
+  return 0
+}
 
 function parsePositiveInt(value: unknown): number | null {
   if (typeof value === 'number') {
@@ -44,7 +54,7 @@ function parsePositiveInt(value: unknown): number | null {
   return null
 }
 
-type FocusModeRightColumnProps = {
+interface FocusModeRightColumnProps {
   source: SourceMetadata | null
   pgnDisplay: TrainingItemMetaPgnDisplay | null
   trainingItemId: number | undefined
@@ -88,8 +98,8 @@ function FocusModeRightColumn({
             pgnDisplay={pgnDisplay}
             trainingItemId={trainingItemId}
             runPosition={runPosition}
-            focusMode={true}
-            fillHeight={true}
+            focusMode
+            fillHeight
             selectedPly={selectedPly}
             onPlyClick={onPlyClick}
             opening={opening}
@@ -131,7 +141,7 @@ function FocusModeRightColumn({
   )
 }
 
-type OverviewModeRightColumnProps = {
+interface OverviewModeRightColumnProps {
   showTable: boolean
   selectedAttemptId: number | null
   onRowClick: (row: OverviewAttemptHistoryRow) => void
@@ -266,7 +276,7 @@ export function BoardPage(): React.ReactElement | null {
     [isOverviewPath, navigate, runIdStr, runTrainingItemIdStr],
   )
 
-  const { selectedAttemptId, selectedAttempt, allAttempts, handleSelectAttempt } =
+  const { selectedAttemptId, selectedAttempt, handleSelectAttempt } =
     useOverviewAttemptSelection({
       overviewData: ctrl.overview.data,
       runTrainingItemId,
@@ -278,27 +288,28 @@ export function BoardPage(): React.ReactElement | null {
     | { kind: 'other'; user: UserRef; view: AttemptSpectateView }
     | { kind: 'self'; runId: number; runTrainingItemId: number; view: AttemptSpectateView }
 
-  const [spectateState, setSpectateState] = React.useState<SpectateState | null>(null)
-  React.useEffect(() => {
-    setSpectateState(null)
-  }, [runTrainingItemId])
+  const [spectateEntry, setSpectateEntry] = React.useState<{ forRunTrainingItemId: number; state: SpectateState } | null>(null)
+  const spectateState = spectateEntry?.forRunTrainingItemId === runTrainingItemId ? spectateEntry.state : null
 
   const handleSpectateOther = React.useCallback(
     (view: AttemptSpectateView, otherUser: UserRef): void => {
-      setSpectateState({ kind: 'other', view, user: otherUser })
+      setSpectateEntry({ forRunTrainingItemId: runTrainingItemId, state: { kind: 'other', view, user: otherUser } })
     },
-    [],
+    [runTrainingItemId],
   )
 
   const handleSpectateSelf = React.useCallback(
-    (view: AttemptSpectateView, runId: number, runTrainingItemId: number): void => {
-      setSpectateState({ kind: 'self', view, runId, runTrainingItemId })
+    (view: AttemptSpectateView, runId: number, spectatedRunTrainingItemId: number): void => {
+      setSpectateEntry({
+        forRunTrainingItemId: runTrainingItemId,
+        state: { kind: 'self', view, runId, runTrainingItemId: spectatedRunTrainingItemId },
+      })
     },
-    [],
+    [runTrainingItemId],
   )
 
   const handleClearSpectate = React.useCallback((): void => {
-    setSpectateState(null)
+    setSpectateEntry(null)
   }, [])
 
   const handleSelectAttemptForTable = React.useCallback(
@@ -319,18 +330,19 @@ export function BoardPage(): React.ReactElement | null {
     (row: OverviewAttemptHistoryRow): void => {
       if (user === null) return
       if (trainingItemId === null) return
-      if (row.user !== undefined && row.user.id !== user.id) {
+      const otherUser = row.user
+      if (otherUser !== undefined && otherUser.id !== user.id) {
         void api.trainingItems
           .getSpectateView(trainingItemId, row.attemptId)
-          .then((view) => handleSpectateOther(view, row.user!))
-          .catch(() => {})
+          .then((view) => { handleSpectateOther(view, otherUser); })
+          .catch(ignoreHandledError)
         return
       }
       if (row.runId !== Number(runIdStr)) {
         void api.trainingItems
           .getSpectateView(trainingItemId, row.attemptId)
-          .then((view) => handleSpectateSelf(view, row.runId, row.runTrainingItemId))
-          .catch(() => {})
+          .then((view) => { handleSpectateSelf(view, row.runId, row.runTrainingItemId); })
+          .catch(ignoreHandledError)
         return
       }
       handleSelectAttemptForTable(row)
@@ -340,7 +352,7 @@ export function BoardPage(): React.ReactElement | null {
 
   const handleUserFilterChange = React.useCallback(
     (users: SelectableUser[]): void => {
-      if (users.length === 1 && user !== null && users[0].id === user.id) {
+      if (users.length === 1 && users[0].id === user?.id) {
         handleClearSpectate()
       }
     },
@@ -371,13 +383,10 @@ export function BoardPage(): React.ReactElement | null {
     overviewPgnDisplayOverride: spectateState?.view.pgn ?? overviewPgnForSelectedAttempt,
   })
 
-  const pgnDisplayRef = React.useRef<TrainingItemMetaPgnDisplay | null>(null)
-  pgnDisplayRef.current = pgnDisplay
-
   const handlePlyClick = React.useCallback((ply: typeof selectedPly): void => {
     setSelectedPly(ply)
     if (ply === null) return
-    const pgn = pgnDisplayRef.current
+    const pgn = pgnDisplay
     if (!pgn) return
     let san: string | undefined
     if (ply.line === 'subvariation') {
@@ -389,7 +398,7 @@ export function BoardPage(): React.ReactElement | null {
     for (const event of sanToSoundEvents(san)) {
       playSound(event)
     }
-  }, [setSelectedPly, playSound])
+  }, [setSelectedPly, playSound, pgnDisplay])
 
   const overviewPgnDisplay = (ctrl.mode === 'overview' || ctrl.mode === 'failed')
     ? (spectateState?.view.pgn ?? ctrl.overview.data?.pgn ?? null)
@@ -420,38 +429,13 @@ export function BoardPage(): React.ReactElement | null {
     }
   }, [baseDisplayBoard, spectateState, ctrl.mode, selectedPly])
 
-  const lastOverviewTimerTextRef = React.useRef(ZERO_TIMER)
-  const lastOverviewMetTargetTimeRef = React.useRef<'fast' | 'in_window' | 'missed' | null>(null)
-  const lastSelectedAttemptRef = React.useRef<(typeof allAttempts)[number] | null>(null)
-  const lastSettledOverviewRef = React.useRef<RunTrainingItemOverview | null>(null)
-
-  React.useEffect(() => {
-    lastOverviewTimerTextRef.current = ZERO_TIMER
-    lastOverviewMetTargetTimeRef.current = null
-    lastSelectedAttemptRef.current = null
-  }, [runTrainingItemId, ZERO_TIMER])
-
-  const showSkeleton = (!ctrl.overview.data && !ctrl.solvingView) || ctrl.mode === 'loading'
-  const showingStaleOverview = ctrl.mode === 'overview' && ctrl.overview.data?.runTrainingItem.id !== runTrainingItemId
-  useBoardReadySpan(runTrainingItemId, !showSkeleton && !showingStaleOverview, ctrl.mode)
-
-  if (showSkeleton) {
-    return <BoardPageSkeleton boardSize={ctrl.board.boardSize} />
-  }
-
   const overviewData = ctrl.overview.data
-
-  const overviewMatchesRoute = overviewData !== null && overviewData.runTrainingItem.id === runTrainingItemId
-  if (overviewMatchesRoute) lastSettledOverviewRef.current = overviewData
-  const displayedOverviewData = overviewMatchesRoute ? overviewData : lastSettledOverviewRef.current
+  const overviewMatchesRoute = overviewData?.runTrainingItem.id === runTrainingItemId
+  const displayedOverviewData = useHeldValue<RunTrainingItemOverview>(overviewMatchesRoute ? overviewData : null)
   const isOverviewTransitioning = ctrl.mode === 'overview' && !overviewMatchesRoute && displayedOverviewData !== null
 
-  const spectateTimeMs = spectateState?.view.timeSpentMs ?? null
-  const frozenTimerTenths = spectateState !== null
-    ? (spectateTimeMs !== null ? Math.round(spectateTimeMs / 100) : 0)
-    : selectedAttempt === null || selectedAttempt.timeSpentMs === null
-      ? 0
-      : Math.round(selectedAttempt.timeSpentMs / 100)
+  const frozenTimeMs = spectateState !== null ? spectateState.view.timeSpentMs : selectedAttempt?.timeSpentMs ?? null
+  const frozenTimerTenths = frozenTimeMs === null ? 0 : Math.round(frozenTimeMs / 100)
 
   const overviewMetTargetTime = ((): 'fast' | 'in_window' | 'missed' | null => {
     const maxTenths = overviewData?.timer.targetMaxSolveTenths ?? null
@@ -465,13 +449,18 @@ export function BoardPage(): React.ReactElement | null {
   })()
 
   const currentOverviewTimerText = formatTimer(frozenTimerTenths, showTenths)
-  if (currentOverviewTimerText !== ZERO_TIMER) lastOverviewTimerTextRef.current = currentOverviewTimerText
   const displayedOverviewTimerText =
-    currentOverviewTimerText !== ZERO_TIMER ? currentOverviewTimerText : lastOverviewTimerTextRef.current
-  if (overviewMetTargetTime !== null) lastOverviewMetTargetTimeRef.current = overviewMetTargetTime
-  const displayedOverviewMetTargetTime = overviewMetTargetTime ?? lastOverviewMetTargetTimeRef.current
-  if (selectedAttempt !== null) lastSelectedAttemptRef.current = selectedAttempt
-  const displayedAttempt = selectedAttempt ?? lastSelectedAttemptRef.current
+    useHeldValue(currentOverviewTimerText !== ZERO_TIMER ? currentOverviewTimerText : null, runTrainingItemId) ?? ZERO_TIMER
+  const displayedOverviewMetTargetTime = useHeldValue(overviewMetTargetTime, runTrainingItemId)
+  const displayedAttempt = useHeldValue(selectedAttempt, runTrainingItemId)
+
+  const showSkeleton = (!ctrl.overview.data && !ctrl.solvingView) || ctrl.mode === 'loading'
+  const showingStaleOverview = ctrl.mode === 'overview' && ctrl.overview.data?.runTrainingItem.id !== runTrainingItemId
+  useBoardReadySpan(runTrainingItemId, !showSkeleton && !showingStaleOverview, ctrl.mode)
+
+  if (showSkeleton) {
+    return <BoardPageSkeleton boardSize={ctrl.board.boardSize} />
+  }
 
   const failedTimeTargetState = ((): 'fast' | 'in_window' | 'missed' | null => {
     if (ctrl.mode !== 'failed') return null
@@ -492,7 +481,7 @@ export function BoardPage(): React.ReactElement | null {
     ? spectateState.view.board?.result === 'correct'
     : displayedAttempt?.status === 'solved'
 
-  const selectedAccuracyDelta = selectedAttempt?.impact?.accuracyDeltaPct ?? null
+  const selectedAccuracyDelta = selectedAttempt?.impact.accuracyDeltaPct ?? null
   const selectedSolveTimeDelta = (() => {
     if (!selectedAttempt?.countsTowardsAverageTime) return null
     const puzzleTimeMs = selectedAttempt.timeSpentMs
@@ -500,28 +489,13 @@ export function BoardPage(): React.ReactElement | null {
     if (puzzleTimeMs === null || runAvgMs === null) return null
     return puzzleTimeMs - runAvgMs
   })()
-  const selectedRunProgressDelta = selectedAttempt?.impact?.runProgressDeltaPct ?? null
-  const selectedTrainingProgressDelta = selectedAttempt?.impact?.trainingProgressDeltaPct ?? null
+  const selectedRunProgressDelta = selectedAttempt?.impact.runProgressDeltaPct ?? null
+  const selectedTrainingProgressDelta = selectedAttempt?.impact.trainingProgressDeltaPct ?? null
 
-  const timeTargetBadge = (state: 'fast' | 'in_window' | 'missed' | null) => {
+  const timeTargetBadge = (state: TimeTargetState | null) => {
     if (state === null) return null
-    const classes =
-      state === 'fast'
-        ? 'border-stone-400/30 bg-stone-500/10 text-stone-600 dark:text-stone-400'
-        : state === 'in_window'
-          ? 'border-green-600/20 bg-green-500/15 text-green-700 dark:text-green-400'
-          : 'border-amber-600/30 bg-amber-500/10 text-amber-700 dark:text-amber-400'
-    const label = state === 'fast' ? 'Hasty' : state === 'in_window' ? 'Time' : 'Too slow'
-    const icon =
-      state === 'fast' ? <ClockArrowUp className="h-3 w-3" /> :
-      state === 'missed' ? <ClockArrowDown className="h-3 w-3" /> :
-      <Clock className="h-3 w-3" />
-    const tooltip =
-      state === 'fast'
-        ? 'Solved puzzle faster than target'
-        : state === 'in_window'
-          ? 'Completed within target time'
-          : 'Solved puzzle slower than target'
+    const { classes, label, Icon, tooltip } = TIME_TARGET_BADGES[state]
+    const icon = <Icon className="h-3 w-3" />
     return (
       <Tooltip delayDuration={100}>
         <TooltipTrigger asChild>
@@ -535,8 +509,9 @@ export function BoardPage(): React.ReactElement | null {
     )
   }
 
-  const timerRightSlot =
-    ctrl.mode === 'focus' ? undefined : ctrl.mode === 'failed' ? (
+  let timerRightSlot: React.ReactNode = undefined
+  if (ctrl.mode === 'failed') {
+    timerRightSlot = (
       <>
         {timeTargetBadge(failedTimeTargetState)}
         <Tooltip delayDuration={100}>
@@ -549,7 +524,9 @@ export function BoardPage(): React.ReactElement | null {
           <TooltipContent>Not solved</TooltipContent>
         </Tooltip>
       </>
-    ) : (
+    )
+  } else if (ctrl.mode !== 'focus') {
+    timerRightSlot = (
       <>
         {timeTargetBadge(spectateState !== null ? null : displayedOverviewMetTargetTime)}
         {displayedAttempt !== null && (
@@ -575,6 +552,7 @@ export function BoardPage(): React.ReactElement | null {
         )}
       </>
     )
+  }
 
   const sourceForMetaCard =
     ctrl.mode === 'overview' && displayedOverviewData !== null
@@ -613,8 +591,7 @@ export function BoardPage(): React.ReactElement | null {
 
           const rangeStart = targetMinSolveTenths !== null && targetMinSolveTenths > 0 ? targetMinSolveTenths : 0
           const leftPct = Math.max(0, Math.min(100, ((targetMaxSolveTenths - elapsedTenths) / (targetMaxSolveTenths - rangeStart)) * 100))
-          const hue =
-            leftPct >= 60 ? 60 + ((leftPct - 60) / 40) * 60 : leftPct >= 20 ? ((leftPct - 20) / 40) * 60 : 0
+          const hue = timerBarHue(leftPct)
           return {
             leftPct,
             color: `hsl(${hue} 55% 48%)`,
@@ -627,12 +604,13 @@ export function BoardPage(): React.ReactElement | null {
     ctrl.mode === 'overview' && ctrl.runCompleteOverlayData !== null ? (
       <RunCompleteOverlay
         overlayData={ctrl.runCompleteOverlayData}
-        onClose={() => ctrl.actions.dismissRunComplete()}
+        onClose={() => { ctrl.actions.dismissRunComplete(); }}
       />
     ) : undefined
 
-  const centerMobileHeader =
-    ctrl.mode === 'overview' && overviewData !== null ? (
+  let centerMobileHeader: React.ReactNode = null
+  if (ctrl.mode === 'overview' && overviewData !== null) {
+    centerMobileHeader = (
       <MobileOverviewMetaBar
         source={overviewData.trainingItem.source}
         pgnDisplay={pgnDisplay}
@@ -642,17 +620,21 @@ export function BoardPage(): React.ReactElement | null {
         opening={overviewData.trainingItem.opening}
         game={overviewData.trainingItem.game}
       />
-    ) : ctrl.solvingView !== null ? (
+    )
+  } else if (ctrl.solvingView !== null) {
+    centerMobileHeader = (
       <AttemptTypeCard
         isPractice={ctrl.solvingView.attempt.attemptType === 'practice'}
         currentTryNumber={ctrl.solvingView.runTrainingItem.currentTryNumber}
         maxTriesPerPuzzle={ctrl.solvingView.runTrainingItem.maxTriesPerItem}
-        compact={true}
+        compact
       />
-    ) : null
+    )
+  }
 
-  const mobileExtras =
-    ctrl.mode === 'focus' ? (
+  let mobileExtras: React.ReactNode = null
+  if (ctrl.mode === 'focus') {
+    mobileExtras = (
       <MobileActionsBar
         mode="focus"
         timerText={timerText}
@@ -661,7 +643,9 @@ export function BoardPage(): React.ReactElement | null {
         kingPieceUrl={ctrl.board.kingPieceUrl}
         darkKingPieceUrl={ctrl.board.darkKingPieceUrl}
       />
-    ) : ctrl.mode === 'failed' ? (
+    )
+  } else if (ctrl.mode === 'failed') {
+    mobileExtras = (
       <MobileActionsBar
         mode="failed"
         timerText={timerText}
@@ -674,7 +658,9 @@ export function BoardPage(): React.ReactElement | null {
         kingPieceUrl={ctrl.board.kingPieceUrl}
         darkKingPieceUrl={ctrl.board.darkKingPieceUrl}
       />
-    ) : overviewData !== null ? (
+    )
+  } else if (overviewData !== null) {
+    mobileExtras = (
       <MobileActionsBar
         mode="overview"
         timerText={displayedOverviewTimerText}
@@ -686,7 +672,8 @@ export function BoardPage(): React.ReactElement | null {
         onRetake={() => { handleClearSpectate(); void ctrl.actions.handleRetake() }}
         onNextPuzzle={() => void ctrl.actions.handleNextPuzzle()}
       />
-    ) : null
+    )
+  }
 
   const mobileDrawerContent =
     ctrl.mode === 'overview' && overviewData !== null ? (
@@ -704,7 +691,6 @@ export function BoardPage(): React.ReactElement | null {
           runId={overviewData.runTrainingItem.runId}
           subsetId={overviewData.runTrainingItem.subsetId}
           scheduleId={overviewData.runTrainingItem.scheduleId}
-          scheduleName={overviewData.runTrainingItem.scheduleName}
           accuracyChart={overviewData.accuracyChart}
           accuracy={{ ...overviewData.stats.accuracy, deltaPct: selectedAccuracyDelta }}
           averageSolveTime={{ ...overviewData.stats.averageSolveTime, deltaMs: selectedSolveTimeDelta }}
@@ -723,8 +709,9 @@ export function BoardPage(): React.ReactElement | null {
       </div>
     ) : undefined
 
-  const leftNode =
-    ctrl.mode === 'overview' && overviewData !== null ? (
+  let leftNode: React.ReactNode = null
+  if (ctrl.mode === 'overview' && overviewData !== null) {
+    leftNode = (
       <OverviewSidebarLeft
         paceChart={overviewData.runPace.chartData}
         accuracyChart={overviewData.accuracyChart}
@@ -739,16 +726,18 @@ export function BoardPage(): React.ReactElement | null {
         runId={overviewData.runTrainingItem.runId}
         subsetId={overviewData.runTrainingItem.subsetId}
         scheduleId={overviewData.runTrainingItem.scheduleId}
-        scheduleName={overviewData.runTrainingItem.scheduleName}
         currentUser={{ avatarUrl: user?.avatarUrl ?? null, displayName: user?.displayName ?? '' }}
       />
-    ) : ctrl.solvingView !== null ? (
+    )
+  } else if (ctrl.solvingView !== null) {
+    leftNode = (
       <AttemptTypeCard
         isPractice={ctrl.solvingView.attempt.attemptType === 'practice'}
         currentTryNumber={ctrl.solvingView.runTrainingItem.currentTryNumber}
         maxTriesPerPuzzle={ctrl.solvingView.runTrainingItem.maxTriesPerItem}
       />
-    ) : null
+    )
+  }
 
   const rightNode = (
     <>

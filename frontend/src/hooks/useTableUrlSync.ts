@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 
-export type TableUrlSync = {
+export interface TableUrlSync {
   getParam: (key: string) => string | undefined
   getMultiParam: (key: string) => string[]
   setParams: (updates: Record<string, string | string[] | null>) => void

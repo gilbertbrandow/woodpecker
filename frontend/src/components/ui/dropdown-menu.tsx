@@ -1,4 +1,4 @@
-import * as React from 'react'
+import type * as React from 'react'
 import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu'
 import { Check } from 'lucide-react'
 import { cn } from '../../lib/utils'
@@ -91,7 +91,7 @@ function DropdownMenuCheckboxItem({
       <div
         className={cn(
           'flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border border-primary',
-          checked ? 'bg-primary text-primary-foreground' : 'opacity-50 [&_svg]:invisible',
+          checked !== undefined && checked !== false ? 'bg-primary text-primary-foreground' : 'opacity-50 [&_svg]:invisible',
         )}
       >
         <Check className="h-3 w-3" />

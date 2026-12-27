@@ -13,7 +13,7 @@ import { useSubsetFilterSpec } from '../../hooks/useSubsetFilterSpec'
 import { UserSelector } from '../../components/UserSelector'
 import type { SelectableUser, UserRef } from '../../lib/api'
 
-export type OverviewAttemptHistoryRow = {
+export interface OverviewAttemptHistoryRow {
   attemptId: number
   runId: number
   runLabel: string
@@ -108,13 +108,13 @@ const columns: ServerColumn<OverviewAttemptHistoryRow>[] = [
     accessorKey: 'scheduleName',
     header: 'Schedule',
     cell: ({ row }) =>
-      row.original.scheduleId && row.original.scheduleName ? (
+      row.original.scheduleId !== undefined && row.original.scheduleName ? (
         <Link
           to="/app/schedules/$scheduleId"
           params={{ scheduleId: String(row.original.scheduleId) }}
           className="block max-w-[7rem] truncate font-medium hover:underline"
           title={row.original.scheduleName}
-          onClick={(e) => e.stopPropagation()}
+          onClick={(e) => { e.stopPropagation(); }}
         >
           {row.original.scheduleName}
         </Link>
@@ -126,13 +126,13 @@ const columns: ServerColumn<OverviewAttemptHistoryRow>[] = [
     accessorKey: 'subsetName',
     header: 'Subset',
     cell: ({ row }) =>
-      row.original.subsetId && row.original.subsetName ? (
+      row.original.subsetId !== undefined && row.original.subsetName ? (
         <Link
           to="/app/subsets/$subsetId"
           params={{ subsetId: String(row.original.subsetId) }}
           className="block max-w-[7rem] truncate font-medium hover:underline"
           title={row.original.subsetName}
-          onClick={(e) => e.stopPropagation()}
+          onClick={(e) => { e.stopPropagation(); }}
         >
           {row.original.subsetName}
         </Link>
@@ -141,7 +141,7 @@ const columns: ServerColumn<OverviewAttemptHistoryRow>[] = [
   }),
 ]
 
-type OverviewAttemptHistoryTableProps = {
+interface OverviewAttemptHistoryTableProps {
   trainingItemId: number
   currentUser: SelectableUser
   selectedAttemptId: number | null
@@ -187,11 +187,7 @@ export function OverviewAttemptHistoryTable({
     [baseUserFilter, onUserFilterChange, scheduleFilterSpec, subsetFilterSpec],
   )
 
-  const initialCustomValues = React.useMemo(
-    () => ({ userId: [currentUser] }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [], // captured at mount; currentUser provides the default "me" filter
-  )
+  const [initialCustomValues] = React.useState(() => ({ userId: [currentUser] }))
 
   const source = React.useMemo(
     () =>

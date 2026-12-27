@@ -1,5 +1,5 @@
-import * as React from 'react'
-import { type TrainingDetailStatus } from '../lib/api'
+import type * as React from 'react'
+import type { TrainingDetailStatus } from '../lib/api'
 import { StatusBadge } from './StatusBadge'
 
 function formatMs(ms: number): string {
@@ -47,7 +47,7 @@ export function CurrentTrainingStatus({
           <div>
             <p className="font-medium text-foreground">Scheduled break</p>
             <p className="mt-0.5 text-muted-foreground">
-              {formatMs(status.breakRemainingMs!)} remaining before you should start run #{status.nextRunIndex! + 1}
+              {formatMs(status.breakRemainingMs ?? 0)} remaining before you should start run #{(status.nextRunIndex ?? 0) + 1}
             </p>
           </div>
           <StatusBadge status="scheduled_break" />
@@ -61,9 +61,9 @@ export function CurrentTrainingStatus({
       <div className="mb-6 rounded-md border bg-muted/30 px-4 py-3 text-sm">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <div>
-            <p className="font-medium text-foreground">Ready for Run #{status.nextRunIndex! + 1}</p>
+            <p className="font-medium text-foreground">Ready for Run #{(status.nextRunIndex ?? 0) + 1}</p>
             <p className="mt-0.5 text-muted-foreground">
-              Break ended {formatMs(status.elapsedSinceBreakEndMs!)} ago
+              Break ended {formatMs(status.elapsedSinceBreakEndMs ?? 0)} ago
             </p>
           </div>
           <StatusBadge status="overdue" />
@@ -93,10 +93,9 @@ export function CurrentTrainingStatus({
   }
 
   // active_run_behind / on_track / ahead — shared layout
-  const badgeStatus =
-    state === 'active_run_behind' ? 'behind'
-    : state === 'active_run_ahead' ? 'ahead'
-    : 'on_track'
+  let badgeStatus: 'behind' | 'ahead' | 'on_track' = 'on_track'
+  if (state === 'active_run_behind') badgeStatus = 'behind'
+  else if (state === 'active_run_ahead') badgeStatus = 'ahead'
 
   const resolved = status.resolvedCount ?? 0
   const total = status.totalItems ?? 0

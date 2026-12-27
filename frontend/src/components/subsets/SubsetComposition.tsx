@@ -1,9 +1,9 @@
-import * as React from 'react'
+import type * as React from 'react'
 import type { PuzzleTypeShare, RatingRange, TrainingItemSource } from '../../lib/api'
 import { cn } from '../../lib/utils'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip'
 
-type PuzzleTypeStyle = {
+interface PuzzleTypeStyle {
   label: string
   fillClass: string
   swatchClass: string
@@ -24,13 +24,13 @@ export function describePuzzleTypeMix(mix: PuzzleTypeShare[]): string {
   return mix.map((share) => `${PUZZLE_TYPE_STYLES[share.source].label} ${share.percent}%`).join(', ')
 }
 
-type PuzzleTypeBarProps = {
+interface PuzzleTypeBarProps {
   mix: PuzzleTypeShare[]
   className?: string
 }
 
 export function PuzzleTypeBar({ mix, className }: PuzzleTypeBarProps): React.ReactElement {
-  let offset = 0
+  const offsets = mix.map((_, i) => mix.slice(0, i).reduce((sum, share) => sum + share.percent, 0))
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -39,9 +39,8 @@ export function PuzzleTypeBar({ mix, className }: PuzzleTypeBarProps): React.Rea
           aria-label={`Puzzle types: ${describePuzzleTypeMix(mix)}`}
         >
           <svg className="h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden="true">
-            {mix.map((share) => {
-              const x = offset
-              offset += share.percent
+            {mix.map((share, i) => {
+              const x = offsets[i]
               return (
                 <rect
                   key={share.source}
@@ -71,7 +70,7 @@ export function PuzzleTypeBar({ mix, className }: PuzzleTypeBarProps): React.Rea
   )
 }
 
-type RatingRangeTextProps = {
+interface RatingRangeTextProps {
   range: RatingRange | null | undefined
   showLabel?: boolean
   className?: string

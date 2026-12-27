@@ -1,4 +1,4 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { useState, useEffect } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { api } from '../../lib/api'
@@ -9,11 +9,18 @@ import type {
 } from '../../lib/api'
 import { OpeningSelector, type OpeningValue } from './OpeningSelector'
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from '../ui/collapsible'
+import { ignoreHandledError } from '../../lib/noop'
+import { cn } from '../../lib/utils'
 
-type Props = {
+interface Props {
   value: ScrapedPositionalSourceConfig
   onChange: (v: ScrapedPositionalSourceConfig) => void
   disabled?: boolean
+}
+
+function selectedCountLabel(selected: readonly unknown[] | undefined): string {
+  const count = selected?.length ?? 0
+  return count > 0 ? `${count} selected` : 'All'
 }
 
 export function ScrapedPositionalConfig({
@@ -37,8 +44,8 @@ export function ScrapedPositionalConfig({
           setThemes(metadata.themes)
         }
       })
-      .catch(() => {})
-      .finally(() => setMetaLoading(false))
+      .catch(ignoreHandledError)
+      .finally(() => { setMetaLoading(false); })
   }, [])
 
   const toggleDifficulty = (val: number): void => {
@@ -79,13 +86,12 @@ export function ScrapedPositionalConfig({
             >
               <span className="flex items-center gap-2 text-sm font-medium">
                 <ChevronDown
-                  className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200"
-                  style={{ transform: diffOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}
+                  className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200', diffOpen && 'rotate-180')}
                 />
                 Difficulty
               </span>
               <span className="text-xs text-muted-foreground">
-                {(value.difficulty?.length ?? 0) > 0 ? `${value.difficulty!.length} selected` : 'All'}
+                {selectedCountLabel(value.difficulty)}
               </span>
             </button>
           </CollapsibleTrigger>
@@ -97,7 +103,7 @@ export function ScrapedPositionalConfig({
                   <button
                     key={d.value}
                     type="button"
-                    onClick={() => toggleDifficulty(d.value)}
+                    onClick={() => { toggleDifficulty(d.value); }}
                     disabled={disabled}
                     className={`rounded-full border px-3 py-1 text-sm transition-colors disabled:pointer-events-none disabled:opacity-50 ${
                       selected
@@ -124,13 +130,12 @@ export function ScrapedPositionalConfig({
             >
               <span className="flex items-center gap-2 text-sm font-medium">
                 <ChevronDown
-                  className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200"
-                  style={{ transform: themesOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}
+                  className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200', themesOpen && 'rotate-180')}
                 />
                 Themes
               </span>
               <span className="text-xs text-muted-foreground">
-                {(value.themes?.length ?? 0) > 0 ? `${value.themes!.length} selected` : 'All'}
+                {selectedCountLabel(value.themes)}
               </span>
             </button>
           </CollapsibleTrigger>
@@ -142,7 +147,7 @@ export function ScrapedPositionalConfig({
                   <button
                     key={t.name}
                     type="button"
-                    onClick={() => toggleTheme(t.name)}
+                    onClick={() => { toggleTheme(t.name); }}
                     disabled={disabled}
                     className={`rounded-full border px-3 py-1 text-sm transition-colors disabled:pointer-events-none disabled:opacity-50 ${
                       selected
@@ -168,8 +173,7 @@ export function ScrapedPositionalConfig({
           >
             <span className="flex items-center gap-2 text-sm font-medium">
               <ChevronDown
-                className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200"
-                style={{ transform: openingOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}
+                className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200', openingOpen && 'rotate-180')}
               />
               Openings
             </span>

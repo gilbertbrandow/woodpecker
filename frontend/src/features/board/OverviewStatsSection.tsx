@@ -1,10 +1,10 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../components/ui/tooltip'
 import { DeltaBadge } from './DeltaBadge'
 import { formatSolveTimeMs } from '../../lib/utils'
 import type { RunTrainingItemOverview } from '../../lib/api'
 
-type OverviewStatsSectionProps = {
+interface OverviewStatsSectionProps {
   accuracy: RunTrainingItemOverview['stats']['accuracy']
   averageSolveTime: RunTrainingItemOverview['stats']['averageSolveTime']
 }
@@ -20,9 +20,9 @@ export function OverviewStatsSection({ accuracy, averageSolveTime }: OverviewSta
               <span className="text-xs font-medium text-muted-foreground">Accuracy (%)</span>
               <div className="flex items-baseline gap-2">
                 <span className="tabular-nums text-2xl font-semibold">
-                  {accuracy.valuePct !== null ? `${accuracy.valuePct.toFixed(2)}` : '—'}
+                  {accuracy.valuePct !== null ? accuracy.valuePct.toFixed(2) : '—'}
                 </span>
-                <DeltaBadge delta={accuracy.deltaPct} goodWhenPositive={true} format={(n) => `${n.toFixed(2)}`} />
+                <DeltaBadge delta={accuracy.deltaPct} goodWhenPositive format={(n) => n.toFixed(2)} />
               </div>
             </div>
           </TooltipTrigger>

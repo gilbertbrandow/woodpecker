@@ -32,7 +32,7 @@ export function withNullable<TVal, TSpec extends { nullable?: boolean }>(
     },
     fromUrl: (tokens, spec) => {
       if (tokens.length === 1 && isNullOp(tokens[0]))
-        return makeNullOpVal(tokens[0] as 'set' | 'not_set')
+        return makeNullOpVal(tokens[0])
       return handler.fromUrl(tokens, spec)
     },
     getFetchParams: (value, spec) => {
@@ -44,7 +44,7 @@ export function withNullable<TVal, TSpec extends { nullable?: boolean }>(
     isValueEditable: (value) => !isNullOp(getOp(value)),
     onOperatorSwitch: (newOp, current, spec) => {
       if (isNullOp(newOp))
-        return { value: makeNullOpVal(newOp as 'set' | 'not_set'), openEditor: false }
+        return { value: makeNullOpVal(newOp), openEditor: false }
       return handler.onOperatorSwitch(newOp, current, spec)
     },
   }

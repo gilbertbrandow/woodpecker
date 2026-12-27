@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import {
   AreaChart,
   Area,
@@ -9,7 +9,6 @@ import {
   Bar,
   PieChart,
   Pie,
-  Cell,
 } from 'recharts'
 import { ChevronDown } from 'lucide-react'
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from '../ui/collapsible'
@@ -25,7 +24,9 @@ import type {
   ScrapedPositionalStats,
   DecoyStats,
 } from '../../lib/api'
-import { formatNumber } from '../../lib/utils'
+import { formatNumber, cn } from '../../lib/utils'
+import { coloredSectorShape, fadedBarShape } from '../ui/chart-shapes'
+import { useChartsReady } from '../../hooks/useChartsReady'
 
 const THEME_LABEL_MAX_CHARS = 17
 const THEME_BAR_LABEL_MAX_CHARS = 8
@@ -43,7 +44,7 @@ const SLICE_COLORS = [
 const OTHER_COLOR = 'hsl(var(--chart-1) / 0.15)'
 const NO_OPENING_COLOR = 'hsl(var(--chart-1) / 0.2)'
 
-type SubsetStatsProps = {
+interface SubsetStatsProps {
   stats: SubsetStatsType
   collapsible?: boolean
 }
@@ -100,8 +101,8 @@ function ThemeBarChart({
           <YAxis hide />
           <ChartTooltip
             content={({ active, payload }) => {
-              if (!active || !payload?.length) return null
-              const t = payload[0]?.payload as {
+              if (!active || payload.length === 0) return null
+              const t = payload[0].payload as {
                 displayName: string
                 description?: string
                 count: number
@@ -117,15 +118,7 @@ function ThemeBarChart({
               )
             }}
           />
-          <Bar dataKey="count" isAnimationActive={false} radius={[2, 2, 0, 0]}>
-            {topThemes.map((_, i) => (
-              <Cell
-                key={i}
-                fill="var(--color-count)"
-                fillOpacity={topThemes.length > 1 ? 1 - (i / (topThemes.length - 1)) * 0.75 : 1}
-              />
-            ))}
-          </Bar>
+          <Bar dataKey="count" isAnimationActive={false} radius={[2, 2, 0, 0]} shape={fadedBarShape('var(--color-count)', topThemes.length)} />
         </BarChart>
       </ChartContainer>
     </div>
@@ -179,8 +172,8 @@ function OpeningCharts({
               <PieChart>
                 <ChartTooltip
                   content={({ active, payload }) => {
-                    if (!active || !payload?.length) return null
-                    const e = payload[0]?.payload as { name: string; count: number }
+                    if (!active || payload.length === 0) return null
+                    const e = payload[0].payload as { name: string; count: number }
                     return (
                       <div className="rounded border bg-background px-3 py-2 text-xs shadow-md">
                         <p className="font-medium text-foreground">{e.name}</p>
@@ -196,11 +189,8 @@ function OpeningCharts({
                   outerRadius="88%"
                   isAnimationActive={false}
                   strokeWidth={0}
-                >
-                  {openingPresenceData.map((entry, i) => (
-                    <Cell key={i} fill={entry.color} />
-                  ))}
-                </Pie>
+                  shape={coloredSectorShape(openingPresenceData.map((entry) => entry.color))}
+                />
               </PieChart>
             </ChartContainer>
             <ul className="flex flex-col gap-1.5 text-[11px]">
@@ -208,6 +198,7 @@ function OpeningCharts({
                 <li key={entry.name} className="flex items-center gap-1.5">
                   <span
                     className="h-2 w-2 shrink-0 rounded-sm"
+                    // eslint-disable-next-line woodpecker/no-style-prop -- legend color comes from chart data
                     style={{ background: entry.color }}
                   />
                   <span className="text-foreground">{entry.name}</span>
@@ -230,8 +221,8 @@ function OpeningCharts({
             <PieChart>
               <ChartTooltip
                 content={({ active, payload }) => {
-                  if (!active || !payload?.length) return null
-                  const e = payload[0]?.payload as { name: string; count: number }
+                  if (!active || payload.length === 0) return null
+                  const e = payload[0].payload as { name: string; count: number }
                   return (
                     <div className="rounded border bg-background px-3 py-2 text-xs shadow-md">
                       <p className="font-medium text-foreground">{e.name}</p>
@@ -247,11 +238,8 @@ function OpeningCharts({
                 outerRadius="88%"
                 isAnimationActive={false}
                 strokeWidth={0}
-              >
-                {openingBreakdownData.map((entry, i) => (
-                  <Cell key={i} fill={entry.color} />
-                ))}
-              </Pie>
+                shape={coloredSectorShape(openingBreakdownData.map((entry) => entry.color))}
+              />
             </PieChart>
           </ChartContainer>
           <ul className="flex flex-col gap-1.5 text-[11px]">
@@ -259,6 +247,7 @@ function OpeningCharts({
               <li key={entry.name} className="flex items-center gap-1.5">
                 <span
                   className="h-2 w-2 shrink-0 rounded-sm"
+                  // eslint-disable-next-line woodpecker/no-style-prop -- legend color comes from chart data
                   style={{ background: entry.color }}
                 />
                 <span className="text-foreground">{entry.name}</span>
@@ -394,8 +383,8 @@ function ScrapedPositionalStatsSection({
               <YAxis hide />
               <ChartTooltip
                 content={({ active, payload }) => {
-                  if (!active || !payload?.length) return null
-                  const d = payload[0]?.payload as { label: string; count: number }
+                  if (!active || payload.length === 0) return null
+                  const d = payload[0].payload as { label: string; count: number }
                   return (
                     <div className="rounded border bg-background px-3 py-2 text-xs shadow-md">
                       <p className="font-medium text-foreground">{d.label}</p>
@@ -437,10 +426,7 @@ function DecoyStatsSection({ stats }: { stats: DecoyStats }): React.ReactElement
 
 export function SubsetStats({ stats, collapsible = true }: SubsetStatsProps): React.ReactElement {
   const [open, setOpen] = useState(true)
-  const [chartsReady, setChartsReady] = useState(false)
-  useEffect(() => {
-    setChartsReady(true)
-  }, [])
+  const chartsReady = useChartsReady()
 
   const lichessStats = stats.sources.LICHESS_TACTIC
   const positionalStats = stats.sources.SCRAPED_POSITIONAL
@@ -499,8 +485,7 @@ export function SubsetStats({ stats, collapsible = true }: SubsetStatsProps): Re
         >
           <span className="flex items-center gap-2 text-sm font-medium">
             <ChevronDown
-              className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200"
-              style={{ transform: open ? 'rotate(180deg)' : 'rotate(0deg)' }}
+              className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200', open && 'rotate-180')}
             />
             Stats
           </span>

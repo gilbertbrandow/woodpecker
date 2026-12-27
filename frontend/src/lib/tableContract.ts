@@ -12,22 +12,22 @@ import { request } from './request'
 
 export type FilterKind = 'entity' | 'multi' | 'date' | 'range' | 'set'
 
-export type ContractFilter = {
+export interface ContractFilter {
   readonly kind: FilterKind
   readonly ops: readonly string[]
   readonly valueType: 'int' | 'str'
   readonly values?: readonly string[] | null
 }
 
-export type TableContract = {
+export interface TableContract {
   readonly name: string
   readonly path: string
   readonly pathParams: readonly string[]
   readonly search: boolean
-  readonly filters: { readonly [key: string]: ContractFilter }
+  readonly filters: Readonly<Record<string, ContractFilter>>
   readonly sorts: readonly string[]
   readonly defaultSort: { readonly key: string; readonly dir: 'asc' | 'desc' }
-  readonly params: { readonly [key: string]: 'bool' | 'int' | 'str' }
+  readonly params: Readonly<Record<string, 'bool' | 'int' | 'str'>>
 }
 
 export type FilterKeyOf<C extends TableContract> = Extract<keyof C['filters'], string>
@@ -36,18 +36,18 @@ export type OpOf<C extends TableContract, K extends FilterKeyOf<C>> = C['filters
 
 type ParamValue<P> = P extends 'bool' ? boolean : P extends 'int' ? number : string
 export type ParamsOf<C extends TableContract> = { [K in keyof C['params']]?: ParamValue<C['params'][K]> }
-export type PathParamsOf<C extends TableContract> = { [K in C['pathParams'][number]]: number | string }
+export type PathParamsOf<C extends TableContract> = Record<C['pathParams'][number], number | string>
 
-export type TableFetchParams = {
+export interface TableFetchParams {
   filters: Record<string, string[]>
   page: number
   pageSize: number
   sort?: { key: string; dir: 'asc' | 'desc' }
 }
 
-export type TablePage<T> = { items: T[]; total: number }
+export interface TablePage<T> { items: T[]; total: number }
 
-export type TableSource<C extends TableContract, T> = {
+export interface TableSource<C extends TableContract, T> {
   readonly contract: C
   readonly fetch: (params: TableFetchParams) => Promise<TablePage<T>>
 }
@@ -144,15 +144,3 @@ export function tableSource<T, Raw = TablePage<T>>() {
   })
 }
 
-export function observeFetch<C extends TableContract, T>(
-  source: TableSource<C, T>,
-  onFetch: (params: TableFetchParams) => void,
-): TableSource<C, T> {
-  return {
-    contract: source.contract,
-    fetch: (params) => {
-      onFetch(params)
-      return source.fetch(params)
-    },
-  }
-}

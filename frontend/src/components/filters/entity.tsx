@@ -1,5 +1,6 @@
 import type { FilterHandler, EntityFilterSpec, EntityVal } from './types'
 import { withNullable } from './null-ops'
+import { selectionLabel } from './selection'
 
 const baseEntityHandler: FilterHandler<EntityVal, EntityFilterSpec<unknown>> = {
   defaultOperator: 'is',
@@ -8,7 +9,7 @@ const baseEntityHandler: FilterHandler<EntityVal, EntityFilterSpec<unknown>> = {
     { value: 'is_not', label: 'is not', symbol: '≠', symbolPlural: '∉' },
   ],
   defaultValue: () => ({ op: 'is', items: [] }),
-  isEmpty: (value) => value.items.length === 0 && !value.pendingCount,
+  isEmpty: (value) => value.items.length === 0 && (value.pendingCount ?? 0) === 0,
   toUrl: (value, spec) => {
     const ids = spec.serialize(value.items)
     return ids.length > 0 ? [value.op, ...ids] : []
@@ -31,11 +32,7 @@ const baseEntityHandler: FilterHandler<EntityVal, EntityFilterSpec<unknown>> = {
     const pendingCount = value.pendingCount ?? 0
     if (value.items.length === 0 && pendingCount === 0) return null
     if (value.items.length === 0) return 'loading'
-    return spec.getChipLabel
-      ? spec.getChipLabel(value.items)
-      : value.items.length === 1
-        ? '1 selected'
-        : `${value.items.length} selected`
+    return spec.getChipLabel?.(value.items) ?? selectionLabel(value.items.length)
   },
   renderChipValue: (value, spec) => {
     const pendingCount = value.pendingCount ?? 0
@@ -49,12 +46,11 @@ const baseEntityHandler: FilterHandler<EntityVal, EntityFilterSpec<unknown>> = {
     return <span className="font-medium text-foreground">{label}</span>
   },
   renderEditor: (value, onChange, spec) => {
-    const renderFn = spec.renderContent ?? spec.render
-    return (
-      <div className={spec.editorClassName ?? "w-72"}>
-        {renderFn(value.items, (items) => onChange({ ...value, items }))}
-      </div>
-    )
+    const handleItemsChange = (items: unknown[]): void => { onChange({ ...value, items }) }
+    const content = spec.renderContent
+      ? spec.renderContent(value.items, handleItemsChange)
+      : spec.render(value.items, handleItemsChange)
+    return <div className={spec.editorClassName ?? "w-72"}>{content}</div>
   },
   getLabel: (spec) =>
     spec.label ?? (spec.key.charAt(0).toUpperCase() + spec.key.slice(1)),
@@ -64,5 +60,5 @@ const baseEntityHandler: FilterHandler<EntityVal, EntityFilterSpec<unknown>> = {
 
 export const entityHandler = withNullable(
   baseEntityHandler,
-  (op) => ({ op, items: [] } as EntityVal),
+  (op) => ({ op, items: [] }),
 )

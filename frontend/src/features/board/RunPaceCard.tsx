@@ -6,10 +6,11 @@ import { ChartContainer, ChartTooltip, type ChartConfig } from '../../components
 import { ProgressBar } from '../../components/ProgressBar'
 import { DeltaBadge } from './DeltaBadge'
 import type { PaceChartData, PaceChartTickKind, RunTrainingItemOverview } from '../../lib/api'
+import { useChartsReady } from '../../hooks/useChartsReady'
 
 type ProgressRowData = Omit<RunTrainingItemOverview['progress']['runProgress'], never>
 
-type RunPaceCardProps = {
+interface RunPaceCardProps {
   chartData: PaceChartData | null
   runProgress?: ProgressRowData
   trainingProgress?: ProgressRowData | null
@@ -161,7 +162,7 @@ function ProgressRow({
           <Icon className="h-3.5 w-3.5 shrink-0" />
           <span>{label}</span>
         </div>
-        <DeltaBadge delta={delta} goodWhenPositive={true} format={(n) => `${n.toFixed(2)}%`} />
+        <DeltaBadge delta={delta} goodWhenPositive format={(n) => `${n.toFixed(2)}%`} />
       </div>
       <ProgressBar value={value} tooltipLabel={tooltipLabel} className="w-full" />
     </div>
@@ -169,8 +170,7 @@ function ProgressRow({
 }
 
 export function RunPaceCard({ chartData, runProgress, trainingProgress = null, stretch = false }: RunPaceCardProps): React.ReactElement {
-  const [mounted, setMounted] = React.useState(false)
-  React.useEffect(() => { setMounted(true) }, [])
+  const mounted = useChartsReady()
 
   const series = chartData?.series ?? []
   const isActive = chartData?.runStatus === 'active'
@@ -216,10 +216,10 @@ export function RunPaceCard({ chartData, runProgress, trainingProgress = null, s
             <CartesianGrid vertical={false} stroke="hsl(var(--border))" strokeOpacity={1} />
             <ChartTooltip
               content={({ active, payload, label }) => {
-                if (!active || !payload?.length) return null
+                if (!active || payload.length === 0) return null
                 const timeMs = label as number
                 const point = series.find((p) => p.timeMs === timeMs)
-                const kind = point?.kind as PaceChartTickKind | undefined
+                const kind = point?.kind
                 const kindLabel = kind ? KIND_LABELS[kind] : undefined
                 const d = new Date(timeMs)
                 const dateStr = d.toLocaleString('en-GB', {
@@ -239,14 +239,14 @@ export function RunPaceCard({ chartData, runProgress, trainingProgress = null, s
                   <div className="rounded border bg-background px-3 py-2 text-xs shadow-md">
                     <p className="mb-1.5 font-medium text-foreground">{title}</p>
                     <p className="text-muted-foreground">
-                      Actual: <span className="tabular-nums text-foreground">{actual !== null ? actual : '—'}</span>
+                      Actual: <span className="tabular-nums text-foreground">{actual ?? '—'}</span>
                     </p>
                     <p className="text-muted-foreground">
-                      Required: <span className="tabular-nums text-foreground">{required !== null ? required : '—'}</span>
+                      Required: <span className="tabular-nums text-foreground">{required ?? '—'}</span>
                     </p>
                     {isActive && timeMs > chartData.asOfMs && (
                       <p className="text-muted-foreground">
-                        Projected: <span className="tabular-nums text-foreground">{projection !== null ? projection : '—'}</span>
+                        Projected: <span className="tabular-nums text-foreground">{projection ?? '—'}</span>
                       </p>
                     )}
                   </div>
@@ -305,7 +305,7 @@ export function RunPaceCard({ chartData, runProgress, trainingProgress = null, s
       {runProgress !== undefined && (
         <div className="flex flex-col gap-3 border-t pt-3">
           <ProgressRow {...runProgress} icon={Flag} />
-          {trainingProgress !== null && trainingProgress !== undefined && (
+          {trainingProgress !== null && (
             <ProgressRow {...trainingProgress} icon={CalendarDays} />
           )}
         </div>

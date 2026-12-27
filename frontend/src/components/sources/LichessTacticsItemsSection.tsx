@@ -1,4 +1,5 @@
-import * as React from "react";
+import { ignoreHandledError } from '../../lib/noop'
+import type * as React from "react";
 import { useMemo, useState, useEffect } from "react";
 import { ExternalLink, Compass, Zap, X } from "lucide-react";
 import {
@@ -53,7 +54,7 @@ function ThemeSelectorContent({
   const [search, setSearch] = useState('')
 
   useEffect(() => {
-    api.themes.list().then(setAllThemes).catch(() => {})
+    api.themes.list().then(setAllThemes).catch(ignoreHandledError)
   }, [])
 
   const selectedNames = new Set(value.map((t) => t.name))
@@ -84,7 +85,7 @@ function ThemeSelectorContent({
               <span>{t.displayName ?? t.name}</span>
               <button
                 type="button"
-                onClick={() => onChange(value.filter((v) => v.name !== t.name))}
+                onClick={() => { onChange(value.filter((v) => v.name !== t.name)); }}
                 className="ml-1 rounded-full hover:text-foreground"
                 aria-label={`Remove ${t.displayName ?? t.name}`}
               >
@@ -98,8 +99,9 @@ function ThemeSelectorContent({
         type="text"
         placeholder="Search themes…"
         value={search}
+        // eslint-disable-next-line jsx-a11y-x/no-autofocus -- focus moves into the editor the user just opened
         autoFocus
-        onChange={(e) => setSearch(e.target.value)}
+        onChange={(e) => { setSearch(e.target.value); }}
         className="h-8 text-xs mb-1"
       />
       <ul className="max-h-48 overflow-y-auto">
@@ -107,7 +109,7 @@ function ThemeSelectorContent({
           <li key={t.name}>
             <button
               type="button"
-              onClick={() => toggle(t)}
+              onClick={() => { toggle(t); }}
               className="flex w-full items-center gap-2 px-2 py-1.5 text-left text-xs hover:bg-accent rounded"
             >
               {t.displayName ?? t.name}

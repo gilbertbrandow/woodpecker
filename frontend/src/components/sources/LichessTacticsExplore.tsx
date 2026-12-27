@@ -1,4 +1,4 @@
-import * as React from "react";
+import type * as React from "react";
 import { useEffect, useState } from "react";
 import { api, type LichessTacticsSourceRunMetadata } from "../../lib/api";
 import { LichessTacticsDashboard } from "./LichessTacticsDashboard";
@@ -12,8 +12,8 @@ export function LichessTacticsExplore(): React.ReactElement {
   useEffect(() => {
     api.sources.lichessTactics
       .sourceRunMetadata()
-      .then((res) => setMetadata(res.metadata))
-      .catch(() => setMetadata(null));
+      .then((res) => { setMetadata(res.metadata); })
+      .catch(() => { setMetadata(null); });
   }, []);
 
   if (metadata === undefined) {

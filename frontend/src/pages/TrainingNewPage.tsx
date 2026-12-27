@@ -47,7 +47,7 @@ export function TrainingNewPage(): React.ReactElement | null {
       <div className="flex flex-col gap-6">
         <SchedulesTable
           selectedId={selectedSchedule?.id ?? null}
-          onSelect={(schedule) => setSelectedSchedule(schedule)}
+          onSelect={(schedule) => { setSelectedSchedule(schedule); }}
         />
         <Button
           className="self-start"

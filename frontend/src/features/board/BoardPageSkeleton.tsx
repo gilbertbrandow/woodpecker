@@ -1,20 +1,22 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { Skeleton } from '../../components/ui/skeleton'
 import { BoardSurface } from './BoardSurface'
 import { BoardPageShell } from './BoardPageShell'
 import { computeBoardSize } from './boardPage.helpers'
+import { noop } from '../../lib/noop'
 
 const EMPTY_FEN = '8/8/8/8/8/8/8/8 w - - 0 1'
 const EMPTY_DESTS = new Map<string, string[]>()
-const noop = (): void => {}
 
 function BoardLoadingCenter({ boardSize }: { boardSize: number }): React.ReactElement {
   return (
     <div className="flex shrink-0 flex-col">
       {/* Placeholder for the mobile header (AttemptTypeCard / MobileOverviewMetaBar) */}
+      {/* eslint-disable-next-line woodpecker/no-style-prop -- board size is computed from the viewport at runtime */}
       <div className="mt-4 mb-6 lg:hidden" style={{ width: boardSize }}>
         <Skeleton className="h-14 w-full" />
       </div>
+      {/* eslint-disable-next-line woodpecker/no-style-prop -- board size is computed from the viewport at runtime */}
       <div className="relative shrink-0" style={{ width: boardSize, height: boardSize }}>
         <BoardSurface
           boardKey={0}
@@ -74,7 +76,8 @@ function BoardSkeletonMobileExtras(): React.ReactElement {
   )
 }
 
-export function BoardPageSkeleton({ boardSize = computeBoardSize() }: { boardSize?: number }): React.ReactElement {
+export function BoardPageSkeleton({ boardSize: boardSizeProp }: { boardSize?: number }): React.ReactElement {
+  const boardSize = boardSizeProp ?? computeBoardSize()
   return (
     <BoardPageShell
       boardSize={boardSize}

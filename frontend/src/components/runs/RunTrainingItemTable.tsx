@@ -1,5 +1,5 @@
-import * as React from 'react'
-import { useMemo } from 'react'
+import type * as React from 'react'
+import { useCallback, useMemo } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { ExternalLink, Play, Eye, Zap, Compass, Check, CheckCheck, Timer, Clock, XCircle } from 'lucide-react'
 import { DATA_ICONS } from '../../lib/icons'
@@ -58,13 +58,13 @@ const FILTERS: FiltersOf<ReturnType<typeof api.runs.listTrainingItems>> = [
   },
 ]
 
-type Props = {
+interface Props {
   runId: number
   runIdStr: string
   isActive: boolean
 }
 
-type ActionButtonProps = {
+interface ActionButtonProps {
   tooltip: string
   onClick?: (e: React.MouseEvent) => void
   disabled?: boolean
@@ -147,13 +147,13 @@ const columns: ServerColumn<RunTrainingItemListItem>[] = [
 export function RunTrainingItemTable({ runId, runIdStr, isActive }: Props): React.ReactElement {
   const navigate = useNavigate()
 
-  const openSolveItem = (runTrainingItemId: number): void => {
+  const openSolveItem = useCallback((runTrainingItemId: number): void => {
     if (!isActive) return
     void navigate({
       to: '/app/runs/$runId/training-items/$runTrainingItemId',
       params: { runId: runIdStr, runTrainingItemId: String(runTrainingItemId) },
     })
-  }
+  }, [isActive, runIdStr, navigate])
 
   const actionColumns = useMemo<ServerColumn<RunTrainingItemListItem>[]>(
     () => [
@@ -205,7 +205,7 @@ export function RunTrainingItemTable({ runId, runIdStr, isActive }: Props): Reac
       },
     }),
   ],
-    [isActive, runIdStr, navigate], // eslint-disable-line react-hooks/exhaustive-deps
+    [isActive, runIdStr, navigate, openSolveItem],
   )
 
   const source = useMemo(() => api.runs.listTrainingItems(runId), [runId])
@@ -218,7 +218,7 @@ export function RunTrainingItemTable({ runId, runIdStr, isActive }: Props): Reac
       pageSize={PAGE_SIZE}
       filters={FILTERS}
       emptyMessage="No puzzles yet."
-      onRowClick={isActive ? (item) => openSolveItem(item.runTrainingItemId) : undefined}
+      onRowClick={isActive ? (item) => { openSolveItem(item.runTrainingItemId); } : undefined}
     />
   )
 }

@@ -1,9 +1,10 @@
-import * as React from "react";
-import { useState, useCallback } from "react";
+import { selectionSummary } from '../../lib/selectionSummary'
+import type * as React from "react";
+import { useState, useCallback, useMemo } from "react";
 import { ChevronsUpDown, type LucideIcon } from "lucide-react";
 import type { Subset } from "../../lib/api";
 import { Popover, PopoverAnchor, PopoverTrigger, PopoverContent } from "../ui/popover";
-import { Drawer, DrawerContent } from "../ui/drawer";
+import { Drawer, DrawerContent, DrawerTrigger } from "../ui/drawer";
 import {
   Command,
   CommandInput,
@@ -19,23 +20,25 @@ import { SubsetPickerItem, type SubsetPickerOption } from "./SubsetPickerItem";
 import { cn } from "../../lib/utils";
 import { SelectorTrigger } from "../SelectorTrigger";
 
+const NO_DISABLED_IDS: number[] = [];
+
 const DISPLAY_LIMIT = 50;
 
-type SubsetPickerListProps<T extends SubsetPickerOption> = {
+interface SubsetPickerListProps<T extends SubsetPickerOption> {
   options: T[];
   value: Pick<SubsetPickerOption, "id">[];
   disabledIds?: number[];
   onToggle: (subset: T) => void;
-  autoFocus?: boolean;
+  focusSearch?: boolean;
   loading?: boolean;
-};
+}
 
 export function SubsetPickerList<T extends SubsetPickerOption>({
   options,
   value,
-  disabledIds = [],
+  disabledIds = NO_DISABLED_IDS,
   onToggle,
-  autoFocus = true,
+  focusSearch = true,
   loading = false,
 }: SubsetPickerListProps<T>): React.ReactElement {
   const { user } = useAuth();
@@ -47,7 +50,7 @@ export function SubsetPickerList<T extends SubsetPickerOption>({
 
   const filtered = options
     .filter((s) => !trainedOnly || s.hasTrained === true)
-    .filter((s) => !createdByMe || (user != null && s.ownedBy.id === user.id))
+    .filter((s) => !createdByMe || s.ownedBy.id === user?.id)
     .filter((s) => s.name.toLowerCase().includes(search.toLowerCase()))
     .sort((a, b) => {
       const tA = a.lockedAt ? new Date(a.lockedAt).getTime() : 0;
@@ -79,11 +82,12 @@ export function SubsetPickerList<T extends SubsetPickerOption>({
         placeholder="Search subsets…"
         value={search}
         onValueChange={setSearch}
-        autoFocus={autoFocus}
+        // eslint-disable-next-line jsx-a11y-x/no-autofocus -- focus moves into the editor the user just opened
+        autoFocus={focusSearch}
       />
       <div className="flex flex-wrap gap-1.5 border-b px-3 py-2">
-        {filterBtn(trainedOnly, () => setTrainedOnly((v) => !v), "Trained by me")}
-        {filterBtn(createdByMe, () => setCreatedByMe((v) => !v), "Created by me")}
+        {filterBtn(trainedOnly, () => { setTrainedOnly((v) => !v); }, "Trained by me")}
+        {filterBtn(createdByMe, () => { setCreatedByMe((v) => !v); }, "Created by me")}
       </div>
       <CommandList>
         {displayed.length === 0 ? (
@@ -122,7 +126,7 @@ export function SubsetPickerList<T extends SubsetPickerOption>({
   );
 }
 
-type SubsetPickerSurfaceProps = {
+interface SubsetPickerSurfaceProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   anchor: React.ReactElement<{ onClick?: () => void }>;
@@ -131,7 +135,7 @@ type SubsetPickerSurfaceProps = {
   value: Subset[];
   disabledIds?: number[];
   onToggle: (subset: Subset) => void;
-};
+}
 
 export function SubsetPickerSurface({
   open,
@@ -140,29 +144,27 @@ export function SubsetPickerSurface({
   anchorIsTrigger,
   options,
   value,
-  disabledIds = [],
+  disabledIds = NO_DISABLED_IDS,
   onToggle,
 }: SubsetPickerSurfaceProps): React.ReactElement {
   const isMobile = useIsMobile();
 
   if (isMobile) {
     return (
-      <>
-        {anchorIsTrigger ? React.cloneElement(anchor, { onClick: () => onOpenChange(true) }) : anchor}
-        <Drawer open={open} onOpenChange={onOpenChange}>
-          <DrawerContent className="max-h-[85dvh]">
-            <div className="overflow-hidden px-2 pb-4">
-              <SubsetPickerList
-                options={options}
-                value={value}
-                disabledIds={disabledIds}
-                onToggle={onToggle}
-                autoFocus={false}
-              />
-            </div>
-          </DrawerContent>
-        </Drawer>
-      </>
+      <Drawer open={open} onOpenChange={onOpenChange}>
+        {anchorIsTrigger ? <DrawerTrigger asChild>{anchor}</DrawerTrigger> : anchor}
+        <DrawerContent className="max-h-[85dvh]">
+          <div className="overflow-hidden px-2 pb-4">
+            <SubsetPickerList
+              options={options}
+              value={value}
+              disabledIds={disabledIds}
+              onToggle={onToggle}
+              focusSearch={false}
+            />
+          </div>
+        </DrawerContent>
+      </Drawer>
     );
   }
 
@@ -179,14 +181,14 @@ export function SubsetPickerSurface({
           value={value}
           disabledIds={disabledIds}
           onToggle={onToggle}
-          autoFocus
+          focusSearch
         />
       </PopoverContent>
     </Popover>
   );
 }
 
-type SubsetSelectorProps = {
+interface SubsetSelectorProps {
   value: Subset[];
   onChange: (subsets: Subset[]) => void;
   options: Subset[];
@@ -195,20 +197,20 @@ type SubsetSelectorProps = {
   placeholder?: string;
   label?: string;
   startIcon?: LucideIcon;
-};
+}
 
 export function SubsetSelector({
   value,
   onChange,
   options,
-  disabledIds = [],
+  disabledIds = NO_DISABLED_IDS,
   disabled = false,
   placeholder = "Select subsets",
   label,
   startIcon: StartIcon,
 }: SubsetSelectorProps): React.ReactElement {
   const [open, setOpen] = useState(false);
-  const selectedIds = new Set(value.map((s) => s.id));
+  const selectedIds = useMemo(() => new Set(value.map((s) => s.id)), [value]);
 
   const toggle = useCallback(
     (subset: Subset) => {
@@ -218,13 +220,7 @@ export function SubsetSelector({
     [value, onChange, selectedIds],
   );
 
-  const triggerLabel =
-    label ??
-    (value.length === 0
-      ? placeholder
-      : value.length === 1
-        ? value[0]!.name
-        : `${value.length} subsets`);
+  const triggerLabel = label ?? selectionSummary(value, (s) => s.name, "subsets") ?? placeholder;
 
   return (
     <SubsetPickerSurface
@@ -254,10 +250,10 @@ export function SubsetSelector({
   );
 }
 
-type SubsetFilterProps = {
+interface SubsetFilterProps {
   value: SubsetPickerOption[];
   onChange: (items: SubsetPickerOption[]) => void;
-};
+}
 
 export function SubsetFilterContent({ value, onChange }: SubsetFilterProps): React.ReactElement {
   const { subsets, loading } = useLockedSubsets();
@@ -278,8 +274,7 @@ export function SubsetFilterSelector({
 }: SubsetFilterProps & { disabled?: boolean; className?: string }): React.ReactElement {
   const [open, setOpen] = useState(false);
 
-  const label =
-    value.length === 0 ? null : value.length === 1 ? value[0]!.name : `${value.length} subsets`;
+  const label = selectionSummary(value, (s) => s.name, "subsets");
 
   return (
     <Popover open={open} onOpenChange={setOpen}>

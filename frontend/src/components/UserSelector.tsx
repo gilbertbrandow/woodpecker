@@ -1,4 +1,4 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { useState } from 'react'
 import { api, type SelectableUser } from '../lib/api'
 import { AvatarGroup, AvatarGroupCount } from './ui/avatar'
@@ -10,7 +10,7 @@ import { SelectorTrigger } from './SelectorTrigger'
 
 const MAX_VISIBLE_AVATARS = 3
 
-type UserSelectorProps = {
+interface UserSelectorProps {
   value: SelectableUser[]
   onChange: (users: SelectableUser[]) => void
   disabled?: boolean
@@ -58,7 +58,7 @@ export function UserSelectorContent({
           <UserAvatar user={u} className="mr-2 h-5 w-5" />
         ),
         suggestionExtra:
-          me && u.id === me.id ? (
+          u.id === me?.id ? (
             <span className="ml-1.5 text-xs italic text-muted-foreground">(me)</span>
           ) : undefined,
       })}

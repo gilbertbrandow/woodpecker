@@ -1,16 +1,17 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { vi } from 'vitest'
+import type * as ReactRouter from '@tanstack/react-router'
 import { render, screen } from '@testing-library/react'
 import { TooltipProvider } from '@radix-ui/react-tooltip'
 import { SessionAttemptStrip } from '../SessionAttemptStrip'
 import type { SessionAttemptHistoryItem } from '../../context/solveSession'
 
 vi.mock('@tanstack/react-router', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@tanstack/react-router')>()
+  const actual = await importOriginal<typeof ReactRouter>()
   return {
     ...actual,
     Link: ({ children, className, 'aria-label': ariaLabel }: { children?: React.ReactNode; className?: string; 'aria-label'?: string }) => (
-      <a href="#" className={className} aria-label={ariaLabel}>{children}</a>
+      <a href="/" className={className} aria-label={ariaLabel}>{children}</a>
     ),
   }
 })

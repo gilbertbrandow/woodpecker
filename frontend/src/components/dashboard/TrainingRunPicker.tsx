@@ -1,5 +1,5 @@
-import * as React from 'react'
-import { useState, useEffect, useRef, useMemo } from 'react'
+import type * as React from 'react'
+import { useState, useRef, useMemo } from 'react'
 import { ChevronDown, ChevronRight, ChevronLeft } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover'
 import { Drawer, DrawerContent, DrawerTrigger } from '../ui/drawer'
@@ -7,6 +7,7 @@ import { StatusBadge } from '../StatusBadge'
 import { api, type DashboardTrainingItem, type DashboardRunSlot, type RunStatus } from '../../lib/api'
 import { cn } from '../../lib/utils'
 import { useIsMobile } from '../../hooks/use-mobile'
+import { buildRunSlots } from './runSlots'
 
 function trainingStatusBadge(status: DashboardTrainingItem['status']) {
   if (status === 'in_progress') return 'in_progress' as const
@@ -16,6 +17,10 @@ function trainingStatusBadge(status: DashboardTrainingItem['status']) {
 function runStatusBadge(status: RunStatus) {
   if (status === 'active') return 'in_progress' as const
   return status
+}
+
+function truncateLabel(label: string, maxLength: number): string {
+  return label.length > maxLength ? label.slice(0, maxLength) + '…' : label
 }
 
 interface Props {
@@ -36,77 +41,67 @@ export function TrainingRunPicker({
   const isMobile = useIsMobile()
   const [open, setOpen] = useState(false)
   const [stagedId, setStagedId] = useState<number | null>(selectedTrainingId)
-  const [stagedSlots, setStagedSlots] = useState<DashboardRunSlot[]>(runSlots)
+  const [fetchedSlots, setFetchedSlots] = useState<DashboardRunSlot[]>([])
   const [loadingSlots, setLoadingSlots] = useState(false)
   const [fetchError, setFetchError] = useState(false)
   const [mobileStep, setMobileStep] = useState<'training' | 'run'>('training')
 
-  // In-memory cache so hovering a seen training doesn't re-fetch on every open
-  const slotsCache = useRef<Map<number, DashboardRunSlot[]>>(new Map())
-  // Monotonic counter to discard stale responses from rapid hover
-  const fetchSeq = useRef(0)
-  // Track previous open state to detect the open transition
-  const prevOpen = useRef(open)
+  const slotsCacheRef = useRef<Map<number, DashboardRunSlot[]>>(new Map())
+  const fetchSeqRef = useRef(0)
 
-  // Reset staged selection only on the open transition (not on every dep change)
-  useEffect(() => {
-    const wasOpen = prevOpen.current
-    prevOpen.current = open
-    if (open && !wasOpen) {
-      setStagedId(selectedTrainingId)
-      setStagedSlots(runSlots)
-      setFetchError(false)
-      setMobileStep('training')
-    }
-  }, [open, selectedTrainingId, runSlots])
+  const stagedSlots = stagedId === selectedTrainingId ? runSlots : fetchedSlots
 
-  // Fetch run slots when a non-selected training is staged
-  useEffect(() => {
-    if (stagedId === null || stagedId === selectedTrainingId) return
+  const showSlots = (slots: DashboardRunSlot[]): void => {
+    fetchSeqRef.current += 1
+    setFetchedSlots(slots)
+    setFetchError(false)
+    setLoadingSlots(false)
+  }
 
-    const cached = slotsCache.current.get(stagedId)
-    if (cached) {
-      setStagedSlots(cached)
-      setFetchError(false)
+  const stageTraining = (trainingId: number): void => {
+    setStagedId(trainingId)
+    if (trainingId === selectedTrainingId) {
+      showSlots([])
       return
     }
 
-    const seq = ++fetchSeq.current
+    const cached = slotsCacheRef.current.get(trainingId)
+    if (cached) {
+      showSlots(cached)
+      return
+    }
+
+    fetchSeqRef.current += 1
+    const seq = fetchSeqRef.current
     setLoadingSlots(true)
     setFetchError(false)
-    const stagedTrainingData = trainings.find((t) => t.id === stagedId)
-    const runCount = stagedTrainingData?.runCount ?? 0
+    const runCount = trainings.find((t) => t.id === trainingId)?.runCount ?? 0
 
     api.runs
-      .list(stagedId)
+      .list(trainingId)
       .then((runs) => {
-        if (seq !== fetchSeq.current) return // superseded by a later hover
-        const nonAborted = runs.filter((r) => r.status !== 'aborted')
-        const byIndex = new Map(nonAborted.map((r) => [r.runIndex, r]))
-        const hasNoRuns = nonAborted.length === 0
-        const totalSlots = Math.max(runCount, hasNoRuns ? 1 : Math.max(...nonAborted.map(r => r.runIndex)) + 1)
-        const slots: DashboardRunSlot[] = Array.from({ length: totalSlots }, (_, i) => {
-          const run = byIndex.get(i)
-          if (run) return { runIndex: i, selectable: true, runId: run.id, status: run.status as RunStatus }
-          const isVirtualRun1 = hasNoRuns && i === 0
-          return { runIndex: i, selectable: isVirtualRun1, runId: null, status: null }
-        })
-        slotsCache.current.set(stagedId, slots)
-        setStagedSlots(slots)
+        if (seq !== fetchSeqRef.current) return
+        const slots = buildRunSlots(runs, runCount)
+        slotsCacheRef.current.set(trainingId, slots)
+        setFetchedSlots(slots)
       })
       .catch(() => {
-        if (seq !== fetchSeq.current) return
+        if (seq !== fetchSeqRef.current) return
         setFetchError(true)
       })
       .finally(() => {
-        if (seq === fetchSeq.current) setLoadingSlots(false)
+        if (seq === fetchSeqRef.current) setLoadingSlots(false)
       })
-  }, [stagedId, selectedTrainingId])
+  }
 
-  // Keep slots in sync with props when the selected training is staged
-  useEffect(() => {
-    if (stagedId === selectedTrainingId) setStagedSlots(runSlots)
-  }, [runSlots, stagedId, selectedTrainingId])
+  const handleOpenChange = (next: boolean): void => {
+    if (next && !open) {
+      setStagedId(selectedTrainingId)
+      showSlots([])
+      setMobileStep('training')
+    }
+    setOpen(next)
+  }
 
   const selectedTraining = useMemo(
     () => trainings.find((t) => t.id === selectedTrainingId),
@@ -140,16 +135,14 @@ export function TrainingRunPicker({
     </button>
   )
 
-  const trainingList = (
-    <>
-      {trainings.map((t) => (
+  const trainingList = trainings.map((t) => (
         <button
           key={t.id}
           type="button"
-          onMouseEnter={() => !isMobile && setStagedId(t.id)}
+          onMouseEnter={() => { if (!isMobile) stageTraining(t.id) }}
           onClick={() => {
             if (isMobile) {
-              setStagedId(t.id)
+              stageTraining(t.id)
               setMobileStep('run')
             } else {
               onSelect(t.id)
@@ -168,20 +161,13 @@ export function TrainingRunPicker({
             <ChevronRight className={cn('h-3.5 w-3.5 shrink-0 transition-opacity', stagedId === t.id ? 'opacity-40' : 'opacity-0')} />
           )}
         </button>
-      ))}
-    </>
-  )
+  ))
 
-  const runList = (
-    <>
-      {loadingSlots ? (
-        <p className="px-4 py-4 text-sm text-muted-foreground">Loading…</p>
-      ) : fetchError ? (
-        <p className="px-4 py-4 text-sm text-destructive">Failed to load runs</p>
-      ) : stagedSlots.length === 0 ? (
-        <p className="px-4 py-4 text-sm text-muted-foreground">No runs</p>
-      ) : (
-        stagedSlots.map((slot) => (
+  const renderRunList = (): React.ReactNode => {
+    if (loadingSlots) return <p className="px-4 py-4 text-sm text-muted-foreground">Loading…</p>
+    if (fetchError) return <p className="px-4 py-4 text-sm text-destructive">Failed to load runs</p>
+    if (stagedSlots.length === 0) return <p className="px-4 py-4 text-sm text-muted-foreground">No runs</p>
+    return stagedSlots.map((slot) => (
           <button
             key={slot.runIndex}
             type="button"
@@ -207,14 +193,12 @@ export function TrainingRunPicker({
               className="shrink-0"
             />
           </button>
-        ))
-      )}
-    </>
-  )
+    ))
+  }
 
   if (isMobile) {
     return (
-      <Drawer open={open} onOpenChange={setOpen}>
+      <Drawer open={open} onOpenChange={handleOpenChange}>
         <DrawerTrigger asChild>{trigger}</DrawerTrigger>
         <DrawerContent>
           <div className="flex max-h-[70dvh] flex-col overflow-hidden">
@@ -225,7 +209,7 @@ export function TrainingRunPicker({
               ) : (
                 <button
                   type="button"
-                  onClick={() => setMobileStep('training')}
+                  onClick={() => { setMobileStep('training'); }}
                   className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
                 >
                   <ChevronLeft className="h-4 w-4 shrink-0" />
@@ -235,7 +219,7 @@ export function TrainingRunPicker({
             </div>
             {/* Scrollable list */}
             <div className="flex flex-col overflow-y-auto pb-8">
-              {mobileStep === 'training' ? trainingList : runList}
+              {mobileStep === 'training' ? trainingList : renderRunList()}
             </div>
           </div>
         </DrawerContent>
@@ -244,7 +228,7 @@ export function TrainingRunPicker({
   }
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
       <PopoverContent align="end" sideOffset={8} className="w-auto p-0 overflow-hidden">
         <div className="flex divide-x divide-border">
@@ -260,14 +244,10 @@ export function TrainingRunPicker({
           {/* Right panel — runs */}
           <div className="flex flex-col w-64">
             <p className="px-4 pt-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground truncate">
-              {stagedTraining
-                ? stagedTraining.scheduleName.length > 22
-                  ? stagedTraining.scheduleName.slice(0, 22) + '…'
-                  : stagedTraining.scheduleName
-                : 'Run'}
+              {stagedTraining ? truncateLabel(stagedTraining.scheduleName, 22) : 'Run'}
             </p>
             <div className="flex flex-col pb-2 max-h-72 overflow-y-auto">
-              {runList}
+              {renderRunList()}
             </div>
           </div>
         </div>

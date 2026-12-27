@@ -1,8 +1,8 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { ClockArrowUp, ClockArrowDown } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../components/ui/tooltip'
 
-type TimerCardProps = {
+interface TimerCardProps {
   timerText: string
   elapsedTenths: number
   targetMinSolveTenths: number | null

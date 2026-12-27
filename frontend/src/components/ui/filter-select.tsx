@@ -1,7 +1,7 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './select'
 
-type FilterSelectOption = { value: string; label: string }
+interface FilterSelectOption { value: string; label: string }
 
 export function FilterSelect({
   value,
@@ -21,7 +21,7 @@ export function FilterSelect({
   return (
     <Select
       value={value === '' ? '__all__' : value}
-      onValueChange={(v) => onValueChange(v === '__all__' ? '' : v)}
+      onValueChange={(v) => { onValueChange(v === '__all__' ? '' : v); }}
     >
       <SelectTrigger size={size} className={className}>
         <SelectValue />

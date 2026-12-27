@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "@lichess-org/chessground/assets/chessground.base.css";
 @config "../tailwind.config.js";
 
 @font-face {

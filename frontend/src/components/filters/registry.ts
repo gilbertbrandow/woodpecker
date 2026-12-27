@@ -8,8 +8,7 @@ import { dateHandler } from './date'
 import { rangeHandler } from './range'
 import { durationHandler } from './duration'
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const FILTER_HANDLERS: Record<FilterSpec['type'], FilterHandler<any, any>> = {
+const FILTER_HANDLERS: Record<FilterSpec['type'], FilterHandler> = {
   search: searchHandler,
   multi: multiHandler,
   custom: customHandler,
@@ -20,7 +19,6 @@ const FILTER_HANDLERS: Record<FilterSpec['type'], FilterHandler<any, any>> = {
   duration: durationHandler,
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function getHandler(spec: FilterSpec): FilterHandler<any, any> {
+export function getHandler(spec: FilterSpec): FilterHandler {
   return FILTER_HANDLERS[spec.type]
 }

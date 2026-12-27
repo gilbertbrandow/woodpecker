@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest'
-import type { SessionAttemptHistoryItem, SessionAttemptStatus } from '../../../context/solveSession'
+import type { SessionAttemptHistoryItem } from '../../../context/solveSession'
 
-type SolveSessionState = { attemptHistory: SessionAttemptHistoryItem[] }
+interface SolveSessionState { attemptHistory: SessionAttemptHistoryItem[] }
 
-type RegisterAttemptStartInput = {
+interface RegisterAttemptStartInput {
   attemptId: number
   runTrainingItemId: number
   puzzlePosition: number
@@ -26,7 +26,7 @@ function solveSessionReducer(state: SolveSessionState, action: SolveSessionActio
             attemptId: action.payload.attemptId,
             runTrainingItemId: action.payload.runTrainingItemId,
             puzzlePosition: action.payload.puzzlePosition,
-            status: 'ongoing' as SessionAttemptStatus,
+            status: 'ongoing',
             startedAt: Date.now(),
           },
         ],

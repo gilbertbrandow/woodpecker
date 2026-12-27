@@ -72,8 +72,8 @@ describe('computePgnLayout — subvariation placement', () => {
     const entries = layout.rows[0].svAfterBlack
     expect(entries).toHaveLength(1)
     expect(layout.rows[0].svAfterWhite).toBeUndefined()
-    expect(entries![0].moves[0].san).toBe('d6')
-    expect(entries![0].si).toBe(0)
+    expect(entries?.[0].moves[0].san).toBe('d6')
+    expect(entries?.[0].si).toBe(0)
   })
 
   it('White wrong move (player is White) branches at White cell → svAfterWhite', () => {
@@ -86,7 +86,7 @@ describe('computePgnLayout — subvariation placement', () => {
     const entries = layout.rows[1].svAfterWhite  // row 1 holds the White move at move 6
     expect(entries).toHaveLength(1)
     expect(layout.rows[1].svAfterBlack).toBeUndefined()
-    expect(entries![0].moves[0].san).toBe('c3')
+    expect(entries?.[0].moves[0].san).toBe('c3')
   })
 
   it('multiple wrong moves at the same position are grouped in the same entry list', () => {
@@ -99,8 +99,8 @@ describe('computePgnLayout — subvariation placement', () => {
     })
     const entries = layout.rows[0].svAfterBlack
     expect(entries).toHaveLength(2)
-    expect(entries![0].si).toBe(0)
-    expect(entries![1].si).toBe(1)
+    expect(entries?.[0].si).toBe(0)
+    expect(entries?.[1].si).toBe(1)
   })
 
   it('wrong move at a later position is placed at the correct row', () => {
@@ -117,6 +117,6 @@ describe('computePgnLayout — subvariation placement', () => {
     // Qd7 branches at move 2, Black cell → row 1 (which holds move 2)
     const entries = layout.rows[1].svAfterBlack
     expect(entries).toHaveLength(1)
-    expect(entries![0].moves[0].san).toBe('Qd7')
+    expect(entries?.[0].moves[0].san).toBe('Qd7')
   })
 })

@@ -1,15 +1,15 @@
-import * as React from 'react'
-import { useRef, useMemo } from 'react'
+import type * as React from 'react'
+import { useMemo } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { Activity, CheckCircle2, XCircle } from 'lucide-react'
 import { ServerDataTable, serverCol, serverActionCol, type ServerColumn, type FiltersOf } from '../ServerDataTable'
-import { observeFetch } from '../../lib/tableContract'
 import { api, type LeaderboardRun } from '../../lib/api'
 import { DATA_ICONS, CONCEPT_ICONS } from '../../lib/icons'
 import { UserAvatar } from '../UserAvatar'
 import { StatusBadge, runStatusToStatusValue } from '../StatusBadge'
 import { formatDate, formatNumber, formatSolveTimeMs } from '../../lib/utils'
 import { PositionBadge, getGlobalPosition } from './PositionBadge'
+import { formatDelta } from './formatDelta'
 
 const PAGE_SIZE = 20
 
@@ -52,21 +52,6 @@ const RUN_RESOLVED_FILTER = {
   icon: DATA_ICONS.attempts,
 }
 
-function formatDelta(delta: number | null): React.ReactElement {
-  if (delta === null) return <span className="text-muted-foreground">—</span>
-  const sign = delta > 0 ? '+' : ''
-  const color =
-    delta > 0
-      ? 'text-green-600 dark:text-green-400'
-      : delta < 0
-        ? 'text-red-600 dark:text-red-400'
-        : 'text-muted-foreground'
-  return (
-    <span className={`tabular-nums text-xs ${color}`}>
-      {sign}{delta.toFixed(1)}%
-    </span>
-  )
-}
 
 const FILTERS: FiltersOf<ReturnType<typeof api.leaderboard.listRuns>> = [
   { type: 'search' as const, key: 'q' as const },
@@ -76,14 +61,13 @@ const FILTERS: FiltersOf<ReturnType<typeof api.leaderboard.listRuns>> = [
   RUN_RESOLVED_FILTER,
 ]
 
-type Props = {
+interface Props {
   scheduleId: number
   currentUserId?: number
 }
 
 export function ScheduleRunLeaderboard({ scheduleId, currentUserId }: Props): React.ReactElement {
   const navigate = useNavigate()
-  const pageRef = useRef({ page: 1, pageSize: PAGE_SIZE })
 
   const columns = useMemo<ServerColumn<LeaderboardRun>[]>(
     () => [
@@ -92,8 +76,7 @@ export function ScheduleRunLeaderboard({ scheduleId, currentUserId }: Props): Re
         header: '',
         meta: { className: 'w-12' },
         cell: ({ row, table }) => {
-          const { page, pageSize } = pageRef.current
-          return <PositionBadge position={(page - 1) * pageSize + getGlobalPosition(row, table)} />
+          return <PositionBadge position={getGlobalPosition(row, table)} />
         },
       }),
       serverCol({
@@ -217,14 +200,12 @@ export function ScheduleRunLeaderboard({ scheduleId, currentUserId }: Props): Re
         ),
       }),
     ],
-    [currentUserId], // eslint-disable-line react-hooks/exhaustive-deps
+    [currentUserId],  
   )
 
   const source = useMemo(
     () =>
-      observeFetch(api.leaderboard.listRuns({ scheduleId }), (params) => {
-        pageRef.current = { page: params.page, pageSize: params.pageSize }
-      }),
+      api.leaderboard.listRuns({ scheduleId }),
     [scheduleId],
   )
 

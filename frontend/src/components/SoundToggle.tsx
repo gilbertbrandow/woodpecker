@@ -14,7 +14,7 @@ export function SoundToggle() {
     updateUser({ ...prev, soundEnabled: next })
     void api.settings.update({ soundEnabled: next })
       .then(updateUser)
-      .catch(() => updateUser(prev))
+      .catch(() => { updateUser(prev); })
   }
 
   return (

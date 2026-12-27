@@ -1,5 +1,5 @@
-import * as React from 'react'
-import { useState, useEffect } from 'react'
+import type * as React from 'react'
+import { useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { Loader2, Search, UserCheck } from 'lucide-react'
 import { PageWrapper } from '../components/PageWrapper'
@@ -9,53 +9,38 @@ import { Popover, PopoverAnchor, PopoverContent } from '../components/ui/popover
 import { api } from '../lib/api'
 import { useDebounce } from '../hooks/useDebounce'
 import { toast } from '../lib/toast'
+import { useQueryResults } from '../hooks/useQueryResults'
 
-type Suggestion = { id: string; name: string }
+interface Suggestion { id: string; name: string }
+
+const searchPlayers = (query: string): Promise<Suggestion[]> =>
+  api.admin.lichessPlayerSearch(query).then(({ result }) => result)
 
 export function AdminWhitelistNewPage(): React.ReactElement {
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
-  const [suggestions, setSuggestions] = useState<Suggestion[]>([])
-  const [searching, setSearching] = useState(false)
   const [selected, setSelected] = useState<Suggestion | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [open, setOpen] = useState(false)
 
   const debouncedQuery = useDebounce(query, 250)
 
-  useEffect(() => {
-    if (selected) return
-    if (debouncedQuery.length < 2) {
-      setSuggestions([])
-      setOpen(false)
-      return
-    }
-    let cancelled = false
-    setSearching(true)
-    api.admin.lichessPlayerSearch(debouncedQuery)
-      .then(({ result }) => {
-        if (cancelled) return
-        setSuggestions(result)
-        setOpen(result.length > 0)
-      })
-      .catch(() => {})
-      .finally(() => { if (!cancelled) setSearching(false) })
-    return () => { cancelled = true }
-  }, [debouncedQuery, selected])
+  const { results: suggestions, searching } = useQueryResults(selected ? '' : debouncedQuery, searchPlayers)
+  const popoverOpen = open && suggestions.length > 0
 
   const handleSelect = (suggestion: Suggestion): void => {
     setSelected(suggestion)
     setQuery(suggestion.name)
     setOpen(false)
-    setSuggestions([])
   }
 
   const handleQueryChange = (value: string): void => {
     setQuery(value)
+    setOpen(true)
     if (selected) setSelected(null)
   }
 
-  const handleSubmit = async (e: React.FormEvent): Promise<void> => {
+  const handleSubmit = async (e: React.SubmitEvent<HTMLFormElement>): Promise<void> => {
     e.preventDefault()
     const username = selected?.id ?? query.trim()
     if (!username) return
@@ -80,7 +65,7 @@ export function AdminWhitelistNewPage(): React.ReactElement {
           <label htmlFor="username-search" className="text-sm font-medium">
             Lichess username
           </label>
-          <Popover open={open} onOpenChange={setOpen}>
+          <Popover open={popoverOpen} onOpenChange={setOpen}>
             <PopoverAnchor asChild>
               <div className="relative">
                 <div className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">
@@ -91,22 +76,22 @@ export function AdminWhitelistNewPage(): React.ReactElement {
                 </div>
                 <Input
                   id="username-search"
+                  // eslint-disable-next-line jsx-a11y-x/no-autofocus -- the field is the page's single task, so focus on arrival is intended
                   autoFocus
                   autoComplete="off"
                   placeholder="Search Lichess username…"
                   value={query}
-                  onChange={(e) => handleQueryChange(e.target.value)}
+                  onChange={(e) => { handleQueryChange(e.target.value); }}
                   onFocus={() => { if (suggestions.length > 0) setOpen(true) }}
-                  onBlur={() => setTimeout(() => setOpen(false), 150)}
+                  onBlur={() => setTimeout(() => { setOpen(false); }, 150)}
                   className="pl-8"
                   disabled={submitting}
                 />
               </div>
             </PopoverAnchor>
             <PopoverContent
-              className="p-0"
-              style={{ width: 'var(--radix-popover-trigger-width)' }}
-              onOpenAutoFocus={(e) => e.preventDefault()}
+              className="w-[var(--radix-popover-trigger-width)] p-0"
+              onOpenAutoFocus={(e) => { e.preventDefault(); }}
             >
               <ul className="py-1">
                 {suggestions.map((s) => (
@@ -114,7 +99,7 @@ export function AdminWhitelistNewPage(): React.ReactElement {
                     <button
                       type="button"
                       className="flex w-full items-center gap-2 px-3 py-2 text-sm hover:bg-accent"
-                      onMouseDown={() => handleSelect(s)}
+                      onMouseDown={() => { handleSelect(s); }}
                     >
                       {s.name}
                       {s.name.toLowerCase() !== s.id && (

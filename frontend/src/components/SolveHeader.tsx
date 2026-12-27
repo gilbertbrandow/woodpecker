@@ -1,4 +1,4 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { AppLogo } from './AppLogo'
 import { ThemeToggle } from './ThemeToggle'
 import { SoundToggle } from './SoundToggle'

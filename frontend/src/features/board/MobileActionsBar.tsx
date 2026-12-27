@@ -1,5 +1,5 @@
-import * as React from 'react'
-import { Clock, CheckCircle2, XCircle, RotateCcw, ExternalLink, SkipForward, ClockArrowUp, ClockArrowDown, Lightbulb, Eye } from 'lucide-react'
+import type * as React from 'react'
+import { CheckCircle2, XCircle, RotateCcw, ExternalLink, SkipForward, Lightbulb, Eye } from 'lucide-react'
 import { Button, buttonVariants } from '../../components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../components/ui/tooltip'
 import { cn } from '../../lib/utils'
@@ -7,8 +7,9 @@ import { MoveStatusCard } from './MoveStatusCard'
 import type { Orientation } from './boardPage.helpers'
 import type { MoveFeedbackResult } from './boardPage.helpers'
 import type { OverviewAttemptView } from '../../lib/api'
+import { TIME_TARGET_BADGES } from './timeTargetBadges'
 
-type FocusModeProps = {
+interface FocusModeProps {
   mode: 'focus'
   timerText: string
   lastMoveResult: MoveFeedbackResult | null
@@ -17,7 +18,7 @@ type FocusModeProps = {
   darkKingPieceUrl: string
 }
 
-type FailedModeProps = {
+interface FailedModeProps {
   mode: 'failed'
   timerText: string
   timeTargetState: 'fast' | 'in_window' | 'missed' | null
@@ -30,7 +31,7 @@ type FailedModeProps = {
   darkKingPieceUrl: string
 }
 
-type OverviewModeProps = {
+interface OverviewModeProps {
   mode: 'overview'
   timerText: string
   timeTargetState: 'fast' | 'in_window' | 'missed' | null
@@ -54,7 +55,7 @@ export function MobileActionsBar(props: MobileActionsBarProps): React.ReactEleme
           turnToMove={props.turnToMove}
           kingPieceUrl={props.kingPieceUrl}
           darkKingPieceUrl={props.darkKingPieceUrl}
-          compact={true}
+          compact
         />
       </div>
     )
@@ -62,22 +63,15 @@ export function MobileActionsBar(props: MobileActionsBarProps): React.ReactEleme
 
   if (props.mode === 'failed') {
     const { timerText, timeTargetState, inputBlocked, onHint, onSolution, lastMoveResult, turnToMove, kingPieceUrl, darkKingPieceUrl } = props
-    const timeClasses =
-      timeTargetState === 'fast'
-        ? 'border-stone-400/30 bg-stone-500/10 text-stone-600 dark:text-stone-400'
-        : timeTargetState === 'in_window'
-          ? 'border-green-600/20 bg-green-500/15 text-green-700 dark:text-green-400'
-          : 'border-amber-600/30 bg-amber-500/10 text-amber-700 dark:text-amber-400'
-    const timeLabel = timeTargetState === 'fast' ? 'Hasty' : timeTargetState === 'in_window' ? 'Time' : 'Too slow'
-    const TimeIcon = timeTargetState === 'fast' ? ClockArrowUp : timeTargetState === 'missed' ? ClockArrowDown : Clock
+    const timeBadge = timeTargetState === null ? null : TIME_TARGET_BADGES[timeTargetState]
     return (
       <div className="mt-3 flex flex-col gap-3">
         <div className="flex items-center gap-2">
           <span className="tabular-nums text-sm font-medium">{timerText}</span>
-          {timeTargetState !== null && (
-            <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${timeClasses}`}>
-              <TimeIcon className="h-3 w-3" />
-              {timeLabel}
+          {timeBadge !== null && (
+            <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${timeBadge.classes}`}>
+              <timeBadge.Icon className="h-3 w-3" />
+              {timeBadge.label}
             </span>
           )}
           <span className="inline-flex items-center gap-1 rounded-full border border-red-600/20 bg-red-500/15 px-2 py-0.5 text-xs font-medium text-red-700 dark:text-red-400">
@@ -100,7 +94,7 @@ export function MobileActionsBar(props: MobileActionsBarProps): React.ReactEleme
           turnToMove={turnToMove}
           kingPieceUrl={kingPieceUrl}
           darkKingPieceUrl={darkKingPieceUrl}
-          compact={true}
+          compact
         />
       </div>
     )
@@ -109,33 +103,20 @@ export function MobileActionsBar(props: MobileActionsBarProps): React.ReactEleme
   // overview mode
   const { timerText, timeTargetState, displayedAttempt, analyzeUrl, nextDisabledReason, isLoadingNextPuzzle, onRetake, onNextPuzzle } = props
   const isSolved = displayedAttempt?.status === 'solved'
-  const timeClasses =
-    timeTargetState === 'fast'
-      ? 'border-stone-400/30 bg-stone-500/10 text-stone-600 dark:text-stone-400'
-      : timeTargetState === 'in_window'
-        ? 'border-green-600/20 bg-green-500/15 text-green-700 dark:text-green-400'
-        : 'border-amber-600/30 bg-amber-500/10 text-amber-700 dark:text-amber-400'
-  const timeLabel = timeTargetState === 'fast' ? 'Hasty' : timeTargetState === 'in_window' ? 'Time' : 'Too slow'
-  const TimeIcon = timeTargetState === 'fast' ? ClockArrowUp : timeTargetState === 'missed' ? ClockArrowDown : Clock
-  const timeTooltip =
-    timeTargetState === 'fast'
-      ? 'Solved puzzle faster than target'
-      : timeTargetState === 'in_window'
-        ? 'Completed within target time'
-        : 'Solved puzzle slower than target'
+  const timeBadge = timeTargetState === null ? null : TIME_TARGET_BADGES[timeTargetState]
   return (
     <div className="mt-3 flex flex-col gap-2 pb-3">
       <div className="flex items-center gap-2">
         <span className="tabular-nums text-sm font-medium">{timerText}</span>
-        {timeTargetState !== null && (
+        {timeBadge !== null && (
           <Tooltip delayDuration={100}>
             <TooltipTrigger asChild>
-              <span className={`inline-flex cursor-default items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${timeClasses}`}>
-                <TimeIcon className="h-3 w-3" />
-                {timeLabel}
+              <span className={`inline-flex cursor-default items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${timeBadge.classes}`}>
+                <timeBadge.Icon className="h-3 w-3" />
+                {timeBadge.label}
               </span>
             </TooltipTrigger>
-            <TooltipContent>{timeTooltip}</TooltipContent>
+            <TooltipContent>{timeBadge.tooltip}</TooltipContent>
           </Tooltip>
         )}
         {displayedAttempt !== null && (

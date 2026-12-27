@@ -42,9 +42,15 @@ import {
 import { cn } from '../lib/utils'
 import { useTableUrlSync } from '../hooks/useTableUrlSync'
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip'
+import { rendersContent } from '../lib/reactNode'
 
 declare module '@tanstack/react-table' {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- declaration merging requires the library's type parameter list
+  interface TableMeta<TFeatures, TData> {
+    rowOffset?: number
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- declaration merging requires the library's type parameter list
   interface ColumnMeta<TFeatures, TData, TValue> {
     className?: string
     rankDesc?: boolean
@@ -54,13 +60,6 @@ declare module '@tanstack/react-table' {
   }
 }
 
-type ColMeta = {
-  className?: string
-  rankDesc?: boolean
-  icon?: React.ComponentType<{ className?: string }>
-  iconOnly?: boolean
-  defaultHidden?: boolean
-}
 
 export function col<T extends RowData>(
   def: ColumnDef<StockFeatures, T> & { meta: { icon: React.ComponentType<{ className?: string }> } },
@@ -88,13 +87,16 @@ function pageSizeOptions(current: number, custom?: number[]): number[] {
   return [...new Set([...base, current])].sort((a, b) => a - b)
 }
 
-export type ServerPagination = {
+export interface ServerPagination {
   totalRows: number
   page: number
   pageSize: number
   onPageChange: (page: number) => void
   onPageSizeChange?: (pageSize: number) => void
 }
+
+const NO_SORTING: SortingState = []
+const DEFAULT_EMPTY_MESSAGE = <span className="text-muted-foreground">No results.</span>
 
 function parseSortParam(sortParam: string | undefined): SortingState {
   if (!sortParam) return []
@@ -106,12 +108,19 @@ function parseSortParam(sortParam: string | undefined): SortingState {
   return [{ id: col, desc: dir === 'desc' }]
 }
 
-function encodeSortParam(sorting: SortingState): string | null {
-  if (!sorting[0]) return null
-  return `${sorting[0].id}:${sorting[0].desc ? 'desc' : 'asc'}`
+function SortIndicator({ sorted }: { sorted: false | 'asc' | 'desc' }): React.ReactElement {
+  if (sorted === 'asc') return <ArrowUp className="h-3 w-3" />
+  if (sorted === 'desc') return <ArrowDown className="h-3 w-3" />
+  return <ArrowUpDown className="h-3 w-3 opacity-40" />
 }
 
-type DataTableProps<T extends RowData> = {
+function encodeSortParam(sorting: SortingState): string | null {
+  const primary = sorting.at(0)
+  if (!primary) return null
+  return `${primary.id}:${primary.desc ? 'desc' : 'asc'}`
+}
+
+interface DataTableProps<T extends RowData> {
   columns: ColumnDef<StockFeatures, T>[]
   data: T[]
   globalFilterPlaceholder?: string
@@ -135,6 +144,7 @@ type DataTableProps<T extends RowData> = {
   footerRow?: React.ReactNode
   onFooterRowClick?: () => void
   filtersRight?: boolean
+  rowOffset?: number
 }
 
 export function DataTable<T extends RowData>({
@@ -147,10 +157,10 @@ export function DataTable<T extends RowData>({
   hideSearch = false,
   pageSize = 10,
   pageSizeOptions: pageSizeOptionsProp,
-  initialSorting = [],
+  initialSorting = NO_SORTING,
   onRowClick,
   getRowClassName,
-  emptyMessage = <span className="text-muted-foreground">No results.</span>,
+  emptyMessage = DEFAULT_EMPTY_MESSAGE,
   loading = false,
   serverPagination,
   serverSorting,
@@ -158,9 +168,18 @@ export function DataTable<T extends RowData>({
   footerRow,
   onFooterRowClick,
   filtersRight = false,
+  rowOffset = 0,
 }: DataTableProps<T>): React.ReactElement {
   const { getParam, getMultiParam, setParams } = useTableUrlSync(tableId)
-  const theadRef = React.useRef<HTMLTableSectionElement>(null)
+  const [theadHeight, setTheadHeight] = useState(0)
+  const measureThead = React.useCallback((el: HTMLTableSectionElement | null) => {
+    if (!el) return undefined
+    const update = (): void => { setTheadHeight(el.offsetHeight) }
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(el)
+    return () => { observer.disconnect() }
+  }, [])
 
   const [internalSorting, setInternalSorting] = useState<SortingState>(() => {
     if (serverSorting) return initialSorting
@@ -177,7 +196,7 @@ export function DataTable<T extends RowData>({
     const init: ColumnVisibilityState = {}
     // meta.defaultHidden columns start hidden unless URL overrides them visible
     for (const col of columns) {
-      if (col.id && (col.meta as ColMeta | undefined)?.defaultHidden) {
+      if (col.id && (col.meta)?.defaultHidden) {
         init[col.id] = false
       }
     }
@@ -219,20 +238,25 @@ export function DataTable<T extends RowData>({
     globalFilterFn: filterFn_includesString,
     manualSorting: !!serverSorting,
     manualPagination: !!serverPagination,
+    meta: { rowOffset },
     initialState: {
       pagination: { pageIndex: serverPagination ? 0 : urlPageIndex, pageSize },
       sorting: initialSorting,
     },
   })
 
-  useEffect(() => {
-    const hidden = Object.entries(columnVisibility)
-      .filter(([, v]) => v === false)
+  const syncHiddenParam = React.useEffectEvent((visibility: ColumnVisibilityState): void => {
+    const hidden = Object.entries(visibility)
+      .filter(([, v]) => !v)
       .map(([id]) => id)
     setParams({ hidden: hidden.length > 0 ? hidden : null })
-  }, [columnVisibility]) // eslint-disable-line react-hooks/exhaustive-deps
+  })
 
-  const { pageIndex } = table.store.state.pagination
+  useEffect(() => {
+    syncHiddenParam(columnVisibility)
+  }, [columnVisibility])
+
+  const { pageIndex } = table.state.pagination
   const totalFiltered = table.getFilteredRowModel().rows.length
   const pageRows = table.getRowModel().rows
   const start = totalFiltered === 0 ? 0 : pageIndex * pageSize + 1
@@ -240,7 +264,7 @@ export function DataTable<T extends RowData>({
 
   return (
     <div className="flex flex-col gap-3">
-      {(!hideSearch || searchSlot || filtersSlot) && (
+      {(!hideSearch || rendersContent(searchSlot) || rendersContent(filtersSlot)) && (
         <div className="flex items-center gap-2">
           {!hideSearch && (
             <div className="relative shrink-0">
@@ -264,14 +288,14 @@ export function DataTable<T extends RowData>({
           {(() => {
             const hideableCols = table.getAllColumns().filter((c) => {
               if (!c.getCanHide()) return false
-              return !!(c.columnDef.meta as ColMeta | undefined)?.icon
+              return !!(c.columnDef.meta)?.icon
             })
             if (hideableCols.length === 0) return null
             return (
               <div className="ml-auto flex items-center gap-2">
                 {hideableCols.length > 0 && (() => {
                   const deviatingCount = hideableCols.filter((c) => {
-                    const defaultHidden = !!(c.columnDef.meta as ColMeta | undefined)?.defaultHidden
+                    const defaultHidden = !!(c.columnDef.meta)?.defaultHidden
                     return c.getIsVisible() === defaultHidden
                   }).length
                   return (
@@ -307,15 +331,15 @@ export function DataTable<T extends RowData>({
                         const label = typeof header === 'string' && header.trim()
                           ? header
                           : col.id.charAt(0).toUpperCase() + col.id.slice(1)
-                        const colMeta = col.columnDef.meta as ColMeta | undefined
+                        const colMeta = col.columnDef.meta
                         const ColIcon = colMeta?.icon
                         const isDefaultHidden = !!colMeta?.defaultHidden
                         return (
                           <DropdownMenuCheckboxItem
                             key={col.id}
                             checked={col.getIsVisible()}
-                            onCheckedChange={(val) => col.toggleVisibility(!!val)}
-                            onSelect={(e) => e.preventDefault()}
+                            onCheckedChange={(val) => { col.toggleVisibility(val); }}
+                            onSelect={(e) => { e.preventDefault(); }}
                             className="text-xs"
                           >
                             {ColIcon && <ColIcon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
@@ -336,7 +360,7 @@ export function DataTable<T extends RowData>({
                         onClick={() => {
                           const defaultState: ColumnVisibilityState = {}
                           for (const c of hideableCols) {
-                            if ((c.columnDef.meta as ColMeta | undefined)?.defaultHidden) {
+                            if ((c.columnDef.meta)?.defaultHidden) {
                               defaultState[c.id] = false
                             }
                           }
@@ -365,50 +389,46 @@ export function DataTable<T extends RowData>({
       ) : null}
       <div className={table.getVisibleLeafColumns().length === 0 ? 'hidden' : 'relative overflow-x-auto rounded-md border'}>
         <Table className="min-w-max">
-          <TableHeader ref={theadRef}>
+          <TableHeader ref={measureThead}>
             {table.getHeaderGroups().map((hg) => (
               <TableRow key={hg.id}>
                 {hg.headers.map((h) => {
                   const canSort = h.column.getCanSort()
                   const sorted = h.column.getIsSorted()
-                  const colMeta = h.column.columnDef.meta as ColMeta | undefined
+                  const colMeta = h.column.columnDef.meta
                   const HeaderIcon = colMeta?.icon
                   const renderedHeader = flexRender(h.column.columnDef.header, h.getContext())
-                  const headerNode = HeaderIcon ? (
-                    colMeta?.iconOnly ? (
+                  let headerNode: React.ReactNode = renderedHeader
+                  if (HeaderIcon && colMeta.iconOnly) {
+                    headerNode = (
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <span className="inline-flex"><HeaderIcon className="h-3.5 w-3.5" /></span>
                         </TooltipTrigger>
                         <TooltipContent>{renderedHeader}</TooltipContent>
                       </Tooltip>
-                    ) : (
+                    )
+                  } else if (HeaderIcon) {
+                    headerNode = (
                       <span className="inline-flex items-center gap-1.5">
                         <HeaderIcon className="h-3.5 w-3.5" />
                         {renderedHeader}
                       </span>
                     )
-                  ) : renderedHeader
+                  }
                   return (
                     <TableHead key={h.id} className={cn('whitespace-nowrap', colMeta?.className)}>
-                      {h.isPlaceholder ? null : canSort ? (
+                      {!h.isPlaceholder && canSort && (
                         <button
                           type="button"
                           onClick={h.column.getToggleSortingHandler()}
                           className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
                         >
                           {headerNode}
-                          {sorted === 'asc' ? (
-                            <ArrowUp className="h-3 w-3" />
-                          ) : sorted === 'desc' ? (
-                            <ArrowDown className="h-3 w-3" />
-                          ) : (
-                            <ArrowUpDown className="h-3 w-3 opacity-40" />
-                          )}
+                          <SortIndicator sorted={sorted} />
                         </button>
-                      ) : (
-                        headerNode
                       )}
+                      {!h.isPlaceholder && !canSort && headerNode}
                     </TableHead>
                   )
                 })}
@@ -425,7 +445,7 @@ export function DataTable<T extends RowData>({
                 </TableCell>
               </TableRow>
             )}
-            {!loading && pageRows.length === 0 && !footerRow && (
+            {!loading && pageRows.length === 0 && !rendersContent(footerRow) && (
               <TableRow>
                 <TableCell
                   colSpan={columns.length}
@@ -442,16 +462,16 @@ export function DataTable<T extends RowData>({
                   onRowClick ? 'cursor-pointer' : '',
                   getRowClassName ? getRowClassName(row.original) : '',
                 ].filter(Boolean).join(' ') || undefined}
-                onClick={onRowClick ? () => onRowClick(row.original) : undefined}
+                onClick={onRowClick ? () => { onRowClick(row.original); } : undefined}
               >
                 {row.getVisibleCells().map((cell) => (
-                  <TableCell key={cell.id} className={cn('whitespace-nowrap', (cell.column.columnDef.meta as ColMeta | undefined)?.className)}>
+                  <TableCell key={cell.id} className={cn('whitespace-nowrap', (cell.column.columnDef.meta)?.className)}>
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}
                   </TableCell>
                 ))}
               </TableRow>
             ))}
-            {!loading && footerRow && (
+            {!loading && rendersContent(footerRow) && (
               <TableRow
                 className={onFooterRowClick ? 'cursor-pointer' : 'hover:bg-transparent'}
                 onClick={onFooterRowClick}
@@ -471,7 +491,8 @@ export function DataTable<T extends RowData>({
         {loading && pageRows.length > 0 && (
           <div
             className="absolute inset-x-0 bottom-0 flex items-center rounded-b-md backdrop-blur-[2px] bg-background/40"
-            style={{ top: theadRef.current?.offsetHeight ?? 0 }}
+            // eslint-disable-next-line woodpecker/no-style-prop -- offset equals the measured header height, known only at runtime
+            style={{ top: theadHeight }}
           >
             <div className="sticky left-1/2 -translate-x-1/2">
               <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
@@ -508,7 +529,7 @@ export function DataTable<T extends RowData>({
           <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={() => serverPagination.onPageChange(serverPagination.page - 1)}
+              onClick={() => { serverPagination.onPageChange(serverPagination.page - 1); }}
               disabled={serverPagination.page <= 1 || loading}
               className="flex items-center gap-0.5 transition-colors hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
             >
@@ -520,7 +541,7 @@ export function DataTable<T extends RowData>({
             </span>
             <button
               type="button"
-              onClick={() => serverPagination.onPageChange(serverPagination.page + 1)}
+              onClick={() => { serverPagination.onPageChange(serverPagination.page + 1); }}
               disabled={serverPagination.page * serverPagination.pageSize >= serverPagination.totalRows || loading}
               className="flex items-center gap-0.5 transition-colors hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
             >
@@ -533,7 +554,7 @@ export function DataTable<T extends RowData>({
         <div className="flex items-center justify-between text-xs text-muted-foreground">
           <div className="flex items-center gap-1.5">
             <Select
-              value={String(table.store.state.pagination.pageSize)}
+              value={String(table.state.pagination.pageSize)}
               onValueChange={(v) => {
                 table.setPageSize(Number(v))
                 table.setPageIndex(0)
@@ -544,7 +565,7 @@ export function DataTable<T extends RowData>({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {pageSizeOptions(table.store.state.pagination.pageSize, pageSizeOptionsProp).map((s) => (
+                {pageSizeOptions(table.state.pagination.pageSize, pageSizeOptionsProp).map((s) => (
                   <SelectItem key={s} value={String(s)} className="text-xs">{s}</SelectItem>
                 ))}
               </SelectContent>
@@ -570,7 +591,7 @@ export function DataTable<T extends RowData>({
               Prev
             </button>
             <span className="tabular-nums">
-              {pageIndex + 1} / {table.getPageCount() || 1}
+              {pageIndex + 1} / {Math.max(table.getPageCount(), 1)}
             </span>
             <button
               type="button"

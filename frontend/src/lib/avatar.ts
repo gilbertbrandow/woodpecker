@@ -27,6 +27,17 @@ export const AVATAR_COLOR_VALUES: Record<AvatarColor, string> = {
   rust:    '#b05a3a',
 }
 
+export const AVATAR_COLOR_BG_CLASSES: Record<AvatarColor, string> = {
+  navy:    'bg-[#4d7fa0]',
+  sky:     'bg-[#6b9fc2]',
+  forest:  'bg-[#3d7a52]',
+  sage:    'bg-[#618c6e]',
+  amber:   'bg-[#c49c38]',
+  straw:   'bg-[#b5a84a]',
+  crimson: 'bg-[#9c3d4a]',
+  rust:    'bg-[#b05a3a]',
+}
+
 export type AvatarValue =
   | { type: 'auto' }
   | { type: 'default'; piece: AvatarPiece; color: AvatarColor; style: AvatarStyle }

@@ -1,4 +1,4 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { useMemo } from 'react'
 import { ShieldCheck, User } from 'lucide-react'
 import { PageWrapper } from '../components/PageWrapper'

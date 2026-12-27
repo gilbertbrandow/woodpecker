@@ -20,8 +20,8 @@ function flushMicrotasks(): Promise<void> {
 // Web Audio API stub
 // ---------------------------------------------------------------------------
 
-type FakeSourceNode = { buffer: AudioBuffer | null; connect: ReturnType<typeof vi.fn>; start: ReturnType<typeof vi.fn> }
-type FakeAudioContext = {
+interface FakeSourceNode { buffer: AudioBuffer | null; connect: ReturnType<typeof vi.fn>; start: ReturnType<typeof vi.fn> }
+interface FakeAudioContext {
   state: AudioContext['state']
   destination: object
   createBufferSource: ReturnType<typeof vi.fn>
@@ -48,15 +48,14 @@ describe('useBoardSounds pending-queue behaviour', () => {
       'fetch',
       vi.fn((url: string) =>
         new Promise<Response>((resolve) => {
-          fetchResolvers.set(url, () =>
-            resolve({ arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)) } as unknown as Response),
+          fetchResolvers.set(url, () => { resolve({ arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)) } as unknown as Response); },
           )
         }),
       ),
     )
 
     mockCtx = {
-      state: 'running' as AudioContext['state'],
+      state: 'running',
       destination: {},
       createBufferSource: vi.fn(
         (): FakeSourceNode => ({ buffer: null, connect: vi.fn(), start: vi.fn() }),
@@ -227,7 +226,7 @@ describe('useBoardSounds pending-queue behaviour', () => {
     expect(mockCtx.createBufferSource).toHaveBeenCalledTimes(2)
   })
 
-  it('loads each theme once', async () => {
+  it('loads each theme once', () => {
     renderHook(() => useBoardSounds(true, 'standard'))
     renderHook(() => useBoardSounds(true, 'piano'))
 

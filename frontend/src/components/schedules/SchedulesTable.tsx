@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useState, useRef } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useServerTable } from "../../hooks/useServerTable";
 import { useNavigate, Link } from "@tanstack/react-router";
 import { Loader2, Trash2, PencilLine, Lock, Activity } from "lucide-react";
@@ -34,14 +34,14 @@ const STATUS_OPTIONS = {
   locked: { label: "Locked", icon: <Lock className="h-3.5 w-3.5 text-violet-600" /> },
 }
 
-type SchedulesTableProps = {
+interface SchedulesTableProps {
   subsetId?: number;
   onCountChange?: (count: number) => void;
   tableId?: string;
   // Picker mode: rows act as radio buttons instead of navigating.
   selectedId?: number | null;
   onSelect?: (item: ScheduleSummary | null) => void;
-};
+}
 
 export function SchedulesTable({
   subsetId,
@@ -59,12 +59,10 @@ export function SchedulesTable({
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const { refreshKey, refetch } = useServerTable();
 
-  const deletingIdRef = useRef(deletingId);
-  deletingIdRef.current = deletingId;
 
   const blockNavRef = useRef(false);
 
-  const handleDelete = async (item: ScheduleSummary): Promise<void> => {
+  const handleDelete = useCallback(async (item: ScheduleSummary): Promise<void> => {
     setDeletingId(item.id);
     blockNavRef.current = true;
     try {
@@ -75,9 +73,7 @@ export function SchedulesTable({
       setDeletingId(null);
       setTimeout(() => { blockNavRef.current = false; }, 300);
     }
-  };
-  const handleDeleteRef = useRef(handleDelete);
-  handleDeleteRef.current = handleDelete;
+  }, [refetch]);
 
   const columns = React.useMemo<ServerColumn<ScheduleSummary>[]>(() => {
     const cols: ServerColumn<ScheduleSummary>[] = []
@@ -133,7 +129,7 @@ export function SchedulesTable({
           params={{ subsetId: String(row.original.subsetId) }}
           className="text-sm text-muted-foreground hover:underline"
           title={row.original.subsetName}
-          onClick={(e) => e.stopPropagation()}
+          onClick={(e) => { e.stopPropagation(); }}
         >
           {row.original.subsetName}
         </Link>
@@ -196,12 +192,12 @@ export function SchedulesTable({
               <AlertDialogTrigger asChild>
                 <button
                   type="button"
-                  disabled={deletingIdRef.current !== null}
+                  disabled={deletingId !== null}
                   className="flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40"
                   aria-label="Delete schedule"
-                  onClick={(e) => e.stopPropagation()}
+                  onClick={(e) => { e.stopPropagation(); }}
                 >
-                  {deletingIdRef.current === row.original.id ? (
+                  {deletingId === row.original.id ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : (
                     <Trash2 className="h-3.5 w-3.5" />
@@ -218,7 +214,7 @@ export function SchedulesTable({
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                   <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction onClick={() => void handleDeleteRef.current(row.original)}>
+                  <AlertDialogAction onClick={() => void handleDelete(row.original)}>
                     Delete
                   </AlertDialogAction>
                 </AlertDialogFooter>
@@ -230,8 +226,8 @@ export function SchedulesTable({
     }
 
     return cols
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, selectedId, pickerMode]);
+     
+  }, [user, selectedId, pickerMode, deletingId, handleDelete]);
 
   const source = React.useMemo(() => api.schedules.list({ locked: pickerMode, subsetId }), [pickerMode, subsetId]);
 

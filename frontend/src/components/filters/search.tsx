@@ -22,13 +22,14 @@ export const searchHandler: FilterHandler<string, SearchFilterSpec> = {
     ) : (
       <span className="italic text-muted-foreground">…</span>
     ),
-  renderEditor: (value, onChange, _spec) => (
+  renderEditor: (value, onChange) => (
     <div className="p-2 w-52">
       <Input
+        // eslint-disable-next-line jsx-a11y-x/no-autofocus -- focus moves into the editor the user just opened
         autoFocus
         placeholder="Search…"
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => { onChange(e.target.value); }}
         className="h-7 text-xs"
       />
     </div>

@@ -1,4 +1,4 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { useEffect, useState } from 'react'
 import { api, type ScrapedPositionalSourceRunMetadata } from '../../lib/api'
 import { ScrapedPositionalDashboard } from './ScrapedPositionalDashboard'
@@ -12,8 +12,8 @@ export function ScrapedPositionalExplore(): React.ReactElement {
   useEffect(() => {
     api.sources.scrapedPositional
       .sourceRunMetadata()
-      .then((res) => setMetadata(res.metadata))
-      .catch(() => setMetadata(null))
+      .then((res) => { setMetadata(res.metadata); })
+      .catch(() => { setMetadata(null); })
   }, [])
 
   if (metadata === undefined) {
@@ -34,10 +34,7 @@ export function ScrapedPositionalExplore(): React.ReactElement {
   return (
     <div className="flex flex-col gap-6">
       <ScrapedPositionalDashboard metadata={metadata} />
-      <ScrapedPositionalItemsSection
-        difficulties={metadata.difficultyCounts}
-        themes={metadata.themes}
-      />
+      <ScrapedPositionalItemsSection difficulties={metadata.difficultyCounts} />
     </div>
   )
 }

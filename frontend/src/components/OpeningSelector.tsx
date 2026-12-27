@@ -1,4 +1,4 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { useState, useEffect } from 'react'
 import { BookOpen, X } from 'lucide-react'
 import { api, type Opening } from '../lib/api'
@@ -12,6 +12,9 @@ import {
   CommandGroup,
   CommandItem,
 } from './ui/command'
+import { ignoreHandledError } from '../lib/noop'
+import { useQueryResults } from '../hooks/useQueryResults'
+import { selectionSummary } from '../lib/selectionSummary'
 
 // ---------------------------------------------------------------------------
 // Exported content component — renders the Command palette without a trigger.
@@ -28,27 +31,14 @@ export function OpeningSelectorContent({
 }): React.ReactElement {
   const [query, setQuery] = useState('')
   const [suggestions, setSuggestions] = useState<Opening[]>([])
-  const [results, setResults] = useState<Opening[]>([])
-  const [searching, setSearching] = useState(false)
 
   useEffect(() => {
-    api.openings.search('').then((r) => setSuggestions(r.slice(0, SUGGESTION_COUNT))).catch(() => {})
+    api.openings.search('').then((r) => { setSuggestions(r.slice(0, SUGGESTION_COUNT)); }).catch(ignoreHandledError)
   }, [])
 
-  useEffect(() => {
-    if (query.length < 2) {
-      setResults([])
-      return
-    }
-    setSearching(true)
-    api.openings.search(query)
-      .then(setResults)
-      .catch(() => setResults([]))
-      .finally(() => setSearching(false))
-  }, [query])
+  const { results, searching, isSearching } = useQueryResults(query, api.openings.search)
 
   const selectedNames = new Set(value.map((o) => o.name))
-  const isSearching = query.length >= 2
   const visibleSuggestions = suggestions.filter((s) => !selectedNames.has(s.name))
   const filteredResults = results.filter((r) => !selectedNames.has(r.name))
 
@@ -74,7 +64,7 @@ export function OpeningSelectorContent({
               <span>{o.displayName ?? o.name}</span>
               <button
                 type="button"
-                onClick={() => onChange(value.filter((v) => v.name !== o.name))}
+                onClick={() => { onChange(value.filter((v) => v.name !== o.name)); }}
                 className="ml-1 rounded-full hover:text-foreground"
                 aria-label={`Remove ${o.displayName ?? o.name}`}
               >
@@ -85,11 +75,10 @@ export function OpeningSelectorContent({
         </div>
       )}
       <CommandList>
-        {!isSearching ? (
-          visibleSuggestions.length > 0 ? (
+        {!isSearching && visibleSuggestions.length > 0 && (
             <CommandGroup heading="Suggestions">
               {visibleSuggestions.map((o) => (
-                <CommandItem key={o.name} value={o.name} onSelect={() => toggle(o)}>
+                <CommandItem key={o.name} value={o.name} onSelect={() => { toggle(o); }}>
                   <BookOpen className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
                   <span className="flex-1">{o.displayName ?? o.name}</span>
                   {o.eco && (
@@ -98,17 +87,18 @@ export function OpeningSelectorContent({
                 </CommandItem>
               ))}
             </CommandGroup>
-          ) : (
-            <CommandEmpty>Type to search openings.</CommandEmpty>
-          )
-        ) : searching ? (
-          <CommandEmpty>Searching…</CommandEmpty>
-        ) : filteredResults.length === 0 ? (
+        )}
+        {!isSearching && visibleSuggestions.length === 0 && (
+          <CommandEmpty>Type to search openings.</CommandEmpty>
+        )}
+        {isSearching && searching && <CommandEmpty>Searching…</CommandEmpty>}
+        {isSearching && !searching && filteredResults.length === 0 && (
           <CommandEmpty>No openings found.</CommandEmpty>
-        ) : (
+        )}
+        {isSearching && !searching && filteredResults.length > 0 && (
           <CommandGroup heading="Results">
             {filteredResults.map((o) => (
-              <CommandItem key={o.name} value={o.name} onSelect={() => toggle(o)}>
+              <CommandItem key={o.name} value={o.name} onSelect={() => { toggle(o); }}>
                 <BookOpen className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
                 <span className="flex-1">{o.displayName ?? o.name}</span>
                 {o.eco && (
@@ -139,12 +129,7 @@ export function OpeningSelector({
 }): React.ReactElement {
   const [open, setOpen] = useState(false)
 
-  const label =
-    value.length === 0
-      ? null
-      : value.length === 1
-        ? (value[0].displayName ?? value[0].name)
-        : `${value.length} openings`
+  const label = selectionSummary(value, (o) => o.displayName ?? o.name, 'openings')
 
   return (
     <Popover open={open} onOpenChange={setOpen}>

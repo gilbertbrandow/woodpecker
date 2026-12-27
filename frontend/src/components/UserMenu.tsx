@@ -1,4 +1,4 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { toast } from '../lib/toast'
 import { useAuth } from '../context/auth'
@@ -41,7 +41,7 @@ export function UserMenu(): React.ReactElement | null {
         username={user.displayName}
         piece={avatarValue.type === 'default' ? avatarValue.piece : undefined}
         color={avatarValue.type === 'default' ? avatarValue.color : undefined}
-        style={avatarValue.type === 'default' ? avatarValue.style : undefined}
+        pieceStyle={avatarValue.type === 'default' ? avatarValue.style : undefined}
         className="h-8 w-8"
       />
     )

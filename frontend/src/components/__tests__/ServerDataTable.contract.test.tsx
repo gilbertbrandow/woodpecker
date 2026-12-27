@@ -4,14 +4,14 @@ import { TooltipProvider } from '@radix-ui/react-tooltip'
 import { ServerDataTable, serverCol, type FiltersOf, type ServerColumn } from '../ServerDataTable'
 import type { TableFetchParams, TablePage, TableSource } from '../../lib/tableContract'
 
-const urlTokens: Record<string, string[]> = {}
+const urlTokens = new Map<string, string[]>()
 const setParams = vi.fn()
 
 vi.mock('../../hooks/useTableUrlSync', () => ({
   useTableUrlSync: () => ({
-    getParam: (key: string) => urlTokens[key]?.[0] ?? null,
-    getMultiParam: (key: string) => urlTokens[key] ?? [],
-    setParams: (updates: Record<string, unknown>) => setParams(updates),
+    getParam: (key: string) => urlTokens.get(key)?.[0] ?? null,
+    getMultiParam: (key: string) => urlTokens.get(key) ?? [],
+    setParams: (updates: Record<string, unknown>) => { setParams(updates) },
   }),
 }))
 
@@ -32,7 +32,7 @@ const fixtureContract = {
   params: {},
 } as const
 
-type Row = { id: number; name: string; email: string }
+interface Row { id: number; name: string; email: string }
 type FixtureSource = TableSource<typeof fixtureContract, Row>
 
 const columns: ServerColumn<Row>[] = [
@@ -93,13 +93,17 @@ function renderTable(source: FixtureSource, initialFilterTokens?: { status?: str
 }
 
 async function firstFetch(fetch: ReturnType<typeof fixtureSource>['fetch']): Promise<TableFetchParams> {
-  await waitFor(() => expect(fetch).toHaveBeenCalled())
+  await waitFor(() => { expect(fetch).toHaveBeenCalled(); })
   return fetch.mock.calls[0][0]
+}
+
+function filterTokens(params: TableFetchParams, key: string): string[] {
+  return Object.hasOwn(params.filters, key) ? params.filters[key] : []
 }
 
 describe('ServerDataTable driven by a TableContract', () => {
   beforeEach(() => {
-    for (const key of Object.keys(urlTokens)) delete urlTokens[key]
+    urlTokens.clear()
     setParams.mockClear()
   })
 
@@ -110,14 +114,14 @@ describe('ServerDataTable driven by a TableContract', () => {
   })
 
   it('keeps a declared sort from the URL', async () => {
-    urlTokens.sort = ['name:asc']
+    urlTokens.set('sort', ['name:asc'])
     const { source, fetch } = fixtureSource()
     renderTable(source)
     expect((await firstFetch(fetch)).sort).toEqual({ key: 'name', dir: 'asc' })
   })
 
   it('drops an undeclared sort from the URL and falls back to the default', async () => {
-    urlTokens.sort = ['email:asc']
+    urlTokens.set('sort', ['email:asc'])
     const { source, fetch } = fixtureSource()
     renderTable(source)
     expect((await firstFetch(fetch)).sort).toEqual({ key: 'createdAt', dir: 'desc' })
@@ -125,21 +129,21 @@ describe('ServerDataTable driven by a TableContract', () => {
   })
 
   it('drops a filter whose operator the contract does not declare', async () => {
-    urlTokens.createdAt = ['between', '2026-01-01', '2026-02-01']
+    urlTokens.set('createdAt', ['between', '2026-01-01', '2026-02-01'])
     const { source, fetch } = fixtureSource()
     renderTable(source)
-    expect((await firstFetch(fetch)).filters.createdAt ?? []).toEqual([])
+    expect(filterTokens(await firstFetch(fetch), 'createdAt')).toEqual([])
   })
 
   it('drops a multi filter with a value the contract does not declare', async () => {
-    urlTokens.status = ['is', 'banned']
+    urlTokens.set('status', ['is', 'banned'])
     const { source, fetch } = fixtureSource()
     renderTable(source)
-    expect((await firstFetch(fetch)).filters.status ?? []).toEqual([])
+    expect(filterTokens(await firstFetch(fetch), 'status')).toEqual([])
   })
 
   it('keeps a declared multi filter from the URL', async () => {
-    urlTokens.status = ['is_not', 'pending']
+    urlTokens.set('status', ['is_not', 'pending'])
     const { source, fetch } = fixtureSource()
     renderTable(source)
     expect((await firstFetch(fetch)).filters.status).toEqual(['is_not', 'pending'])
@@ -154,7 +158,7 @@ describe('ServerDataTable driven by a TableContract', () => {
     ['createdAt', ['after', 'yesterday']],
     ['level', ['is', 'two']],
   ])('drops %s %j whose values the contract cannot parse', async (key, tokens) => {
-    urlTokens[key] = tokens
+    urlTokens.set(key, tokens)
     const { source, fetch } = fixtureSource()
     renderTable(source)
     expect((await firstFetch(fetch)).filters[key] ?? []).toEqual([])
@@ -166,7 +170,7 @@ describe('ServerDataTable driven by a TableContract', () => {
     ['createdAt', ['after', '2026-02-28']],
     ['level', ['is_not', '2']],
   ])('keeps %s %j whose values the contract accepts', async (key, tokens) => {
-    urlTokens[key] = tokens
+    urlTokens.set(key, tokens)
     const { source, fetch } = fixtureSource()
     renderTable(source)
     expect((await firstFetch(fetch)).filters[key]).toEqual(tokens)
@@ -179,7 +183,7 @@ describe('ServerDataTable driven by a TableContract', () => {
   })
 
   it('lets the URL value win over the seeded filter', async () => {
-    urlTokens.status = ['is', 'pending']
+    urlTokens.set('status', ['is', 'pending'])
     const { source, fetch } = fixtureSource()
     renderTable(source, { status: ['is_not', 'joined'] })
     expect((await firstFetch(fetch)).filters.status).toEqual(['is', 'pending'])

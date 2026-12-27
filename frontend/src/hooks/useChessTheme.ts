@@ -6,7 +6,7 @@ import {
   DEFAULT_PIECE_SET_ID,
 } from '../lib/themes'
 
-const PIECE_CLASS_MAP: Array<{ key: string; type: string; color: string }> = [
+const PIECE_CLASS_MAP: { key: string; type: string; color: string }[] = [
   { key: 'wK', type: 'king', color: 'white' },
   { key: 'wQ', type: 'queen', color: 'white' },
   { key: 'wR', type: 'rook', color: 'white' },

@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { BookOpen } from 'lucide-react'
-import { type Opening } from '../lib/api'
+import type { Opening } from '../lib/api'
 import { OpeningSelectorContent } from '../components/OpeningSelector'
 import type { EntityFilterSpec } from '../components/ServerDataTable'
 

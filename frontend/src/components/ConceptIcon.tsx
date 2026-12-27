@@ -1,4 +1,4 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip'
 import { CONCEPT_ICONS } from '../lib/icons'
 

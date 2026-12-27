@@ -1,10 +1,11 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { useState } from 'react'
 import { CalendarDays } from 'lucide-react'
 import { api, type SelectableSchedule } from '../lib/api'
 import { Popover, PopoverTrigger, PopoverContent } from './ui/popover'
 import { EntitySelectorContent } from './EntitySelectorContent'
 import { SelectorTrigger } from './SelectorTrigger'
+import { selectionSummary } from '../lib/selectionSummary'
 
 // ---------------------------------------------------------------------------
 // Exported content component — renders the Command palette without a trigger.
@@ -52,12 +53,7 @@ export function ScheduleSelector({
 }): React.ReactElement {
   const [open, setOpen] = useState(false)
 
-  const label =
-    value.length === 0
-      ? null
-      : value.length === 1
-        ? value[0].name
-        : `${value.length} schedules`
+  const label = selectionSummary(value, (s) => s.name, 'schedules')
 
   return (
     <Popover open={open} onOpenChange={setOpen}>

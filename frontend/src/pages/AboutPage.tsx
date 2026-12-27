@@ -1,5 +1,5 @@
 import { PageWrapper } from '../components/PageWrapper'
-import * as React from 'react'
+import type * as React from 'react'
 import { BookOpen, ExternalLink } from 'lucide-react'
 
 const BOOK_URL = 'https://www.amazon.se/-/en/Axel-Smith/dp/1784830542'
@@ -7,7 +7,7 @@ const AXEL_SMITH_URL = 'https://en.wikipedia.org/wiki/Axel_Smith_(chess_player)'
 const HANS_TIKKANEN_URL = 'https://sv.wikipedia.org/wiki/Hans_Tikkanen'
 const WOODPECKER_VIDEO_URL = 'https://www.youtube.com/embed/O1keZYdPgD0'
 
-type Founder = {
+interface Founder {
   name: string
   url: string
   peakElo: number
@@ -91,6 +91,7 @@ export function AboutPage(): React.ReactElement {
       <section className="flex flex-col gap-4">
         <h2 className="text-base font-semibold">Watch the method explained</h2>
         <div className="aspect-video w-full overflow-hidden rounded-md border border-border bg-muted">
+          {/* eslint-disable-next-line @eslint-react/dom-no-missing-iframe-sandbox -- the YouTube player needs scripts and same-origin together, which a sandbox would only allow in its unsafe combination */}
           <iframe
             src={WOODPECKER_VIDEO_URL}
             loading="lazy"
@@ -117,7 +118,7 @@ export function AboutPage(): React.ReactElement {
               <div className="flex items-start justify-between gap-2">
                 <div className="flex flex-col gap-0.5">
                   <span className="text-sm font-medium text-foreground">
-                    <span className="mr-1.5 text-sm font-medium" style={{ color: 'hsl(37, 74%, 43%)' }}>GM</span>
+                    <span className="mr-1.5 text-sm font-medium text-[hsl(37,74%,43%)]">GM</span>
                     {founder.name}
                   </span>
                   <span className="text-xs text-muted-foreground tabular-nums">

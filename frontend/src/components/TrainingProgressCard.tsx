@@ -7,7 +7,7 @@ import {
   YAxis,
   CartesianGrid,
 } from 'recharts'
-import { type TrainingProgressData, type TrainingProgressPoint } from '../lib/api'
+import type { TrainingProgressData, TrainingProgressPoint } from '../lib/api'
 import { ChartContainer, ChartTooltip, type ChartConfig } from './ui/chart'
 import { buildCalendarTicks } from '../lib/chartUtils'
 
@@ -28,8 +28,9 @@ export function TrainingProgressCard({
 }: TrainingProgressCardProps): React.ReactElement {
   const { points, totalExpectedPuzzles } = progress
 
-  const startMs = points[0]?.timeMs ?? Date.now()
-  const endMs = points[points.length - 1]?.timeMs ?? Date.now()
+  const [renderedAt] = React.useState(() => Date.now())
+  const startMs = points.at(0)?.timeMs ?? renderedAt
+  const endMs = points.at(-1)?.timeMs ?? renderedAt
   const calendarTicks = React.useMemo(() => buildCalendarTicks(startMs, endMs), [startMs, endMs])
   const tickLabelMap = React.useMemo(
     () => new Map(calendarTicks.map((t) => [t.timeMs, t.shortLabel])),
@@ -72,8 +73,8 @@ export function TrainingProgressCard({
           <YAxis hide domain={[0, totalExpectedPuzzles]} />
           <ChartTooltip
             content={({ active, payload }) => {
-              if (!active || !payload?.length) return null
-              const point = payload[0]?.payload as TrainingProgressPoint
+              if (!active || payload.length === 0) return null
+              const point = payload[0].payload as TrainingProgressPoint
               return (
                 <div className="rounded-md border bg-background px-3 py-2 text-xs shadow-md">
                   <p className="font-medium">{new Date(point.timeMs).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</p>

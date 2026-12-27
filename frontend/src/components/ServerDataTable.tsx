@@ -1,6 +1,6 @@
-import * as React from 'react'
-import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
-import { type ColumnDef, type SortingState, type StockFeatures, type RowData } from '@tanstack/react-table'
+import type * as React from 'react'
+import { useState, useEffect, useEffectEvent, useRef, useMemo, useCallback } from 'react'
+import type { ColumnDef, SortingState, StockFeatures, RowData } from '@tanstack/react-table'
 import { Search } from 'lucide-react'
 import { DataTable } from './DataTable'
 import { FilterChipBar } from './FilterChipBar'
@@ -9,7 +9,7 @@ import { useTableUrlSync } from '../hooks/useTableUrlSync'
 import { useDebounce } from '../hooks/useDebounce'
 import { getHandler } from './filters'
 import type { FilterValues } from './filters'
-import { getStored, setStored } from '../lib/storage'
+import { getStored, isStringArrayRecord, setStored } from '../lib/storage'
 import type {
   ContractFilter,
   ContractFilterSpec,
@@ -37,7 +37,7 @@ export function serverCol<T extends RowData>(
 }
 
 export function serverActionCol<T extends RowData>(def: ServerColumn<T>): ServerColumn<T> {
-  return { ...def, enableHiding: false } as ServerColumn<T>
+  return { ...def, enableHiding: false }
 }
 
 function columnId(column: object): string | undefined {
@@ -47,18 +47,27 @@ function columnId(column: object): string | undefined {
   return undefined
 }
 
+function declaredFilter(contract: TableContract, key: string): ContractFilter | undefined {
+  return Object.hasOwn(contract.filters, key) ? contract.filters[key] : undefined
+}
+
+function isOptionLabels(value: unknown): value is Record<string, { label: string; icon: React.ReactNode }> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 function toRuntimeSpec(spec: object, contract: TableContract): FilterSpec {
-  const runtime = { ...spec } as FilterSpec & { options?: unknown }
+  const runtime = { ...spec } as FilterSpec
   if (runtime.type === 'search') return runtime
-  const declared = contract.filters[runtime.key]
-  if (!declared) throw new Error(`${contract.name}: filter ${runtime.key} is not declared in its TableContract`)
-  const withOps = { ...runtime, allowedOps: declared.ops } as FilterSpec & { options?: unknown; nullable?: boolean }
-  if (withOps.type !== 'custom') withOps.nullable = declared.ops.includes('set')
-  if (withOps.type === 'multi' && withOps.options && !Array.isArray(withOps.options)) {
-    const labels = withOps.options as Record<string, { label: string; icon: React.ReactNode }>
-    return { ...withOps, options: Object.entries(labels).map(([value, o]) => ({ value, ...o })) } as FilterSpec
+  const declared = declaredFilter(contract, runtime.key)
+  if (declared === undefined) throw new Error(`${contract.name}: filter ${runtime.key} is not declared in its TableContract`)
+  const withOps = { ...runtime, allowedOps: declared.ops }
+  if (withOps.type === 'custom' || withOps.type === 'set') return withOps
+  const nullable = declared.ops.includes('set')
+  const rawOptions: unknown = (spec as { options?: unknown }).options
+  if (withOps.type === 'multi' && isOptionLabels(rawOptions)) {
+    return { ...withOps, nullable, options: Object.entries(rawOptions).map(([value, o]) => ({ value, ...o })) }
   }
-  return withOps as FilterSpec
+  return { ...withOps, nullable }
 }
 
 const INTEGER_TOKEN = /^-?\d+$/
@@ -97,8 +106,8 @@ function isAllowedValue(
   contract: TableContract,
 ): boolean {
   if (spec.type === 'search' || spec.type === 'custom') return true
-  const declared = contract.filters[spec.key]
-  if (!declared) return false
+  const declared = declaredFilter(contract, spec.key)
+  if (declared === undefined) return false
   return acceptsTokens(declared, pendingTokens ?? getHandler(spec).getFetchParams(value, spec))
 }
 
@@ -124,10 +133,57 @@ export type { ServerColumn, FiltersOf } from '../lib/tableContract'
 
 // Re-export for consumers that import filter types from this module
 import type { FilterSpec, CustomFilterSpec, EntityFilterSpec, EntityVal } from './filters'
+import { ignoreHandledError } from '../lib/noop'
 
 export type FetchParams = TableFetchParams
 
-export type ServerDataTableProps<C extends TableContract, T extends RowData> = {
+type ResolvableFilterSpec = CustomFilterSpec<unknown> | EntityFilterSpec<unknown>
+
+function resolveInstantly(spec: ResolvableFilterSpec, ids: string[]): { instant: unknown[]; unresolved: string[] } {
+  const instant: unknown[] = []
+  const unresolved: string[] = []
+  for (const id of ids) {
+    const item = spec.resolveInstant?.(id) ?? null
+    if (item !== null) instant.push(item)
+    else unresolved.push(id)
+  }
+  return { instant, unresolved }
+}
+
+function stringValue(value: unknown): string {
+  return typeof value === 'string' ? value : ''
+}
+
+function asArray(value: unknown): unknown[] {
+  return Array.isArray(value) ? (value as unknown[]) : []
+}
+
+function pendingTokensFor(pending: Record<string, string[]>, key: string): string[] | undefined {
+  return Object.hasOwn(pending, key) ? pending[key] : undefined
+}
+
+function withoutKey(record: Record<string, string[]>, key: string): Record<string, string[]> {
+  if (!Object.hasOwn(record, key)) return record
+  return Object.fromEntries(Object.entries(record).filter(([k]) => k !== key))
+}
+
+function filterValueOf(spec: FilterSpec, values: FilterValues): unknown {
+  return values[spec.key] ?? getHandler(spec).defaultValue(spec)
+}
+
+function urlTokensFor(spec: FilterSpec, values: FilterValues, pending: Record<string, string[]>): string[] {
+  return pendingTokensFor(pending, spec.key) ?? getHandler(spec).toUrl(filterValueOf(spec, values), spec)
+}
+
+interface InitData {
+  filterValues: FilterValues
+  customUnresolved: Record<string, string[]>
+  pendingFetchParams: Record<string, string[]>
+  initialPage: number
+  initialPageSize: number
+}
+
+export interface ServerDataTableProps<C extends TableContract, T extends RowData> {
   source: TableSource<C, T>
   // Optional namespace that prefixes all URL params, e.g. "run" → ?run_userId=…
   // Use when multiple ServerDataTables appear on the same page.
@@ -212,47 +268,23 @@ export function ServerDataTable<C extends TableContract, T extends RowData>({
   const initialCustomValuesByKey = initialCustomValues as Record<string, unknown[]> | undefined
   const initialFilterTokensByKey = initialFilterTokens as Record<string, string[]> | undefined
 
-  // Specs are captured once at mount. Callers must pass a stable array (defined outside render
-  // or wrapped in useMemo). Mutating specs after mount is not supported.
-  const specsRef = useRef<FilterSpec[]>((filtersProp ?? []).map((spec) => toRuntimeSpec(spec, contract)))
-  const specs = specsRef.current
-  const specMapRef = useRef(
-    Object.fromEntries(
-      specs
-        .filter((s): s is CustomFilterSpec<unknown> | EntityFilterSpec<unknown> => s.type === 'custom' || s.type === 'entity')
-        .map((s) => [s.key, s]),
-    ),
+  const [specs] = useState<FilterSpec[]>(() => (filtersProp ?? []).map((spec) => toRuntimeSpec(spec, contract)))
+  const [resolvableSpecs] = useState(
+    () =>
+      new Map(
+        specs
+          .filter((s): s is ResolvableFilterSpec => s.type === 'custom' || s.type === 'entity')
+          .map((s) => [s.key, s]),
+      ),
   )
 
-  // fetchData and onDataChange are always-current refs — their identity never enters any
-  // effect dependency array, so changing closures won't trigger spurious re-fetches.
-  const fetchDataRef = useRef(source.fetch)
-  fetchDataRef.current = source.fetch
-  const onDataChangeRef = useRef(onDataChange)
-  onDataChangeRef.current = onDataChange
-
-  // ---------------------------------------------------------------------------
-  // Synchronous URL → state initialisation (runs once during first render)
-  // ---------------------------------------------------------------------------
-  type InitData = {
-    filterValues: FilterValues
-    customUnresolved: Record<string, string[]>
-    // Raw stored tokens for entity/custom keys that have unresolved IDs. Used as fetch-param
-    // fallback during hydration so the initial fetch can run in parallel with ID resolution.
-    pendingFetchParams: Record<string, string[]>
-    initialPage: number
-    initialPageSize: number
-  }
-
-  const initRef = useRef<InitData | null>(null)
-  if (!initRef.current) {
+  const [init] = useState<InitData>(() => {
     const filterValues: FilterValues = {}
     const customUnresolved: Record<string, string[]> = {}
     const pendingFetchParams: Record<string, string[]> = {}
 
-    // URL params take priority; stored values fill in what the URL doesn't carry.
     const persistedFilters = persistFilters
-      ? getStored<Record<string, string[]>>(persistFilters)
+      ? getStored(persistFilters, isStringArrayRecord)
       : null
     const getTokens = (key: string): string[] => {
       const urlTokens = getMultiParam(key)
@@ -262,48 +294,37 @@ export function ServerDataTable<C extends TableContract, T extends RowData>({
 
     for (const spec of specs) {
       const handler = getHandler(spec)
+      let value: unknown
+      let unresolvedIds: string[] | undefined
+      let pendingTokens: string[] | undefined
       if (spec.type === 'search') {
         const raw = getParam(spec.key) ?? persistedFilters?.[spec.key]?.[0]
-        filterValues[spec.key] = raw ? handler.fromUrl([raw], spec) : handler.defaultValue(spec)
+        value = raw ? handler.fromUrl([raw], spec) : handler.defaultValue(spec)
       } else if (spec.type === 'entity') {
-        const s = spec as EntityFilterSpec<unknown>
         const tokens = getTokens(spec.key)
-        const op = tokens[0] === 'is' || tokens[0] === 'is_not' ? (tokens[0] as 'is' | 'is_not') : 'is'
+        const op = tokens[0] === 'is' || tokens[0] === 'is_not' ? tokens[0] : 'is'
         const ids = op === tokens[0] ? tokens.slice(1) : tokens
-        // Only fall back to initialCustomValues when there is no persisted state at all.
-        // An empty persistedFilters ({}) means the user explicitly cleared all filters.
-        if (ids.length === 0 && initialCustomValuesByKey?.[spec.key]?.length && persistedFilters === null) {
-          filterValues[spec.key] = { op: 'is', items: initialCustomValuesByKey?.[spec.key] ?? [] } satisfies EntityVal
-          customUnresolved[spec.key] = []
+        const initialItems = initialCustomValuesByKey?.[spec.key] ?? []
+        if (ids.length === 0 && initialItems.length > 0 && persistedFilters === null) {
+          value = { op: 'is', items: initialItems } satisfies EntityVal
+          unresolvedIds = []
         } else {
-          const instant: unknown[] = []
-          const unresolved: string[] = []
-          for (const id of ids) {
-            const item = s.resolveInstant?.(id) ?? null
-            if (item !== null) instant.push(item)
-            else unresolved.push(id)
-          }
-          filterValues[spec.key] = { op, items: instant, pendingCount: unresolved.length || undefined } satisfies EntityVal
-          customUnresolved[spec.key] = unresolved
-          if (unresolved.length > 0) pendingFetchParams[spec.key] = [op, ...ids]
+          const { instant, unresolved } = resolveInstantly(spec, ids)
+          value = { op, items: instant, pendingCount: unresolved.length > 0 ? unresolved.length : undefined } satisfies EntityVal
+          unresolvedIds = unresolved
+          if (unresolved.length > 0) pendingTokens = [op, ...ids]
         }
       } else if (spec.type === 'custom') {
-        const s = spec as CustomFilterSpec<unknown>
         const ids = getTokens(spec.key)
-        if (ids.length === 0 && initialCustomValuesByKey?.[spec.key]?.length && persistedFilters === null) {
-          filterValues[spec.key] = initialCustomValuesByKey?.[spec.key] ?? []
-          customUnresolved[spec.key] = []
+        const initialItems = initialCustomValuesByKey?.[spec.key] ?? []
+        if (ids.length === 0 && initialItems.length > 0 && persistedFilters === null) {
+          value = initialItems
+          unresolvedIds = []
         } else {
-          const instant: unknown[] = []
-          const unresolved: string[] = []
-          for (const id of ids) {
-            const item = s.resolveInstant?.(id) ?? null
-            if (item !== null) instant.push(item)
-            else unresolved.push(id)
-          }
-          filterValues[spec.key] = instant
-          customUnresolved[spec.key] = unresolved
-          if (unresolved.length > 0) pendingFetchParams[spec.key] = ids
+          const { instant, unresolved } = resolveInstantly(spec, ids)
+          value = instant
+          unresolvedIds = unresolved
+          if (unresolved.length > 0) pendingTokens = ids
         }
       } else {
         const ownTokens = getTokens(spec.key)
@@ -311,64 +332,58 @@ export function ServerDataTable<C extends TableContract, T extends RowData>({
           ownTokens.length === 0 && persistedFilters === null
             ? (initialFilterTokensByKey?.[spec.key] ?? [])
             : ownTokens
-        const val = tokens.length > 0 ? handler.fromUrl(tokens, spec) : null
-        filterValues[spec.key] = val ?? handler.defaultValue(spec)
+        const parsed = tokens.length > 0 ? handler.fromUrl(tokens, spec) : null
+        value = parsed ?? handler.defaultValue(spec)
       }
-      if (!isAllowedValue(spec, filterValues[spec.key], pendingFetchParams[spec.key], contract)) {
+      if (!isAllowedValue(spec, value, pendingTokens, contract)) {
         filterValues[spec.key] = handler.defaultValue(spec)
-        delete customUnresolved[spec.key]
-        delete pendingFetchParams[spec.key]
+        continue
       }
+      filterValues[spec.key] = value
+      if (unresolvedIds !== undefined) customUnresolved[spec.key] = unresolvedIds
+      if (pendingTokens !== undefined) pendingFetchParams[spec.key] = pendingTokens
     }
 
     const pageStr = getParam('page')
     const pageSizeStr = getParam('pageSize')
-    initRef.current = {
+    return {
       filterValues,
       customUnresolved,
       pendingFetchParams,
       initialPage: pageStr ? Math.max(1, parseInt(pageStr, 10)) : 1,
       initialPageSize: pageSizeStr ? Math.max(1, parseInt(pageSizeStr, 10)) : pageSizeProp,
     }
-  }
+  })
 
-  // ---------------------------------------------------------------------------
-  // Filter state — single dict for all filter types
-  // ---------------------------------------------------------------------------
-  const [filterValues, setFilterValues] = useState<FilterValues>(initRef.current.filterValues)
-  // Raw stored tokens for entity/custom keys still being hydrated. Cleared when hydration
-  // completes. Used as fallback in fetch params and serialization so the initial fetch can
-  // run immediately without waiting for display-name resolution.
-  const pendingFetchParamsRef = useRef(initRef.current.pendingFetchParams)
-  const [page, setPage] = useState(initRef.current.initialPage)
-  const [pageSize, setPageSize] = useState(initRef.current.initialPageSize)
+  const [filterValues, setFilterValues] = useState<FilterValues>(init.filterValues)
+  const [pendingFetchParams, setPendingFetchParams] = useState(init.pendingFetchParams)
+  const [page, setPage] = useState(init.initialPage)
+  const [pageSize, setPageSize] = useState(init.initialPageSize)
   const [data, setData] = useState<T[]>(() => initialData?.items ?? [])
   const [total, setTotal] = useState(() => initialData?.total ?? 0)
   const [loading, setLoading] = useState(() => !initialData)
+  const [rowOffset, setRowOffset] = useState(() => (init.initialPage - 1) * init.initialPageSize)
 
-  // Server-side sort state — initialised from URL if present
   const [sorting, setSorting] = useState<SortingState>(() => {
     const fromUrl = parseSort(getParam('sort'), contract.sorts)
     return fromUrl.length > 0 ? fromUrl : initialSorting
   })
 
-  useEffect(() => {
+  const dropInvalidSortParam = useEffectEvent(() => {
     const raw = getParam('sort')
     if (raw && parseSort(raw, contract.sorts).length === 0) setParams({ sort: null })
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  })
 
-  // ---------------------------------------------------------------------------
-  // Async hydration for custom filters whose URL IDs weren't in memory
-  // ---------------------------------------------------------------------------
+  useEffect(() => { dropInvalidSortParam() }, [])
+
   useEffect(() => {
-    const { customUnresolved } = initRef.current!
-    const pending = Object.entries(customUnresolved).filter(([, ids]) => ids.length > 0)
+    const pending = Object.entries(init.customUnresolved).filter(([, ids]) => ids.length > 0)
     if (pending.length === 0) return
 
     let cancelled = false
     Promise.all(
       pending.map(([key, ids]) =>
-        (specMapRef.current[key]?.resolveIds?.(ids) ?? Promise.resolve([])).then(
+        (resolvableSpecs.get(key)?.resolveIds?.(ids) ?? Promise.resolve([])).then(
           (items) => [key, items] as const,
         ),
       ),
@@ -378,82 +393,58 @@ export function ServerDataTable<C extends TableContract, T extends RowData>({
         setFilterValues((prev) => {
           const next = { ...prev }
           for (const [key, items] of results) {
-            if (specMapRef.current[key]?.type === 'entity') {
+            if (resolvableSpecs.get(key)?.type === 'entity') {
               const cur = prev[key] as EntityVal | undefined
               next[key] = { op: cur?.op ?? 'is', items: [...(cur?.items ?? []), ...items] } satisfies EntityVal
             } else {
-              next[key] = [...((prev[key] as unknown[]) ?? []), ...items]
+              next[key] = [...asArray(prev[key]), ...items]
             }
           }
           return next
         })
+        setPendingFetchParams({})
       })
-      .catch(() => {})
-      .finally(() => { pendingFetchParamsRef.current = {} })
+      .catch(() => { if (!cancelled) setPendingFetchParams({}) })
 
     return () => { cancelled = true }
-  }, []) // mount-only — initRef captures everything needed at construction time
+  }, [init, resolvableSpecs])
 
-  // ---------------------------------------------------------------------------
-  // Stable serialisations used as effect dependencies
-  // ---------------------------------------------------------------------------
   const searchSerialized = useMemo(
     () =>
       specs
         .filter((s) => s.type === 'search')
-        .map((s) => `${s.key}=${(filterValues[s.key] as string) ?? ''}`)
+        .map((s) => `${s.key}=${stringValue(filterValues[s.key])}`)
         .sort()
         .join('&'),
-    [filterValues], // specs is stable
+    [specs, filterValues],
   )
-  // Debounce search: URL and fetch are both delayed while the user is typing.
   const debouncedSearchSerialized = useDebounce(searchSerialized, 300)
 
   const nonSearchSerialized = useMemo(
     () =>
       specs
         .filter((s) => s.type !== 'search')
-        .map((s) => {
-          const handler = getHandler(s)
-          const val = filterValues[s.key] ?? handler.defaultValue(s)
-          const tokens = handler.toUrl(val, s)
-          // Prefer pending tokens over partially-resolved tokens so the serialized value is
-          // stable across hydration: raw stored IDs and resolved-item IDs serialize identically,
-          // and this avoids a double-fetch when some IDs resolve instantly and others don't.
-          const effectiveTokens = pendingFetchParamsRef.current[s.key] ?? tokens
-          return `${s.key}=${effectiveTokens.join(',')}`
-        })
+        .map((s) => `${s.key}=${urlTokensFor(s, filterValues, pendingFetchParams).join(',')}`)
         .sort()
         .join('&'),
-    [filterValues], // specs and pendingFetchParamsRef are stable refs
+    [specs, filterValues, pendingFetchParams],
   )
 
-  const sortSerialized = sorting[0]
-    ? `${sorting[0].id}:${sorting[0].desc ? 'desc' : 'asc'}`
-    : ''
+  const primarySort = sorting.at(0)
+  const sortSerialized = primarySort ? `${primarySort.id}:${primarySort.desc ? 'desc' : 'asc'}` : ''
 
-  // When initialData is provided we skip the first fetch — the data is already loaded.
   const initialFetchParamsRef = useRef<string | null>(
     initialData !== undefined
       ? `${debouncedSearchSerialized}|${nonSearchSerialized}|${page}|${pageSize}|${refreshKey ?? ''}|${instanceKey ?? ''}|${sortSerialized}`
       : null,
   )
 
-  // ---------------------------------------------------------------------------
-  // URL sync: write all current filter values + page to URL params.
-  // Fires when any serialised snapshot changes (including after search debounce).
-  // ---------------------------------------------------------------------------
-  useEffect(() => {
+  const syncUrlAndStorage = useEffectEvent(() => {
     const updates: Record<string, string | string[] | null> = {}
     const stored: Record<string, string[]> = {}
 
     for (const spec of specs) {
-      const handler = getHandler(spec)
-      const val = filterValues[spec.key] ?? handler.defaultValue(spec)
-      const tokens = handler.toUrl(val, spec)
-      // Prefer pending tokens: ensures URL and storage are correct during hydration even
-      // when only some IDs resolved instantly (pending always has the full original set).
-      const effectiveTokens = pendingFetchParamsRef.current[spec.key] ?? tokens
+      const effectiveTokens = urlTokensFor(spec, filterValues, pendingFetchParams)
       updates[spec.key] = effectiveTokens.length > 0 ? effectiveTokens : null
       if (effectiveTokens.length > 0) stored[spec.key] = effectiveTokens
     }
@@ -462,98 +453,86 @@ export function ServerDataTable<C extends TableContract, T extends RowData>({
 
     setParams(updates)
 
-    // Always write to storage (even when empty) so an explicit "clear all filters" is
-    // persisted as {} and distinguishable from "never set" (null) on the next mount.
     if (persistFilters) {
       setStored(persistFilters, stored)
     }
-  }, [debouncedSearchSerialized, nonSearchSerialized, page, pageSize]) // eslint-disable-line react-hooks/exhaustive-deps
+  })
 
-  // ---------------------------------------------------------------------------
-  // Fetch: called when settled filter params, page, sort, or refreshKey change.
-  // Runs immediately on mount — pending fetch params supply correct IDs for any keys
-  // still being hydrated, so hydration and fetch happen in parallel.
-  // ---------------------------------------------------------------------------
-  useEffect(() => {
+  useEffect(() => { syncUrlAndStorage() }, [debouncedSearchSerialized, nonSearchSerialized, page, pageSize])
+
+  const loadPage = useEffectEvent((): (() => void) | undefined => {
     if (initialFetchParamsRef.current !== null) {
       const sig = `${debouncedSearchSerialized}|${nonSearchSerialized}|${page}|${pageSize}|${refreshKey ?? ''}|${instanceKey ?? ''}|${sortSerialized}`
-      if (sig === initialFetchParamsRef.current) return
+      if (sig === initialFetchParamsRef.current) return undefined
       initialFetchParamsRef.current = null
     }
 
     const filters: Record<string, string[]> = {}
     for (const spec of specs) {
-      const handler = getHandler(spec)
-      const val = filterValues[spec.key] ?? handler.defaultValue(spec)
-      const params = handler.getFetchParams(val, spec)
-      // Prefer pending raw tokens: ensures the backend always receives the full original ID
-      // set during hydration, even when some IDs resolved instantly (giving non-empty params).
-      const effectiveParams = pendingFetchParamsRef.current[spec.key] ?? params
+      const effectiveParams =
+        pendingTokensFor(pendingFetchParams, spec.key) ??
+        getHandler(spec).getFetchParams(filterValueOf(spec, filterValues), spec)
       if (effectiveParams.length > 0) filters[spec.key] = effectiveParams
     }
 
-    const sortParam = sorting[0]
-      ? { key: sorting[0].id, dir: sorting[0].desc ? 'desc' as const : 'asc' as const }
+    const sortParam = primarySort
+      ? { key: primarySort.id, dir: primarySort.desc ? 'desc' as const : 'asc' as const }
       : undefined
 
     let cancelled = false
     setLoading(true)
-    fetchDataRef.current({ filters, page, pageSize, sort: sortParam })
+    source.fetch({ filters, page, pageSize, sort: sortParam })
       .then(({ items, total: t }) => {
         if (cancelled) return
         setData(items)
         setTotal(t)
-        onDataChangeRef.current?.(items, t)
+        setRowOffset((page - 1) * pageSize)
+        onDataChange?.(items, t)
       })
-      .catch(() => {})
+      .catch(ignoreHandledError)
       .finally(() => { if (!cancelled) setLoading(false) })
 
     return () => { cancelled = true }
-  }, [debouncedSearchSerialized, nonSearchSerialized, page, pageSize, refreshKey, instanceKey, sortSerialized]) // eslint-disable-line react-hooks/exhaustive-deps
+  })
 
-  // ---------------------------------------------------------------------------
-  // Filter change handlers
-  // ---------------------------------------------------------------------------
+  useEffect(() => loadPage(), [debouncedSearchSerialized, nonSearchSerialized, page, pageSize, refreshKey, instanceKey, sortSerialized])
+
   const handleSortChange = useCallback((newSorting: SortingState) => {
     setSorting(newSorting)
     setPage(1)
   }, [])
 
   const handleFilterChange = useCallback((key: string, value: unknown) => {
-    // Clear pending for this key so the user's new selection isn't overridden by stale
-    // hydration tokens if hydration hasn't completed yet.
-    delete pendingFetchParamsRef.current[key]
+    setPendingFetchParams((prev) => withoutKey(prev, key))
     setFilterValues((prev) => ({ ...prev, [key]: value }))
     setPage(1)
   }, [])
 
   const handleClearFilters = useCallback(() => {
-    pendingFetchParamsRef.current = {}
+    setPendingFetchParams({})
     setFilterValues((prev) => {
       const next = { ...prev }
-      for (const spec of specsRef.current) {
+      for (const spec of specs) {
         if (spec.type !== 'search') next[spec.key] = getHandler(spec).defaultValue(spec)
       }
       return next
     })
     setPage(1)
-  }, [])
+  }, [specs])
 
-  const searchSpecs = specs.filter((s) => s.type === 'search')
-  const chipSpecs = specs.filter((s) => s.type !== 'search')
+  const searchSpecs = useMemo(() => specs.filter((s) => s.type === 'search'), [specs])
+  const chipSpecs = useMemo(() => specs.filter((s) => s.type !== 'search'), [specs])
 
   const hasActiveFilters = useMemo(
     () =>
       chipSpecs.some((spec) => {
         const handler = getHandler(spec)
-        // Also check pending params: an entity being hydrated has items:[] (isEmpty → true)
-        // but is still an active filter and should show the clear-all button.
         return (
-          !handler.isEmpty(filterValues[spec.key] ?? handler.defaultValue(spec)) ||
-          (pendingFetchParamsRef.current[spec.key]?.length ?? 0) > 0
+          !handler.isEmpty(filterValueOf(spec, filterValues)) ||
+          (pendingTokensFor(pendingFetchParams, spec.key)?.length ?? 0) > 0
         )
       }),
-    [filterValues], // specs, chipSpecs, and pendingFetchParamsRef are stable refs
+    [chipSpecs, filterValues, pendingFetchParams],
   )
 
   const searchSlot = (title || searchSpecs.length > 0) ? (
@@ -564,8 +543,8 @@ export function ServerDataTable<C extends TableContract, T extends RowData>({
           <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             placeholder="Search…"
-            value={(filterValues[spec.key] as string) ?? ''}
-            onChange={(e) => handleFilterChange(spec.key, e.target.value)}
+            value={stringValue(filterValues[spec.key])}
+            onChange={(e) => { handleFilterChange(spec.key, e.target.value); }}
             className="h-8 pl-7 text-xs focus-visible:ring-offset-0 w-28 sm:w-36"
           />
         </div>
@@ -605,6 +584,7 @@ export function ServerDataTable<C extends TableContract, T extends RowData>({
       footerRow={footerRow}
       onFooterRowClick={onFooterRowClick}
       filtersRight={!!title}
+      rowOffset={rowOffset}
     />
   )
 }

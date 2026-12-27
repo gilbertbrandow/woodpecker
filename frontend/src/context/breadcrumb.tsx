@@ -1,9 +1,10 @@
-import * as React from 'react'
-import { createContext, useContext, useState, useCallback } from 'react'
+import type * as React from 'react'
+import { createContext, use, useState, useCallback, useMemo } from 'react'
+import { noop } from '../lib/noop'
 
-export type BreadcrumbParent = { label: string; to: string }
+export interface BreadcrumbParent { label: string; to: string }
 
-type BreadcrumbContextValue = {
+interface BreadcrumbContextValue {
   title: string | null
   concept: string | null
   dynamicParents: BreadcrumbParent[]
@@ -14,27 +15,34 @@ const BreadcrumbContext = createContext<BreadcrumbContextValue>({
   title: null,
   concept: null,
   dynamicParents: [],
-  setTitle: () => {},
+  setTitle: noop,
 })
+BreadcrumbContext.displayName = 'BreadcrumbContext'
+
+interface Crumb {
+  title: string | null
+  concept: string | null
+  dynamicParents: BreadcrumbParent[]
+}
+
+const EMPTY_CRUMB: Crumb = { title: null, concept: null, dynamicParents: [] }
 
 export function BreadcrumbProvider({ children }: { children: React.ReactNode }): React.ReactElement {
-  const [title, setTitleState] = useState<string | null>(null)
-  const [concept, setConceptState] = useState<string | null>(null)
-  const [dynamicParents, setDynamicParents] = useState<BreadcrumbParent[]>([])
+  const [crumb, setCrumb] = useState<Crumb>(EMPTY_CRUMB)
 
   const setTitle = useCallback((t: string | null, parents?: BreadcrumbParent[], c?: string | null) => {
-    setTitleState(t)
-    setDynamicParents(parents ?? [])
-    setConceptState(c ?? null)
+    setCrumb({ title: t, concept: c ?? null, dynamicParents: parents ?? [] })
   }, [])
 
+  const value = useMemo(() => ({ ...crumb, setTitle }), [crumb, setTitle])
+
   return (
-    <BreadcrumbContext.Provider value={{ title, concept, dynamicParents, setTitle }}>
+    <BreadcrumbContext value={value}>
       {children}
-    </BreadcrumbContext.Provider>
+    </BreadcrumbContext>
   )
 }
 
 export function useBreadcrumbContext(): BreadcrumbContextValue {
-  return useContext(BreadcrumbContext)
+  return use(BreadcrumbContext)
 }

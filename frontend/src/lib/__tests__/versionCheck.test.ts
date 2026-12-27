@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { currentBundlePath, startVersionCheck, type VersionCheckEnv } from '../versionCheck'
+import { noop } from '../noop'
 
 type NavigationListener = (event: { toLocation: { href: string }; pathChanged: boolean }) => void
 
@@ -10,12 +11,12 @@ function setBundle(src: string | null): void {
 }
 
 function setup(servedHtml: () => Promise<Response>) {
-  let listener: NavigationListener = () => {}
-  let tick: () => void = () => {}
+  let listener: NavigationListener = noop
+  let tick: () => void = noop
   const router = {
     subscribe: vi.fn((_event: 'onBeforeNavigate', fn: NavigationListener) => {
       listener = fn
-      return () => {}
+      return noop
     }),
   }
   const replace = vi.fn<(url: string | URL) => void>()
@@ -27,16 +28,16 @@ function setup(servedHtml: () => Promise<Response>) {
       tick = handler
       return 1
     },
-    clearInterval: () => {},
+    clearInterval: noop,
   }
   const stop = startVersionCheck(router, env)
   return {
     env: { ...env, location: { replace } },
     stop,
-    navigate: (href: string, pathChanged = true) => listener({ toLocation: { href }, pathChanged }),
+    navigate: (href: string, pathChanged = true) => { listener({ toLocation: { href }, pathChanged }); },
     poll: async () => {
       tick()
-      await vi.waitFor(() => expect(env.fetch).toHaveBeenCalled())
+      await vi.waitFor(() => { expect(env.fetch).toHaveBeenCalled(); })
       await settle()
     },
   }
@@ -59,8 +60,8 @@ describe('currentBundlePath', () => {
 })
 
 describe('startVersionCheck', () => {
-  beforeEach(() => setBundle(LIVE_BUNDLE))
-  afterEach(() => setBundle(null))
+  beforeEach(() => { setBundle(LIVE_BUNDLE); })
+  afterEach(() => { setBundle(null); })
 
   it('loads the next page in full once a new release is served', async () => {
     const t = setup(html('/assets/index-NEWHASH1.js'))
@@ -94,7 +95,7 @@ describe('startVersionCheck', () => {
     const t = setup(html('/assets/index-NEWHASH1.js'))
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
     document.dispatchEvent(new Event('visibilitychange'))
-    await vi.waitFor(() => expect(t.env.fetch).toHaveBeenCalledWith('/index.html', { cache: 'no-store' }))
+    await vi.waitFor(() => { expect(t.env.fetch).toHaveBeenCalledWith('/index.html', { cache: 'no-store' }); })
     await settle()
     t.navigate('/app')
     expect(t.env.location.replace).toHaveBeenCalledWith('/app')

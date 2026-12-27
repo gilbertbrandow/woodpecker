@@ -1,4 +1,4 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import { useSidebar } from './ui/sidebar'
 import { ChevronsUpDown, LayoutDashboard, ScrollText, BookOpenText, Settings, LogOut, Play, User, Trophy, Clock, Users, UserCheck } from 'lucide-react'
@@ -33,7 +33,7 @@ import {
   SidebarRail,
 } from './ui/sidebar'
 
-type NavItem = {
+interface NavItem {
   label: string
   to: string
   icon: React.ComponentType<{ className?: string }>
@@ -88,7 +88,7 @@ function NavGroup({ items, pathname, onNavigate }: {
   )
 }
 
-type AppSidebarProps = {
+interface AppSidebarProps {
   activeRun: ActiveRun | null
   collapsible?: 'icon' | 'offcanvas' | 'none'
 }
@@ -106,28 +106,31 @@ export function AppSidebar({ activeRun, collapsible = 'icon' }: AppSidebarProps)
     void navigate({ to: '/' })
   }
 
-  const closeMobile = (): void => setOpenMobile(false)
+  const closeMobile = (): void => { setOpenMobile(false); }
 
   const avatarValue = user ? parseAvatarValue(user.avatarUrl) : null
 
-  const avatarEl = avatarValue ? (
-    avatarValue.type === 'custom' ? (
+  let avatarEl: React.ReactNode = null
+  if (avatarValue?.type === 'custom') {
+    avatarEl = (
       <Avatar className="h-8 w-8 rounded-lg">
-        <AvatarImage src={avatarValue.url} alt={`${user?.displayName}'s avatar`} />
+        <AvatarImage src={avatarValue.url} alt={`${user?.displayName ?? ''}'s avatar`} />
         <AvatarFallback className="rounded-lg">
           <DefaultAvatar username={user?.displayName ?? ''} className="h-8 w-8" />
         </AvatarFallback>
       </Avatar>
-    ) : (
+    )
+  } else if (avatarValue) {
+    avatarEl = (
       <DefaultAvatar
         username={user?.username ?? ''}
         piece={avatarValue.type === 'default' ? avatarValue.piece : undefined}
         color={avatarValue.type === 'default' ? avatarValue.color : undefined}
-        style={avatarValue.type === 'default' ? avatarValue.style : undefined}
+        pieceStyle={avatarValue.type === 'default' ? avatarValue.style : undefined}
         className="h-8 w-8 rounded-lg"
       />
     )
-  ) : null
+  }
 
   return (
     <Sidebar collapsible={collapsible}>

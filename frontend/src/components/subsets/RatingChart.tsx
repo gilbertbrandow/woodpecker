@@ -1,4 +1,4 @@
-import * as React from "react";
+import type * as React from "react";
 import {
   AreaChart,
   Area,
@@ -10,18 +10,18 @@ import {
 import { Slider } from "../ui/slider";
 import { SimpleSlider } from "./SimpleSlider";
 
-export type RatingValue = {
+export interface RatingValue {
   min: number;
   max: number;
   mean: number | null;
   sigma: number | null;
-};
+}
 
-type RatingChartProps = {
+interface RatingChartProps {
   value: RatingValue;
   onChange: (v: RatingValue) => void;
   disabled?: boolean;
-};
+}
 
 const HARD_MIN = 600;
 const HARD_MAX = 2800;
@@ -116,12 +116,10 @@ export function RatingChart({
               <YAxis hide domain={[0, 1.05]} />
               <Tooltip
                 content={({ active, payload }) => {
-                  if (!active || !payload?.length) return null;
+                  if (!active || payload.length === 0) return null;
                   const entry = payload[0];
-                  const weight = entry?.value;
-                  const rating = (
-                    entry?.payload as { rating: number } | undefined
-                  )?.rating;
+                  const weight = entry.value;
+                  const rating = (entry.payload as { rating: number }).rating;
                   return (
                     <div className="rounded border bg-background px-2 py-1 text-xs shadow">
                       <p className="text-muted-foreground">Rating {rating}</p>
@@ -184,7 +182,7 @@ export function RatingChart({
               step={25}
               value={[effectiveMean]}
               onValueChange={(vals) => {
-                const v = vals[0];
+                const v = vals.at(0);
                 if (v !== undefined) onChange({ ...value, mean: v });
               }}
               disabled={disabled}

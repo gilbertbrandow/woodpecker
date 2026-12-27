@@ -1,30 +1,24 @@
-import * as React from 'react'
-import { useState, useEffect } from 'react'
+import type * as React from 'react'
 import { Input } from '../ui/input'
+import { useDraftState } from '../../hooks/useDraftState'
 
-type SolveTimeInputProps = {
+interface SolveTimeInputProps {
   value: number | null
   onChange: (seconds: number | null) => void
   disabled?: boolean
 }
 
-export function SolveTimeInput({ value, onChange, disabled }: SolveTimeInputProps): React.ReactElement {
-  const [minutes, setMinutes] = useState<string>(
-    value !== null ? String(Math.floor(value / 60)) : '',
-  )
-  const [seconds, setSeconds] = useState<string>(
-    value !== null ? String(value % 60) : '',
-  )
+function minutesDraft(value: number | null): string {
+  return value === null ? '' : String(Math.floor(value / 60))
+}
 
-  useEffect(() => {
-    if (value === null) {
-      setMinutes('')
-      setSeconds('')
-    } else {
-      setMinutes(String(Math.floor(value / 60)))
-      setSeconds(String(value % 60))
-    }
-  }, [value])
+function secondsDraft(value: number | null): string {
+  return value === null ? '' : String(value % 60)
+}
+
+export function SolveTimeInput({ value, onChange, disabled }: SolveTimeInputProps): React.ReactElement {
+  const [minutes, setMinutes] = useDraftState(value, minutesDraft)
+  const [seconds, setSeconds] = useDraftState(value, secondsDraft)
 
   const emit = (m: string, s: string): void => {
     if (m === '' && s === '') {
@@ -47,8 +41,8 @@ export function SolveTimeInput({ value, onChange, disabled }: SolveTimeInputProp
           max={99}
           placeholder="0"
           value={minutes}
-          onChange={(e) => setMinutes(e.target.value)}
-          onBlur={() => emit(minutes, seconds)}
+          onChange={(e) => { setMinutes(e.target.value); }}
+          onBlur={() => { emit(minutes, seconds); }}
           disabled={disabled}
           className="h-8 w-14 text-sm tabular-nums"
         />
@@ -61,8 +55,8 @@ export function SolveTimeInput({ value, onChange, disabled }: SolveTimeInputProp
           max={59}
           placeholder="0"
           value={seconds}
-          onChange={(e) => setSeconds(e.target.value)}
-          onBlur={() => emit(minutes, seconds)}
+          onChange={(e) => { setSeconds(e.target.value); }}
+          onBlur={() => { emit(minutes, seconds); }}
           disabled={disabled}
           className="h-8 w-14 text-sm tabular-nums"
         />

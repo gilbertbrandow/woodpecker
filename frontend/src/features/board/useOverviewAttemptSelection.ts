@@ -1,18 +1,28 @@
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useMemo, useCallback } from 'react'
 import type { RunTrainingItemOverview, OverviewAttemptView } from '../../lib/api'
 
-type UseOverviewAttemptSelectionParams = {
+interface UseOverviewAttemptSelectionParams {
   overviewData: RunTrainingItemOverview | null
   runTrainingItemId: number
   requestedAttemptId: number | null
   onUrlAttemptChange: (attemptId: number | null, replace: boolean) => void
 }
 
-export type OverviewAttemptSelectionResult = {
+export interface OverviewAttemptSelectionResult {
   selectedAttemptId: number | null
   selectedAttempt: OverviewAttemptView | null
   allAttempts: OverviewAttemptView[]
   handleSelectAttempt: (attemptId: number) => void
+}
+
+function resolveAttemptId(
+  overviewData: RunTrainingItemOverview | null,
+  attempts: OverviewAttemptView[],
+  requestedAttemptId: number | null,
+): number | null {
+  if (!overviewData) return null
+  const requestedIsValid = requestedAttemptId !== null && attempts.some((a) => a.id === requestedAttemptId)
+  return requestedIsValid ? requestedAttemptId : overviewData.selectedAttemptId
 }
 
 export function useOverviewAttemptSelection({
@@ -21,33 +31,30 @@ export function useOverviewAttemptSelection({
   requestedAttemptId,
   onUrlAttemptChange,
 }: UseOverviewAttemptSelectionParams): OverviewAttemptSelectionResult {
-  const [selectedAttemptId, setSelectedAttemptId] = useState<number | null>(null)
-
   const allAttempts = useMemo((): OverviewAttemptView[] => {
     if (!overviewData) return []
     return overviewData.attempts.filter((a) => a.status !== 'in_progress')
   }, [overviewData])
 
+  const [selectedAttemptId, setSelectedAttemptId] = useState<number | null>(
+    () => resolveAttemptId(overviewData, allAttempts, requestedAttemptId),
+  )
+  const [syncedFrom, setSyncedFrom] = useState({ overviewData, requestedAttemptId, runTrainingItemId })
+  const sourceChanged = syncedFrom.overviewData !== overviewData || syncedFrom.requestedAttemptId !== requestedAttemptId
+  const itemChanged = syncedFrom.runTrainingItemId !== runTrainingItemId
+  if (sourceChanged || itemChanged) {
+    setSyncedFrom({ overviewData, requestedAttemptId, runTrainingItemId })
+    if (sourceChanged && overviewData) {
+      setSelectedAttemptId(resolveAttemptId(overviewData, allAttempts, requestedAttemptId))
+    } else if (itemChanged) {
+      setSelectedAttemptId(null)
+    }
+  }
+
   const selectedAttempt = useMemo(
     () => allAttempts.find((a) => a.id === selectedAttemptId) ?? null,
     [allAttempts, selectedAttemptId],
   )
-
-  useEffect(() => {
-    setSelectedAttemptId(null)
-  }, [runTrainingItemId])
-
-  useEffect(() => {
-    if (!overviewData) return
-    const allIds = new Set(allAttempts.map((a) => a.id))
-    const validRequested =
-      requestedAttemptId !== null && allIds.has(requestedAttemptId) ? requestedAttemptId : null
-    const nextId = validRequested ?? overviewData.selectedAttemptId
-    setSelectedAttemptId(nextId)
-    if (validRequested !== null && nextId !== null && nextId !== requestedAttemptId) {
-      onUrlAttemptChange(nextId, true)
-    }
-  }, [overviewData, allAttempts, requestedAttemptId, onUrlAttemptChange])
 
   const handleSelectAttempt = useCallback(
     (aId: number): void => {

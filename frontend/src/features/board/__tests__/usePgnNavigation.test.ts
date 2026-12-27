@@ -69,9 +69,9 @@ describe('usePgnNavigation — browsing the game before solving (#406)', () => {
   it('follows the live board after a move made from the head reached by browsing', () => {
     const { result, rerender } = renderFocusNavigation(['g1f3'])
 
-    act(() => result.current.setSelectedPly({ line: 'main', index: 0 }))
-    act(() => result.current.setSelectedPly({ line: 'main', index: 1 }))
-    act(() => result.current.setSelectedPly({ line: 'main', index: 2 }))
+    act(() => { result.current.setSelectedPly({ line: 'main', index: 0 }); })
+    act(() => { result.current.setSelectedPly({ line: 'main', index: 1 }); })
+    act(() => { result.current.setSelectedPly({ line: 'main', index: 2 }); })
     expect(result.current.isAtHead).toBe(true)
 
     rerender({ plies: ['g1f3', 'b8c6', 'f1b5'] })
@@ -96,8 +96,8 @@ describe('usePgnNavigation — browsing the game before solving (#406)', () => {
       { initialProps: { retry: [] as string[] } },
     )
 
-    act(() => result.current.setSelectedPly({ line: 'main', index: 3 }))
-    act(() => result.current.setSelectedPly({ line: 'main', index: 2 }))
+    act(() => { result.current.setSelectedPly({ line: 'main', index: 3 }); })
+    act(() => { result.current.setSelectedPly({ line: 'main', index: 2 }); })
     expect(result.current.isAtHead).toBe(true)
 
     rerender({ retry: ['b8c6', 'f1b5'] })
@@ -110,7 +110,7 @@ describe('usePgnNavigation — browsing the game before solving (#406)', () => {
   it('keeps an earlier browsed position when the opponent reply arrives', () => {
     const { result, rerender } = renderFocusNavigation(['g1f3', 'b8c6'])
 
-    act(() => result.current.setSelectedPly({ line: 'main', index: 1 }))
+    act(() => { result.current.setSelectedPly({ line: 'main', index: 1 }); })
     rerender({ plies: ['g1f3', 'b8c6', 'f1b5'] })
 
     expect(result.current.selectedPly).toEqual({ line: 'main', index: 1 })

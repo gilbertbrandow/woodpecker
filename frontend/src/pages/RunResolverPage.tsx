@@ -1,4 +1,4 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { useEffect } from 'react'
 import { useNavigate, useParams } from '@tanstack/react-router'
 import { toast } from '../lib/toast'
@@ -18,7 +18,7 @@ export function RunResolverPage(): React.ReactElement {
     api.runs
       .continue(runId)
       .then((result) => {
-        if (result.runCompleted || result.attemptView === null) {
+        if (result.runCompleted) {
           toast.error('Run is complete', { description: 'No more puzzles to solve.' })
           void navigate({ to: '/app/runs/$runId', params: { runId: runIdStr }, replace: true })
           return
@@ -37,7 +37,7 @@ export function RunResolverPage(): React.ReactElement {
       .catch(() => {
         void navigate({ to: '/app/runs/$runId', params: { runId: runIdStr }, replace: true })
       })
-  }, [runId])
+  }, [runId, runIdStr, navigate])
 
   return <BoardPageSkeleton />
 }

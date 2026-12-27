@@ -1,4 +1,4 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { useMemo, useState, useEffect } from 'react'
 import { Compass, ExternalLink, Gauge, X, Zap } from 'lucide-react'
 import {
@@ -13,6 +13,7 @@ import { Badge } from '../ui/badge'
 import type { MultiFilterSpec, SetFilterSpec } from '../filters/types'
 import { useOpeningFilterSpec } from '../../hooks/useOpeningFilterSpec'
 import { PositionalDifficultyBadge } from '../PositionalDifficultyBadge'
+import { ignoreHandledError } from '../../lib/noop'
 
 const OPENING_MAX_CHARS = 24
 
@@ -70,7 +71,7 @@ function ThemeSelectorContent({
       .then((res) => {
         if (res.metadata) setAllThemes(res.metadata.themes)
       })
-      .catch(() => {})
+      .catch(ignoreHandledError)
   }, [])
 
   const selectedNames = new Set(value.map((t) => t.name))
@@ -101,7 +102,7 @@ function ThemeSelectorContent({
               <span>{t.displayName}</span>
               <button
                 type="button"
-                onClick={() => onChange(value.filter((v) => v.name !== t.name))}
+                onClick={() => { onChange(value.filter((v) => v.name !== t.name)); }}
                 className="ml-1 rounded-full hover:text-foreground"
                 aria-label={`Remove ${t.displayName}`}
               >
@@ -115,8 +116,9 @@ function ThemeSelectorContent({
         type="text"
         placeholder="Search themes…"
         value={search}
+        // eslint-disable-next-line jsx-a11y-x/no-autofocus -- focus moves into the editor the user just opened
         autoFocus
-        onChange={(e) => setSearch(e.target.value)}
+        onChange={(e) => { setSearch(e.target.value); }}
         className="h-8 text-xs mb-1"
       />
       <ul className="max-h-48 overflow-y-auto">
@@ -124,7 +126,7 @@ function ThemeSelectorContent({
           <li key={t.name}>
             <button
               type="button"
-              onClick={() => toggle(t)}
+              onClick={() => { toggle(t); }}
               className="flex w-full items-center gap-2 px-2 py-1.5 text-left text-xs hover:bg-accent rounded"
             >
               {t.displayName}
@@ -193,10 +195,8 @@ const COLUMNS: ServerColumn<ScrapedPositionalPuzzle>[] = [
 
 const PAGE_SIZE = 20
 
-type Props = {
+interface Props {
   difficulties: ScrapedPositionalDifficultyDetail[]
-  /** @deprecated themes are now loaded internally — this prop is ignored */
-  themes?: ScrapedPositionalThemeDetail[]
 }
 
 const SOURCE = api.sources.scrapedPositional.items()

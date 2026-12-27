@@ -4,7 +4,7 @@ import { Button, buttonVariants } from '../../components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../components/ui/tooltip'
 import { cn } from '../../lib/utils'
 
-type OverviewActionsSectionProps = {
+interface OverviewActionsSectionProps {
   nextPuzzleDisabledReason: string | null
   isLoadingNextPuzzle: boolean
   gameUrl: string | null
@@ -15,12 +15,11 @@ type OverviewActionsSectionProps = {
 export function OverviewActionsSection({ nextPuzzleDisabledReason, isLoadingNextPuzzle, gameUrl, onNextPuzzle, onRetake }: OverviewActionsSectionProps): React.ReactElement {
   const nextButtonRef = React.useRef<HTMLButtonElement>(null)
 
+  const [focusNextOnMount] = React.useState(nextPuzzleDisabledReason === null && !isLoadingNextPuzzle)
+
   React.useEffect(() => {
-    if (nextPuzzleDisabledReason === null && !isLoadingNextPuzzle) {
-      nextButtonRef.current?.focus()
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []) // focus once on mount only
+    if (focusNextOnMount) nextButtonRef.current?.focus()
+  }, [focusNextOnMount])
 
   return (
     <div className="mt-auto flex flex-col gap-3">

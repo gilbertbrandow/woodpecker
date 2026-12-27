@@ -6,6 +6,7 @@ import { api, type Subset } from '../lib/api'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
 import { SubsetsTable } from '../components/subsets/SubsetsTable'
+import { ignoreHandledError } from '../lib/noop'
 
 export function ScheduleNewPage(): React.ReactElement | null {
   const { user, loading } = useAuth()
@@ -23,7 +24,7 @@ export function ScheduleNewPage(): React.ReactElement | null {
       .then((subset) => {
         if (subset.status === 'locked') setSelectedSubset(subset)
       })
-      .catch(() => {})
+      .catch(ignoreHandledError)
   }, [preselectedSubsetId])
 
   React.useEffect(() => {
@@ -37,7 +38,7 @@ export function ScheduleNewPage(): React.ReactElement | null {
   const canSubmit = name.trim().length > 0 && selectedSubset !== null && !submitting
 
   const handleSubmit = async (): Promise<void> => {
-    if (!canSubmit || selectedSubset === null) return
+    if (!canSubmit) return
     setSubmitting(true)
     try {
       const schedule = await api.schedules.create(name.trim(), selectedSubset.id)
@@ -64,19 +65,20 @@ export function ScheduleNewPage(): React.ReactElement | null {
             <Input
               id="schedule-name"
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => { setName(e.target.value); }}
               placeholder="e.g. 5-cycle spaced repetition"
               maxLength={100}
+              // eslint-disable-next-line jsx-a11y-x/no-autofocus -- the field is the page's single task, so focus on arrival is intended
               autoFocus
             />
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label className="text-sm font-medium">Subset</label>
+            <span className="text-sm font-medium">Subset</span>
             <SubsetsTable
               selectedId={selectedSubset?.id ?? null}
-              onSelect={(subset) => setSelectedSubset(subset)}
-              onCountChange={(total) => setSubsetsTotal(total)}
+              onSelect={(subset) => { setSelectedSubset(subset); }}
+              onCountChange={(total) => { setSubsetsTotal(total); }}
             />
             {selectedSubset !== null && (
               <p className="text-xs text-muted-foreground">

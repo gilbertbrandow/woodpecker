@@ -1,4 +1,4 @@
-import * as React from 'react'
+import type * as React from 'react'
 import type { UserRef } from '../lib/api'
 import { parseAvatarValue } from '../lib/avatar'
 import { DefaultAvatar } from './DefaultAvatar'
@@ -7,7 +7,7 @@ import { HoverCard, HoverCardTrigger, HoverCardContent } from './ui/hover-card'
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip'
 import { COUNTRIES, FLAG_URL } from '../lib/countries'
 
-type UserAvatarProps = {
+interface UserAvatarProps {
   user: Pick<UserRef, 'displayName' | 'avatarUrl' | 'isPresent' | 'countryCode'>
   className?: string
 }
@@ -31,7 +31,7 @@ export function UserAvatar({
         username={displayName}
         piece={av.type === 'default' ? av.piece : undefined}
         color={av.type === 'default' ? av.color : undefined}
-        style={av.type === 'default' ? av.style : undefined}
+        pieceStyle={av.type === 'default' ? av.style : undefined}
         className={`${className} shrink-0 text-[10px]`}
       />
     )
@@ -39,12 +39,13 @@ export function UserAvatar({
   return (
     <HoverCard openDelay={200} closeDelay={100}>
       <HoverCardTrigger asChild>
+        {/* eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/no-static-element-interactions -- only stops the click reaching a clickable table row; the avatar has no action of its own */}
         <span
           className={`relative inline-flex shrink-0 cursor-default ${className}`}
-          onClick={(e) => e.stopPropagation()}
+          onClick={(e) => { e.stopPropagation(); }}
         >
           {avatarEl}
-          {isPresent === true && (
+          {isPresent && (
             <span className="absolute bottom-0 right-0 h-2 w-2 rounded-full bg-green-500 ring-1 ring-background" />
           )}
         </span>

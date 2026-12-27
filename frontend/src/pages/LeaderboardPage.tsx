@@ -1,12 +1,11 @@
-import * as React from 'react'
-import { useMemo, useRef } from 'react'
+import type * as React from 'react'
+import { useMemo } from 'react'
 import { useNavigate, Link } from '@tanstack/react-router'
 import { Activity, CheckCircle2, XCircle } from 'lucide-react'
 import { PageWrapper } from '../components/PageWrapper'
 import { useAuth } from '../context/auth'
 import { ServerDataTable, serverCol, serverActionCol, type ServerColumn } from '../components/ServerDataTable'
 import type { FiltersOf } from '../components/ServerDataTable'
-import { observeFetch } from '../lib/tableContract'
 import { useUserFilterSpec } from '../hooks/useUserFilterSpec'
 import { useScheduleFilterSpec } from '../hooks/useScheduleFilterSpec'
 import { useScheduleSetFilterSpec } from '../hooks/useScheduleSetFilterSpec'
@@ -18,6 +17,7 @@ import { ScarecrowIcon } from '../components/TrainingItemTypeBadge'
 import { PositionBadge, getGlobalPosition } from '../components/leaderboard/PositionBadge'
 import { api } from '../lib/api'
 import type { LeaderboardRun, WeeklyLeaderboardRow } from '../lib/api'
+import { formatDelta } from '../components/leaderboard/formatDelta'
 
 const PAGE_SIZE = 50
 const WEEKLY_PAGE_SIZE = 10
@@ -81,21 +81,6 @@ const RUN_STATUS_FILTER = {
   },
 }
 
-function formatDelta(delta: number | null): React.ReactElement {
-  if (delta === null) return <span className="text-muted-foreground">—</span>
-  const sign = delta > 0 ? '+' : ''
-  const color =
-    delta > 0
-      ? 'text-green-600 dark:text-green-400'
-      : delta < 0
-        ? 'text-red-600 dark:text-red-400'
-        : 'text-muted-foreground'
-  return (
-    <span className={`tabular-nums text-xs ${color}`}>
-      {sign}{delta.toFixed(1)}%
-    </span>
-  )
-}
 
 export function LeaderboardPage(): React.ReactElement | null {
   const { user } = useAuth()
@@ -105,27 +90,8 @@ export function LeaderboardPage(): React.ReactElement | null {
   const scheduleFilterSpec = useScheduleFilterSpec('scheduleId')
   const scheduleSetFilterSpec = useScheduleSetFilterSpec('scheduleIds')
 
-  // Page refs for computing global position badge offsets in server-paginated mode.
-  // ServerDataTable sets pageIndex=0 in the tanstack table, so getGlobalPosition()
-  // returns a 1-based local index. We add the server-page offset to get global rank.
-  const runPageRef = useRef({ page: 1, pageSize: PAGE_SIZE })
-  const weeklyPageRef = useRef({ page: 1, pageSize: WEEKLY_PAGE_SIZE })
-
-  const runSource = useMemo(
-    () =>
-      observeFetch(api.leaderboard.listRuns(), (params) => {
-        runPageRef.current = { page: params.page, pageSize: params.pageSize }
-      }),
-    [],
-  )
-
-  const weeklySource = useMemo(
-    () =>
-      observeFetch(api.leaderboard.listWeekly(), (params) => {
-        weeklyPageRef.current = { page: params.page, pageSize: params.pageSize }
-      }),
-    [],
-  )
+  const runSource = useMemo(() => api.leaderboard.listRuns(), [])
+  const weeklySource = useMemo(() => api.leaderboard.listWeekly(), [])
 
   const runFilters = useMemo<FiltersOf<typeof runSource>>(
     () => [{ type: 'search', key: 'q' }, userFilterSpec, RUN_STATUS_FILTER, scheduleFilterSpec, RUN_STARTED_FILTER, RUN_AVG_RATING_FILTER, RUN_RESOLVED_FILTER],
@@ -144,8 +110,7 @@ export function LeaderboardPage(): React.ReactElement | null {
       header: '',
       meta: { className: 'w-12' },
       cell: ({ row, table }) => {
-        const { page, pageSize } = runPageRef.current
-        return <PositionBadge position={(page - 1) * pageSize + getGlobalPosition(row, table)} />
+        return <PositionBadge position={getGlobalPosition(row, table)} />
       },
     }),
     serverCol({
@@ -173,7 +138,7 @@ export function LeaderboardPage(): React.ReactElement | null {
           to="/app/schedules/$scheduleId"
           params={{ scheduleId: String(row.original.scheduleId) }}
           className="font-medium hover:underline"
-          onClick={(e) => e.stopPropagation()}
+          onClick={(e) => { e.stopPropagation(); }}
         >
           {row.original.scheduleName}
         </Link>
@@ -284,7 +249,7 @@ export function LeaderboardPage(): React.ReactElement | null {
         </span>
       ),
     }),
-  ], [user?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  ], [user?.id])  
 
   const weeklyColumns = useMemo<ServerColumn<WeeklyLeaderboardRow>[]>(() => [
     serverActionCol({
@@ -292,8 +257,7 @@ export function LeaderboardPage(): React.ReactElement | null {
       header: '',
       meta: { className: 'w-12' },
       cell: ({ row, table }) => {
-        const { page, pageSize } = weeklyPageRef.current
-        return <PositionBadge position={(page - 1) * pageSize + getGlobalPosition(row, table)} />
+        return <PositionBadge position={getGlobalPosition(row, table)} />
       },
     }),
     serverCol({
@@ -409,7 +373,7 @@ export function LeaderboardPage(): React.ReactElement | null {
           <span className="text-muted-foreground">—</span>
         ),
     }),
-  ], [user?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  ], [user?.id])  
 
   if (!user) return null
 

@@ -1,9 +1,9 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { useRef } from 'react'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../ui/tabs'
 import { ConceptIcon } from '../ConceptIcon'
 
-type Props = {
+interface Props {
   title: string
   badge?: React.ReactNode
   summary: string

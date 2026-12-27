@@ -1,4 +1,4 @@
-export type CalendarTick = { timeMs: number; shortLabel: string }
+export interface CalendarTick { timeMs: number; shortLabel: string }
 
 function formatCalendarLabel(ms: number, spanMs: number): string {
   const d = new Date(ms)

@@ -1,4 +1,4 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { useEffect, useState } from 'react'
 import { api, type DecoySourceRunMetadata } from '../../lib/api'
 import { DecoyDashboard } from './DecoyDashboard'
@@ -10,8 +10,8 @@ export function DecoyExplore(): React.ReactElement {
   useEffect(() => {
     api.sources.decoys
       .sourceRunMetadata()
-      .then((res) => setMetadata(res.metadata))
-      .catch(() => setMetadata(null))
+      .then((res) => { setMetadata(res.metadata); })
+      .catch(() => { setMetadata(null); })
   }, [])
 
   if (metadata === undefined) {

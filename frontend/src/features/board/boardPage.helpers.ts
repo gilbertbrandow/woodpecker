@@ -1,18 +1,18 @@
 import { Chess, type Move } from 'chess.js'
 import type { DisplayMove, PositionStatus, TrainingItemMetaPgnDisplay, OverviewAttemptView } from '../../lib/api'
-import { getStored, setStored } from '../../lib/storage'
+import { getStored, isNumber, setStored } from '../../lib/storage'
 
 export type Mode = 'loading' | 'focus' | 'failed' | 'overview'
 export type Orientation = 'white' | 'black'
-export type PendingPromotion = { orig: string; dest: string }
+export interface PendingPromotion { orig: string; dest: string }
 export type MoveFeedbackResult = 'correct' | 'wrong'
-export type MoveFeedbackState = {
+export interface MoveFeedbackState {
   lastMoveResult: MoveFeedbackResult | null
   lastMoveSquare: string | null
   isShowingMoveFeedback: boolean
 }
 
-export type BoardState = {
+export interface BoardState {
   boardKey: number
   boardSize: number
   fen: string
@@ -65,8 +65,8 @@ export function clampBoardScale(scale: number): number {
 }
 
 export function readBoardScale(): number {
-  const stored = getStored<unknown>(BOARD_SCALE_STORAGE_KEY)
-  return typeof stored === 'number' ? clampBoardScale(stored) : 1
+  const stored = getStored(BOARD_SCALE_STORAGE_KEY, isNumber)
+  return stored === null ? 1 : clampBoardScale(stored)
 }
 
 export function writeBoardScale(scale: number): void {
@@ -78,6 +78,11 @@ export function computeBoardSize(scale: number = readBoardScale()): number {
   if (!isDesktopBoardLayout()) return max
   return Math.max(MIN_BOARD_SIZE, Math.round(max * clampBoardScale(scale)))
 }
+
+export function snapBoardSize(size: number, pixelRatio: number): number {
+  return (Math.floor((size * pixelRatio) / 8) * 8) / pixelRatio
+}
+
 export const MOVE_FEEDBACK_SUCCESS_MS = 200
 export const WRONG_REVERT_MS = 500
 export const FAILED_TO_OVERVIEW_MS = 300
@@ -224,7 +229,7 @@ export function buildOverviewPgnDisplay(
   // Build subvariations: one entry per wrong move found in each variation
   const subvariations: DisplayMove[][] = []
   for (const variation of attemptMoves) {
-    if (!variation.length) continue
+    if (variation.length === 0) continue
     const varBoard = new Chess(baseFen)
     try { applyUci(varBoard, oppUci) } catch { continue }
     for (let pi = 0; pi < variation.length; pi++) {
@@ -263,7 +268,7 @@ export function computeFinalFen(fen: string, plies: (string | string[])[]): stri
 type AttemptBoardView = { terminalFen: string | null; lastMove: [string, string] | null } | null
 
 export function resolveOverviewBoardPosition(
-  attempts: ReadonlyArray<{ status: string; board: AttemptBoardView }>,
+  attempts: readonly { status: string; board: AttemptBoardView }[],
   plies: (string | string[])[],
   initialFen: string,
 ): { fen: string; lastMove: [string, string] | undefined } {
@@ -291,6 +296,12 @@ export type PlySelection =
   | { line: 'main'; index: number }
   | { line: 'subvariation'; subIndex: number; index: number }
 
+function feedbackResultFor(moveStatus: DisplayMove['moveStatus']): MoveFeedbackResult | null {
+  if (moveStatus === 'correct') return 'correct'
+  if (moveStatus === 'wrong') return 'wrong'
+  return null
+}
+
 function applyUciDisplay(
   chess: Chess,
   uci: string,
@@ -304,7 +315,6 @@ function applyUciDisplay(
       to: uci.slice(2, 4),
       promotion: uci.length === 5 ? uci[4] : undefined,
     })
-    if (!result) return null
     return {
       san: result.san,
       uci,
@@ -320,7 +330,7 @@ function applyUciDisplay(
   }
 }
 
-export type FailedModeWrongMove = {
+export interface FailedModeWrongMove {
   uci: string
   // Snapshot of failedRetryPlies at the time this wrong move was played.
   // Empty = wrong move at the same position as W1; non-empty = later position.
@@ -393,11 +403,12 @@ export function buildLivePgnDisplay(
     ? (failedModeWrongMoves.find(wm => wm.retryPliesAtWrongMove.length === failedRetryPlies.length) ?? null)
     : null
 
-  const mainlinePlies = w1Resolved
-    ? firstUnresolvedAtFrontier !== null
+  let mainlinePlies = [...pliesPlayed, firstWrongMove]
+  if (w1Resolved) {
+    mainlinePlies = firstUnresolvedAtFrontier !== null
       ? [...pliesPlayed, ...failedRetryPlies, firstUnresolvedAtFrontier.uci]
       : [...pliesPlayed, ...failedRetryPlies]
-    : [...pliesPlayed, firstWrongMove]
+  }
 
   const mainlineChess = new Chess(baseFen)
   const mainline: DisplayMove[] = [...contextMoves]
@@ -405,10 +416,9 @@ export function buildLivePgnDisplay(
     const isLastPly = i === mainlinePlies.length - 1
     const isWrongInMainline =
       (!w1Resolved && isLastPly) || (firstUnresolvedAtFrontier !== null && isLastPly)
-    const moveStatus: DisplayMove['moveStatus'] =
-      i === 0 ? 'opponent'
-      : isWrongInMainline ? 'wrong'
-      : null
+    let moveStatus: DisplayMove['moveStatus'] = null
+    if (i === 0) moveStatus = 'opponent'
+    else if (isWrongInMainline) moveStatus = 'wrong'
     const move = applyUciDisplay(mainlineChess, mainlinePlies[i], moveStatus)
     if (!move) break
     mainline.push(move)
@@ -464,8 +474,7 @@ export function resolveDisplayBoard(
         ply = overviewPgnDisplay.mainline[selectedPly.index]
       }
       if (ply) {
-        const feedbackResult: MoveFeedbackResult | null =
-          ply.moveStatus === 'correct' ? 'correct' : ply.moveStatus === 'wrong' ? 'wrong' : null
+        const feedbackResult = feedbackResultFor(ply.moveStatus)
         return {
           ...base,
           fen: ply.fen,
@@ -508,7 +517,7 @@ export function resolveDisplayBoard(
     }
   }
 
-  const ply = focusPgnDisplay.mainline[selectedPly.index]
+  const ply = focusPgnDisplay.mainline.at(selectedPly.index)
   if (!ply) return board
 
   // When the last mainline move is wrong (reverted on the board), the effective live
@@ -520,8 +529,7 @@ export function resolveDisplayBoard(
     : selectedPly.index === lastIdx
   if (isAtHeadPly) return board
 
-  const feedbackResult: MoveFeedbackResult | null =
-    ply.moveStatus === 'correct' ? 'correct' : ply.moveStatus === 'wrong' ? 'wrong' : null
+  const feedbackResult = feedbackResultFor(ply.moveStatus)
   return {
     ...board,
     fen: ply.fen,

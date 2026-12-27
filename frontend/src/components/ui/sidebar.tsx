@@ -7,17 +7,13 @@ import { useIsMobile } from '../../hooks/use-mobile'
 import { Button } from './button'
 import { Separator } from './separator'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from './sheet'
-import { Skeleton } from './skeleton'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './tooltip'
 
 const SIDEBAR_COOKIE_NAME = 'sidebar_state'
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
-const SIDEBAR_WIDTH = '16rem'
-const SIDEBAR_WIDTH_MOBILE = '18rem'
-const SIDEBAR_WIDTH_ICON = '3rem'
 const SIDEBAR_KEYBOARD_SHORTCUT = 'b'
 
-type SidebarContextProps = {
+interface SidebarContextProps {
   state: 'expanded' | 'collapsed'
   open: boolean
   setOpen: (open: boolean) => void
@@ -28,9 +24,10 @@ type SidebarContextProps = {
 }
 
 const SidebarContext = React.createContext<SidebarContextProps | null>(null)
+SidebarContext.displayName = 'SidebarContext'
 
 export function useSidebar(): SidebarContextProps {
-  const context = React.useContext(SidebarContext)
+  const context = React.use(SidebarContext)
   if (!context) throw new Error('useSidebar must be used within a SidebarProvider.')
   return context
 }
@@ -46,14 +43,13 @@ export function SidebarProvider({
   open: openProp,
   onOpenChange: setOpenProp,
   className,
-  style,
   children,
   ...props
 }: SidebarProviderProps): React.ReactElement {
   const isMobile = useIsMobile()
   const [openMobile, setOpenMobile] = React.useState(false)
-  const [_open, _setOpen] = React.useState(defaultOpen)
-  const open = openProp ?? _open
+  const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen)
+  const open = openProp ?? uncontrolledOpen
 
   const setOpen = React.useCallback(
     (value: boolean) => {
@@ -61,7 +57,7 @@ export function SidebarProvider({
       if (setOpenProp) {
         setOpenProp(openState)
       } else {
-        _setOpen(openState)
+        setUncontrolledOpen(openState)
       }
       document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`
     },
@@ -69,7 +65,8 @@ export function SidebarProvider({
   )
 
   const toggleSidebar = React.useCallback(() => {
-    return isMobile ? setOpenMobile((v) => !v) : setOpen(!open)
+    if (isMobile) setOpenMobile((v) => !v)
+    else setOpen(!open)
   }, [isMobile, open, setOpen])
 
   React.useEffect(() => {
@@ -80,7 +77,7 @@ export function SidebarProvider({
       }
     }
     window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
+    return () => { window.removeEventListener('keydown', handleKeyDown); }
   }, [toggleSidebar])
 
   const state = open ? 'expanded' : 'collapsed'
@@ -91,18 +88,17 @@ export function SidebarProvider({
   )
 
   return (
-    <SidebarContext.Provider value={contextValue}>
+    <SidebarContext value={contextValue}>
       <TooltipProvider delayDuration={0}>
         <div
           data-slot="sidebar-wrapper"
-          style={{ '--sidebar-width': SIDEBAR_WIDTH, '--sidebar-width-icon': SIDEBAR_WIDTH_ICON, ...style } as React.CSSProperties}
-          className={cn('group/sidebar-wrapper flex min-h-svh w-full has-[[data-variant=inset]]:bg-sidebar', className)}
+          className={cn('group/sidebar-wrapper flex min-h-svh w-full [--sidebar-width-icon:3rem] [--sidebar-width:16rem] has-[[data-variant=inset]]:bg-sidebar', className)}
           {...props}
         >
           {children}
         </div>
       </TooltipProvider>
-    </SidebarContext.Provider>
+    </SidebarContext>
   )
 }
 
@@ -141,8 +137,7 @@ export function Sidebar({
           data-sidebar="sidebar"
           data-slot="sidebar"
           data-mobile="true"
-          className="w-[var(--sidebar-width)] bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
-          style={{ '--sidebar-width': SIDEBAR_WIDTH_MOBILE } as React.CSSProperties}
+          className="w-[var(--sidebar-width)] bg-sidebar p-0 text-sidebar-foreground [--sidebar-width:18rem] [&>button]:hidden"
           side={side}
         >
           <SheetHeader className="sr-only">
@@ -224,6 +219,7 @@ export function SidebarRail({ className, ...props }: React.ComponentProps<'butto
   const { toggleSidebar } = useSidebar()
   return (
     <button
+      type="button"
       data-sidebar="rail"
       data-slot="sidebar-rail"
       aria-label="Toggle Sidebar"
@@ -411,41 +407,39 @@ type SidebarMenuButtonProps = React.ComponentProps<'button'> & {
   tooltip?: string | React.ComponentProps<typeof TooltipContent>
 } & VariantProps<typeof sidebarMenuButtonVariants>
 
-export const SidebarMenuButton = React.forwardRef<HTMLButtonElement, SidebarMenuButtonProps>(
-  ({ asChild = false, isActive = false, variant = 'default', size = 'default', tooltip, className, ...props }, ref) => {
-    const Comp = asChild ? Slot : 'button'
-    const { isMobile, state } = useSidebar()
+export const SidebarMenuButton = ({ asChild = false, isActive = false, variant = 'default', size = 'default', tooltip, className, ref, ...props }: SidebarMenuButtonProps & { ref?: React.Ref<HTMLButtonElement> }) => {
+  const Comp = asChild ? Slot : 'button'
+  const { isMobile, state } = useSidebar()
 
-    const button = (
-      <Comp
-        ref={ref}
-        data-slot="sidebar-menu-button"
-        data-sidebar="menu-button"
-        data-size={size}
-        data-active={isActive ? 'true' : undefined}
-        className={cn(sidebarMenuButtonVariants({ variant, size }), className)}
-        {...props}
+  const button = (
+    <Comp
+      ref={ref}
+      data-slot="sidebar-menu-button"
+      data-sidebar="menu-button"
+      data-size={size}
+      data-active={isActive ? 'true' : undefined}
+      className={cn(sidebarMenuButtonVariants({ variant, size }), className)}
+      {...props}
+    />
+  )
+
+  if (tooltip === undefined || tooltip === '') return button
+
+  const tooltipProps: React.ComponentProps<typeof TooltipContent> =
+    typeof tooltip === 'string' ? { children: tooltip } : tooltip
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{button}</TooltipTrigger>
+      <TooltipContent
+        side="right"
+        align="center"
+        hidden={state !== 'collapsed' || isMobile}
+        {...tooltipProps}
       />
-    )
-
-    if (!tooltip) return button
-
-    const tooltipProps: React.ComponentProps<typeof TooltipContent> =
-      typeof tooltip === 'string' ? { children: tooltip } : tooltip
-
-    return (
-      <Tooltip>
-        <TooltipTrigger asChild>{button}</TooltipTrigger>
-        <TooltipContent
-          side="right"
-          align="center"
-          hidden={state !== 'collapsed' || isMobile}
-          {...tooltipProps}
-        />
-      </Tooltip>
-    )
-  },
-)
+    </Tooltip>
+  )
+}
 SidebarMenuButton.displayName = 'SidebarMenuButton'
 
 type SidebarMenuActionProps = React.ComponentProps<'button'> & {
@@ -484,27 +478,6 @@ export function SidebarMenuBadge({ className, ...props }: React.ComponentProps<'
   )
 }
 
-type SidebarMenuSkeletonProps = React.ComponentProps<'div'> & { showIcon?: boolean }
-
-export function SidebarMenuSkeleton({ className, showIcon = false, ...props }: SidebarMenuSkeletonProps): React.ReactElement {
-  const [width] = React.useState(() => `${Math.floor(Math.random() * 40) + 50}%`)
-
-  return (
-    <div
-      data-slot="sidebar-menu-skeleton"
-      data-sidebar="menu-skeleton"
-      className={cn('flex h-8 items-center gap-2 rounded-md px-2', className)}
-      {...props}
-    >
-      {showIcon && <Skeleton className="size-4 rounded-md" data-sidebar="menu-skeleton-icon" />}
-      <Skeleton
-        className="h-4 flex-1"
-        data-sidebar="menu-skeleton-text"
-        style={{ maxWidth: width }}
-      />
-    </div>
-  )
-}
 
 export function SidebarMenuSub({ className, ...props }: React.ComponentProps<'ul'>): React.ReactElement {
   return (

@@ -1,4 +1,4 @@
-import * as React from "react";
+import type * as React from "react";
 import { useMemo } from "react";
 import { useNavigate, Link } from "@tanstack/react-router";
 import { formatDate } from "../../lib/utils";
@@ -36,11 +36,11 @@ const STATUS_OPTIONS = {
   aborted: { label: "Aborted", icon: <XCircle className="h-3.5 w-3.5 text-red-600" /> },
 }
 
-type TrainingTableProps = {
+interface TrainingTableProps {
   scheduleId?: number;
   hideSchedule?: boolean;
   tableId?: string;
-};
+}
 
 export function TrainingTable({
   scheduleId,
@@ -70,7 +70,7 @@ export function TrainingTable({
         cell: ({ row }) => (
           <StatusBadge
             status={trainingStateToStatusValue(
-              row.original.trainingState?.state ?? row.original.status,
+              row.original.trainingState.state,
             )}
           />
         ),
@@ -109,7 +109,7 @@ export function TrainingTable({
                 params={{ scheduleId: String(row.original.scheduleId) }}
                 className="font-medium hover:underline"
                 title={row.original.scheduleName}
-                onClick={(e) => e.stopPropagation()}
+                onClick={(e) => { e.stopPropagation(); }}
               >
                 {row.original.scheduleName}
               </Link>
@@ -126,7 +126,7 @@ export function TrainingTable({
                 params={{ subsetId: String(row.original.subsetId) }}
                 className="font-medium hover:underline"
                 title={row.original.subsetName}
-                onClick={(e) => e.stopPropagation()}
+                onClick={(e) => { e.stopPropagation(); }}
               >
                 {row.original.subsetName}
               </Link>

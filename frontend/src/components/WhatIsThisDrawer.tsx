@@ -1,4 +1,4 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { Info } from 'lucide-react'
 import { Link } from '@tanstack/react-router'
 import { Drawer, DrawerTrigger, DrawerContent } from './ui/drawer'
@@ -13,7 +13,7 @@ export function WhatIsThisDrawer({ title, description, triggerLabel = 'What is t
   return (
     <Drawer>
       <DrawerTrigger asChild>
-        <button className="inline-flex w-fit items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground">
+        <button type="button" className="inline-flex w-fit items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground">
           <Info className="h-3.5 w-3.5 shrink-0" />
           {triggerLabel}
         </button>

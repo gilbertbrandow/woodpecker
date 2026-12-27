@@ -1,7 +1,7 @@
-import * as React from 'react'
+import type * as React from 'react'
 import * as SliderPrimitive from '@radix-ui/react-slider'
 
-type ThemeSliderProps = {
+interface ThemeSliderProps {
   value: number
   onChange: (v: number) => void
   disabled?: boolean
@@ -36,7 +36,7 @@ export function ThemeSlider({ value, onChange, disabled = false, ariaLabel }: Th
         step={0.5}
         value={[internal]}
         onValueChange={(vals) => {
-          const v = vals[0]
+          const v = vals.at(0)
           if (v !== undefined) {
             onChange(snapWeight(internalToWeight(v)))
           }
@@ -48,8 +48,7 @@ export function ThemeSlider({ value, onChange, disabled = false, ariaLabel }: Th
           <SliderPrimitive.Range className="absolute h-full bg-transparent" />
         </SliderPrimitive.Track>
         <div
-          className="pointer-events-none absolute h-2.5 w-px -translate-x-1/2 bg-muted-foreground/40"
-          style={{ left: `${INTERNAL_MID}%` }}
+          className="pointer-events-none absolute h-2.5 w-px -translate-x-1/2 bg-muted-foreground/40 left-1/2"
         />
         <SliderPrimitive.Thumb aria-label={ariaLabel} className="block h-3.5 w-3.5 cursor-grab rounded-full bg-foreground shadow-sm transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:cursor-grabbing active:shadow-md disabled:pointer-events-none disabled:opacity-50" />
       </SliderPrimitive.Root>

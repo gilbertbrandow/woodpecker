@@ -1,10 +1,10 @@
-import * as React from 'react'
+import type * as React from 'react'
 import type { SelectableUser } from '../../lib/api'
 import { OverviewActionsSection } from './OverviewActionsSection'
 import { OverviewAttemptHistoryTable } from './OverviewAttemptHistoryTable'
 import type { OverviewAttemptHistoryRow } from './OverviewAttemptHistoryTable'
 
-type OverviewSidebarRightProps = {
+interface OverviewSidebarRightProps {
   isLoadingNextPuzzle: boolean
   onNextPuzzle: () => void
   onRetake: () => void
@@ -35,7 +35,7 @@ export function OverviewSidebarRight({
 }: OverviewSidebarRightProps): React.ReactElement {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {topSlot != null && (
+      {topSlot !== null && topSlot !== undefined && (
         <div className="min-h-0 flex-[0_1_auto] flex flex-col">
           {topSlot}
         </div>

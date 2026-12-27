@@ -1,6 +1,6 @@
 import * as React from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
-import { ComposedChart, Line, XAxis, YAxis, CartesianGrid, ReferenceLine, ReferenceDot, Customized } from 'recharts'
+import { ComposedChart, Line, XAxis, YAxis, CartesianGrid, ReferenceLine, ReferenceDot, usePlotArea, useXAxisScale, useYAxisScale } from 'recharts'
 import type { DotProps } from 'recharts'
 import { CheckSquare, Square, Plus, X, Trash2 } from 'lucide-react'
 import { ChartContainer, ChartTooltip, type ChartConfig } from '../../components/ui/chart'
@@ -11,19 +11,20 @@ import { DefaultAvatar } from '../../components/DefaultAvatar'
 import { parseAvatarValue, AVATAR_COLOR_VALUES, resolveAvatarDefaults } from '../../lib/avatar'
 import { UserAvatar } from '../../components/UserAvatar'
 import { ServerDataTable, serverCol, type ServerColumn, type FiltersOf } from '../../components/ServerDataTable'
-import { getStored, setStored } from '../../lib/storage'
+import { getStored, isNumberArray, setStored } from '../../lib/storage'
 import { api } from '../../lib/api'
 import { DATA_ICONS, CONCEPT_ICONS } from '../../lib/icons'
 import { useUserFilterSpec } from '../../hooks/useUserFilterSpec'
 import { useScheduleFilterSpec } from '../../hooks/useScheduleFilterSpec'
 import type { AccuracyChartData, RunAccuracySeries, SubsetRunRow, RunTrainingItemOverview, UserRef } from '../../lib/api'
 import { cn } from '../../lib/utils'
+import { ignoreHandledError } from '../../lib/noop'
+import { useChartsReady } from '../../hooks/useChartsReady'
 
-type AccuracyChartCardProps = {
+interface AccuracyChartCardProps {
   runId: number
   subsetId: number | null
   scheduleId: number | null
-  scheduleName: string | null
   accuracyChart: AccuracyChartData
   accuracy: RunTrainingItemOverview['stats']['accuracy']
   averageSolveTime: RunTrainingItemOverview['stats']['averageSolveTime']
@@ -111,7 +112,7 @@ const CHART_CONFIG: ChartConfig = {
   self: { color: 'hsl(var(--chart-1))' },
 }
 
-type ChartPoint = { x: number; self: number | null } & { [key: string]: number | null | number }
+type ChartPoint = { x: number; self: number | null } & Record<string, number | null  >
 
 function PulsingDot({ cx = 0, cy = 0 }: { cx?: number; cy?: number }): React.ReactElement {
   return (
@@ -122,6 +123,22 @@ function PulsingDot({ cx = 0, cy = 0 }: { cx?: number; cy?: number }): React.Rea
       </circle>
       <circle r={4} fill="hsl(var(--foreground))" stroke="var(--color-self)" strokeWidth={2} />
     </g>
+  )
+}
+
+const AVATAR_RING_SIZE_CLASSES: Record<number, string> = {
+  16: 'h-4 w-4',
+  22: 'h-[22px] w-[22px]',
+}
+
+function AvatarRing({ borderColor, size, children }: { borderColor: string; size: number; children: React.ReactNode }): React.ReactElement {
+  return (
+    <span className={cn('relative block shrink-0 overflow-hidden rounded-full', AVATAR_RING_SIZE_CLASSES[size])}>
+      {children}
+      <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
+        <circle cx={size / 2} cy={size / 2} r={size / 2 - 0.75} fill="none" stroke={borderColor} strokeWidth={1.5} />
+      </svg>
+    </span>
   )
 }
 
@@ -139,19 +156,16 @@ function AvatarDot({
   return (
     <foreignObject x={cx - r} y={cy - r} width={AV_SIZE} height={AV_SIZE}>
       {av.type === 'custom' ? (
-        <img
-          src={av.url}
-          width={AV_SIZE}
-          height={AV_SIZE}
-          style={{ borderRadius: '50%', border: `1.5px solid ${borderColor}`, objectFit: 'cover', display: 'block', boxSizing: 'border-box' }}
-        />
+        <AvatarRing borderColor={borderColor} size={AV_SIZE}>
+          <img src={av.url} alt="" width={AV_SIZE} height={AV_SIZE} className="block h-full w-full rounded-full object-cover" />
+        </AvatarRing>
       ) : (
-        <div style={{ width: AV_SIZE, height: AV_SIZE, borderRadius: '50%', overflow: 'hidden', boxSizing: 'border-box' }}>
+        <div className="box-border h-[22px] w-[22px] overflow-hidden rounded-full">
           <DefaultAvatar
             username={displayName}
             piece={av.type === 'default' ? av.piece : undefined}
             color={av.type === 'default' ? av.color : undefined}
-            style={av.type === 'default' ? av.style : undefined}
+            pieceStyle={av.type === 'default' ? av.style : undefined}
             className="h-full w-full"
           />
         </div>
@@ -165,21 +179,18 @@ function MiniAvatar({ user, borderColor }: { user: Pick<UserRef, 'avatarUrl' | '
   const av = parseAvatarValue(user.avatarUrl)
   if (av.type === 'custom') {
     return (
-      <img
-        src={av.url}
-        width={size}
-        height={size}
-        style={{ borderRadius: '50%', border: `1.5px solid ${borderColor}`, objectFit: 'cover', flexShrink: 0, display: 'block', boxSizing: 'border-box' }}
-      />
+      <AvatarRing borderColor={borderColor} size={size}>
+        <img src={av.url} alt="" width={size} height={size} className="block h-full w-full shrink-0 rounded-full object-cover" />
+      </AvatarRing>
     )
   }
   return (
-    <div style={{ width: size, height: size, borderRadius: '50%', overflow: 'hidden', flexShrink: 0, boxSizing: 'border-box' }}>
+    <div className="box-border h-4 w-4 shrink-0 overflow-hidden rounded-full">
       <DefaultAvatar
         username={user.displayName}
         piece={av.type === 'default' ? av.piece : undefined}
         color={av.type === 'default' ? av.color : undefined}
-        style={av.type === 'default' ? av.style : undefined}
+        pieceStyle={av.type === 'default' ? av.style : undefined}
         className="h-full w-full"
       />
     </div>
@@ -190,10 +201,76 @@ function MiniAvatar({ user, borderColor }: { user: Pick<UserRef, 'avatarUrl' | '
 // Series localStorage cache
 // ---------------------------------------------------------------------------
 
+interface CompetitorAvatarLayerProps {
+  competitors: { user: UserRef; points: number[] }[]
+  competitorColors: string[]
+}
+
+function CompetitorAvatarLayer({ competitors, competitorColors }: CompetitorAvatarLayerProps): React.ReactElement | null {
+  const xScale = useXAxisScale()
+  const yScale = useYAxisScale()
+  const plotArea = usePlotArea()
+  if (!xScale || !yScale || !plotArea) return null
+  const yRangeMin = plotArea.y
+  const yRangeMax = plotArea.y + plotArea.height
+
+  const positions = competitors
+    .map((c, i) => {
+      const lastPoint = c.points.at(-1)
+      if (lastPoint === undefined) return null
+      return {
+        user: c.user,
+        borderColor: competitorColors[i],
+        cx: xScale(c.points.length) ?? 0,
+        cy: yScale(lastPoint) ?? 0,
+      }
+    })
+    .filter((p): p is NonNullable<typeof p> => p !== null)
+    .sort((a, b) => a.cy - b.cy)
+
+  for (let i = 1; i < positions.length; i++) {
+    const prev = positions[i - 1]
+    const curr = positions[i]
+    if (curr.cy - prev.cy < AV_SIZE + 2) curr.cy = prev.cy + AV_SIZE + 2
+  }
+  for (const p of positions) {
+    p.cy = Math.max(yRangeMin + AV_SIZE / 2, Math.min(yRangeMax - AV_SIZE / 2, p.cy))
+  }
+
+  return (
+    <>
+      {positions.map((p) => (
+        <AvatarDot
+          key={p.user.id}
+          cx={p.cx}
+          cy={p.cy}
+          avatarUrl={p.user.avatarUrl}
+          displayName={p.user.displayName}
+          borderColor={p.borderColor}
+        />
+      ))}
+    </>
+  )
+}
+
 const SERIES_CACHE_PREFIX = 'run-series:'
 
+function isRunAccuracySeries(value: unknown): value is RunAccuracySeries {
+  if (typeof value !== 'object' || value === null) return false
+  const series = value as Partial<Record<keyof RunAccuracySeries, unknown>>
+  return (
+    typeof series.runId === 'number' &&
+    typeof series.runIndex === 'number' &&
+    typeof series.scheduleId === 'number' &&
+    typeof series.scheduleName === 'string' &&
+    typeof series.isCompleted === 'boolean' &&
+    typeof series.user === 'object' && series.user !== null &&
+    isNumberArray(series.points)
+  )
+}
+
 function readCachedSeries(runId: number): RunAccuracySeries | null {
-  return getStored<RunAccuracySeries>(`${SERIES_CACHE_PREFIX}${runId}`)
+  return getStored(`${SERIES_CACHE_PREFIX}${runId}`, isRunAccuracySeries)
 }
 
 function writeCachedSeries(series: RunAccuracySeries): void {
@@ -208,7 +285,7 @@ function writeCachedSeries(series: RunAccuracySeries): void {
 
 const PICKER_SEARCH_FILTER = { type: 'search' as const, key: 'q' as const }
 
-type SubsetRunPickerTableProps = {
+interface SubsetRunPickerTableProps {
   subsetId: number
   selectedRunIds: number[]
   currentRunId: number
@@ -321,7 +398,7 @@ function SubsetRunPickerTable({ subsetId, selectedRunIds, currentRunId, onToggle
 // Picker dialog
 // ---------------------------------------------------------------------------
 
-type ComparisonPickerDialogProps = {
+interface ComparisonPickerDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   subsetId: number
@@ -382,28 +459,34 @@ function ComparisonPickerDialog({
 // Main card
 // ---------------------------------------------------------------------------
 
+function niceStepMultiplier(fraction: number): number {
+  if (fraction <= 1) return 1
+  if (fraction <= 2) return 2
+  if (fraction <= 5) return 5
+  return 10
+}
+
 export function AccuracyChartCard({
   runId,
   subsetId,
   scheduleId,
-  scheduleName: _scheduleName,
   accuracyChart,
   accuracy,
   averageSolveTime,
   currentUser,
 }: AccuracyChartCardProps): React.ReactElement {
-  const [mounted, setMounted] = React.useState(false)
+  const mounted = useChartsReady()
   const [pickerOpen, setPickerOpen] = React.useState(false)
 
   const storageKey = `accuracy-overlays:${runId}`
 
   const [selectedRunIds, setSelectedRunIds] = React.useState<number[]>(() =>
-    getStored<number[]>(storageKey) ?? []
+    getStored(storageKey, isNumberArray) ?? []
   )
 
   const [overlayCache, setOverlayCache] = React.useState<Map<number, RunAccuracySeries>>(() => {
     const cache = new Map<number, RunAccuracySeries>()
-    const saved = getStored<number[]>(`accuracy-overlays:${runId}`) ?? []
+    const saved = getStored(`accuracy-overlays:${runId}`, isNumberArray) ?? []
     for (const id of saved) {
       const cached = readCachedSeries(id)
       if (cached !== null) cache.set(id, cached)
@@ -411,14 +494,14 @@ export function AccuracyChartCard({
     return cache
   })
 
-  React.useEffect(() => { setMounted(true) }, [])
-
   React.useEffect(() => {
     setStored(storageKey, selectedRunIds)
   }, [storageKey, selectedRunIds])
 
+  const uncachedRunIds = React.useEffectEvent((ids: number[]): number[] => ids.filter(id => !overlayCache.has(id)))
+
   React.useEffect(() => {
-    const toFetch = selectedRunIds.filter(id => !overlayCache.has(id))
+    const toFetch = uncachedRunIds(selectedRunIds)
     if (toFetch.length === 0) return
     api.runs.getAccuracySeriesBatch(toFetch)
       .then(results => {
@@ -431,9 +514,7 @@ export function AccuracyChartCard({
           return next
         })
       })
-      .catch(() => {})
-  // overlayCache intentionally omitted — cache only grows, no need to re-run when it changes
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+      .catch(ignoreHandledError)
   }, [selectedRunIds])
 
   const handleToggleRun = React.useCallback((toggledRunId: number) => {
@@ -444,7 +525,7 @@ export function AccuracyChartCard({
     })
   }, [])
 
-  const handleClearAll = React.useCallback(() => setSelectedRunIds([]), [])
+  const handleClearAll = React.useCallback(() => { setSelectedRunIds([]); }, [])
 
   const { points, totalItems, targetAccuracy } = accuracyChart
 
@@ -480,7 +561,7 @@ export function AccuracyChartCard({
     const rough = totalItems / 5
     const mag = Math.pow(10, Math.floor(Math.log10(rough)))
     const frac = rough / mag
-    const step = frac <= 1 ? mag : frac <= 2 ? 2 * mag : frac <= 5 ? 5 * mag : 10 * mag
+    const step = niceStepMultiplier(frac) * mag
     const ticks: number[] = []
     for (let t = step; t < totalItems; t += step) ticks.push(t)
     ticks.push(totalItems)
@@ -492,50 +573,6 @@ export function AccuracyChartCard({
     [competitors],
   )
 
-  const avatarLayer = React.useCallback((rechartsProps: Record<string, unknown>) => {
-    const xAxisMap = rechartsProps.xAxisMap as Record<string, { scale: (v: number) => number }> | undefined
-    const yAxisMap = rechartsProps.yAxisMap as Record<string, { scale: (v: number) => number; range: () => number[] }> | undefined
-    if (!xAxisMap || !yAxisMap) return null
-    const xScale = Object.values(xAxisMap)[0]?.scale
-    const yScale = Object.values(yAxisMap)[0]?.scale
-    const yRange = Object.values(yAxisMap)[0]?.range()
-    if (!xScale || !yScale || !yRange) return null
-    const [yRangeMin, yRangeMax] = [Math.min(...yRange), Math.max(...yRange)]
-
-    const positions = competitors
-      .map((c, i) => (c.points.length > 0 ? {
-        user: c.user,
-        borderColor: competitorColors[i],
-        cx: xScale(c.points.length),
-        cy: yScale(c.points[c.points.length - 1]),
-      } : null))
-      .filter((p): p is NonNullable<typeof p> => p !== null)
-      .sort((a, b) => a.cy - b.cy)
-
-    for (let i = 1; i < positions.length; i++) {
-      const prev = positions[i - 1]
-      const curr = positions[i]
-      if (curr.cy - prev.cy < AV_SIZE + 2) curr.cy = prev.cy + AV_SIZE + 2
-    }
-    for (const p of positions) {
-      p.cy = Math.max(yRangeMin + AV_SIZE / 2, Math.min(yRangeMax - AV_SIZE / 2, p.cy))
-    }
-
-    return (
-      <>
-        {positions.map((p) => (
-          <AvatarDot
-            key={p.user.id}
-            cx={p.cx}
-            cy={p.cy}
-            avatarUrl={p.user.avatarUrl}
-            displayName={p.user.displayName}
-            borderColor={p.borderColor}
-          />
-        ))}
-      </>
-    )
-  }, [competitors, competitorColors])
 
   const canCompare = subsetId !== null
 
@@ -549,7 +586,7 @@ export function AccuracyChartCard({
         {canCompare && (
           <button
             type="button"
-            onClick={() => setPickerOpen(true)}
+            onClick={() => { setPickerOpen(true); }}
             className={cn(
               'flex items-center gap-1 rounded-md border px-2 py-1 text-xs transition-colors hover:bg-accent',
               selectedRunIds.length > 0 ? 'border-primary/40 text-primary' : 'text-muted-foreground',
@@ -594,10 +631,10 @@ export function AccuracyChartCard({
             <CartesianGrid vertical={false} stroke="hsl(var(--border))" strokeOpacity={1} />
             <ChartTooltip
               content={({ active, payload, label }) => {
-                if (!active || !payload?.length) return null
+                if (!active || payload.length === 0) return null
                 const x = label as number
                 const visible = payload
-                  .filter((p) => p.value !== null && p.value !== undefined)
+                  .filter((p) => p.value !== undefined)
                   .sort((a, b) => (b.value as number) - (a.value as number))
                 return (
                   <div className="rounded border bg-background px-3 py-2 text-xs shadow-md">
@@ -688,7 +725,7 @@ export function AccuracyChartCard({
               />
             )}
 
-            <Customized component={avatarLayer} />
+            <CompetitorAvatarLayer competitors={competitors} competitorColors={competitorColors} />
           </ComposedChart>
           </ChartContainer>
         </div>
@@ -713,9 +750,9 @@ export function AccuracyChartCard({
               <span className="text-xs font-medium text-muted-foreground">Accuracy (%)</span>
               <div className="flex items-baseline gap-2">
                 <span className="tabular-nums text-2xl font-semibold">
-                  {accuracy.valuePct !== null ? `${accuracy.valuePct.toFixed(2)}` : '—'}
+                  {accuracy.valuePct !== null ? accuracy.valuePct.toFixed(2) : '—'}
                 </span>
-                <DeltaBadge delta={accuracy.deltaPct} goodWhenPositive={true} format={(n) => `${n.toFixed(2)}`} />
+                <DeltaBadge delta={accuracy.deltaPct} goodWhenPositive format={(n) => n.toFixed(2)} />
               </div>
             </div>
           </TooltipTrigger>

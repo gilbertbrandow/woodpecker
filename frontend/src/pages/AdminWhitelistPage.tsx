@@ -1,5 +1,5 @@
-import * as React from 'react'
-import { useMemo, useRef, useState } from 'react'
+import type * as React from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { CheckCircle2, Clock, Loader2, Plus, Trash2 } from 'lucide-react'
 import { Badge } from '../components/ui/badge'
@@ -34,10 +34,8 @@ const SOURCE = api.admin.whitelist()
 export function AdminWhitelistPage(): React.ReactElement {
   const [refreshKey, setRefreshKey] = useState(0)
   const [deletingUsername, setDeletingUsername] = useState<string | null>(null)
-  const deletingUsernameRef = useRef(deletingUsername)
-  deletingUsernameRef.current = deletingUsername
 
-  const handleDelete = async (username: string): Promise<void> => {
+  const handleDelete = useCallback(async (username: string): Promise<void> => {
     setDeletingUsername(username)
     try {
       await api.admin.deleteWhitelist(username)
@@ -48,9 +46,7 @@ export function AdminWhitelistPage(): React.ReactElement {
     } finally {
       setDeletingUsername(null)
     }
-  }
-  const handleDeleteRef = useRef(handleDelete)
-  handleDeleteRef.current = handleDelete
+  }, [])
 
   const columns = useMemo<ServerColumn<AdminWhitelistEntry>[]>(
     () => [
@@ -97,12 +93,12 @@ export function AdminWhitelistPage(): React.ReactElement {
               <AlertDialogTrigger asChild>
                 <button
                   type="button"
-                  disabled={deletingUsernameRef.current !== null}
+                  disabled={deletingUsername !== null}
                   className="flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40"
                   aria-label="Remove from whitelist"
-                  onClick={(e) => e.stopPropagation()}
+                  onClick={(e) => { e.stopPropagation(); }}
                 >
-                  {deletingUsernameRef.current === username ? (
+                  {deletingUsername === username ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : (
                     <Trash2 className="h-3.5 w-3.5" />
@@ -119,7 +115,7 @@ export function AdminWhitelistPage(): React.ReactElement {
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                   <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction onClick={() => void handleDeleteRef.current(username)}>
+                  <AlertDialogAction onClick={() => void handleDelete(username)}>
                     Remove
                   </AlertDialogAction>
                 </AlertDialogFooter>
@@ -129,7 +125,7 @@ export function AdminWhitelistPage(): React.ReactElement {
         },
       }),
     ],
-    [],
+    [deletingUsername, handleDelete],
   )
 
   const filters = useMemo<FiltersOf<typeof SOURCE>>(
