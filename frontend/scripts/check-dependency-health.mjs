@@ -39,7 +39,7 @@ const cutoff = new Date()
 cutoff.setMonth(cutoff.getMonth() - STALE_AFTER_MONTHS)
 
 const lastStableRelease = async (registryName) => {
-  const response = await fetch(`${REGISTRY}/${registryName.replace('/', '%2F')}`)
+  const response = await fetch(`${REGISTRY}/${registryName.replaceAll('/', '%2F')}`)
   if (!response.ok) throw new Error(`${registryName}: registry answered ${response.status}`)
   const { time } = await response.json()
   return Object.entries(time)
