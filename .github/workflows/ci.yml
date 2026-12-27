@@ -218,7 +218,8 @@ jobs:
       LICHESS_REDIRECT_URI: http://localhost/api/auth/callback
       APP_ORIGIN: http://localhost
       BACKUP_BUCKET: unused
-      GHCR_OWNER: unused
+      GHCR_OWNER: ci
+      ENV_FILE: ${{ github.workspace }}/.deploy-rehearsal.env
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -229,26 +230,32 @@ jobs:
           version: "0.14.0"
 
       - name: Build
-        run: docker build --target prod -t woodpecker-backend:ci backend/
+        run: docker build --target prod -t woodpecker-backend:ci -t "ghcr.io/${GHCR_OWNER}/woodpecker-backend:good" backend/
 
-      - name: Smoke test prod image
-        id: smoke
+      - name: Build rehearsal images and certificate
         run: |
-          docker compose up -d --no-build db backend
-          for attempt in $(seq 1 30); do
-            docker compose exec -T backend true 2>/dev/null && break
-            if [ "$attempt" = 30 ]; then
-              echo "::error::The backend container did not start."
-              exit 1
-            fi
-            sleep 2
-          done
-          docker compose exec -T backend alembic upgrade head
-          docker compose exec -T backend python - < backend/scripts/smoke_test_prod.py
+          deploy/scripts/rehearse-deploy.sh images
+          deploy/scripts/rehearse-deploy.sh certs
 
-      - name: Backend logs
-        if: failure() && steps.smoke.outcome == 'failure'
-        run: docker compose logs backend
+      - name: Rehearse the first deploy and smoke test the prod image
+        run: |
+          deploy/scripts/rehearse-deploy.sh first
+          IMAGE_TAG=good docker compose exec -T backend python - < backend/scripts/smoke_test_prod.py
+
+      - name: Rehearse a failing migration
+        run: deploy/scripts/rehearse-deploy.sh failing-migration
+
+      - name: Rehearse a failing health gate
+        run: deploy/scripts/rehearse-deploy.sh failing-health
+
+      - name: Rehearse a second deploy and the image prune
+        run: deploy/scripts/rehearse-deploy.sh prune
+
+      - name: Rehearsal logs
+        if: failure()
+        run: |
+          IMAGE_TAG=good docker compose ps -a
+          IMAGE_TAG=good docker compose logs --no-color backend nginx frontend
 
       - name: Check image contents and size
         id: contents
