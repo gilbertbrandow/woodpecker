@@ -7,6 +7,7 @@
 - `npm run typecheck` — `tsc --noEmit` with TypeScript 7 (`node_modules/typescript7`).
 - `npm run lint` — ESLint 10, `eslint --max-warnings 0 .` with the flat config in `eslint.config.js`.
 - `npm run knip` — fails on unused files, unused dependencies, imports of packages missing from `package.json`, and unused exports. Config in `knip.json`: exports used only inside their own file are allowed, and the shadcn wrappers in `src/components/ui/` and the generated `src/generated/` may export more than the app uses. Delete dead code rather than adding ignores.
+- `npm run check:deps` — the dependency health check, see [Dependency and bundle guardrails](#dependency-and-bundle-guardrails).
 
 typescript-eslint cannot load TypeScript 7 yet, so the root `typescript` dependency stays on 6.0.x for ESLint and the compiler runs from the `typescript7` alias. Dependabot ignores major and minor `typescript` bumps for this reason. Do not bump the root `typescript` until typescript-eslint supports the new version.
 
@@ -38,6 +39,22 @@ Suppressions are rare and enforced by `@eslint-community/eslint-comments`:
 
 - After every `Edit` / `Write` of a frontend `.ts`, `.tsx` or `.js` file, `.claude/hooks/lint-edited-file.sh` lints that file and hands any errors back to the agent.
 - Before an agent finishes, `.claude/hooks/check-frontend.sh` runs the typecheck and lints every changed frontend file; it blocks finishing until they pass.
+
+## Dependency and bundle guardrails
+
+These checks fail the PR. Fix the cause; an exception goes in a file in the repo with a reason, so it shows up in review.
+
+| Check | Where | Fails when | How to fix |
+| --- | --- | --- | --- |
+| `e18e/ban-dependencies` | ESLint on `package.json` | a dependency has a lighter or native replacement in the e18e list (e.g. `moment`, `lodash`) | use the suggested replacement |
+| `npm run check:deps` | `make lint` | a direct dependency has had no stable release in 18 months, or `npm dedupe` would remove a duplicate | update or replace it, or add it to `dependency-allowlist.json` with a reason; run `npm dedupe` and commit the lockfile |
+| `npm run check:bundle` | CI job "Frontend bundle size" | the gzip size of the entry chunk, all JS or all CSS goes over `bundle-budget.json` | make the bundle smaller, or raise the limit in the same PR and say why |
+| Dependency review | `.github/workflows/dependency-review.yml` | a high-severity vulnerability, or a package on the `deny-packages` list (packages removed on purpose, like `react-chessground` and `tailwindcss-animate`) | drop the package |
+
+- `dependency-allowlist.json` has a `stale` and a `duplicates` section, each mapping a package to its reason. The check fails on an entry without a reason, a `stale` entry for a package no longer in `package.json`, and a `duplicates` entry that is no longer duplicated.
+- The staleness check reads release dates from the npm registry, so it can fail on a PR that didn't touch dependencies when a package crosses 18 months. That is on purpose.
+- `check:bundle` measures `dist/` after `npx vite build` (gzip level 9, 1 kB = 1000 bytes, so its numbers are close to Vite's own). In CI it also builds the base branch and posts the comparison as one PR comment. Locally: `npx vite build && npm run check:bundle`.
+- The Dependabot lockfile workflow runs `npm dedupe` after `npm install`, so Dependabot PRs pass the duplicate check.
 
 ## Styling
 
