@@ -111,10 +111,13 @@ Both sides are disabled when the DSN is unset — local development has no DSN b
 3. Review the generated file — confirm the `upgrade()` and `downgrade()` functions match what you intended.
 4. Run `make migrate-upgrade` (`alembic upgrade head`) to apply it locally. `make migrate-current`, `make migrate-history` and `make migrate-rollback rev=<rev>` wrap `alembic current`, `alembic history` and `alembic downgrade`.
 5. Commit both the model change and the migration file together.
+6. The "Database migrations" PR check then requires a single head, runs squawk on the revisions the PR adds or changes, upgrades an empty database, runs `alembic check`, and downgrades the new revisions and upgrades them again. See "Migration checks" in `backend/AGENTS.md` for each step, how to read a squawk finding, and how to run it locally.
 
 Rules:
 
 - Never hand-edit an existing migration file. Generate a new one to fix mistakes.
+- Every migration needs a working `downgrade()` that undoes its `upgrade()`.
+- An index on an existing table is created with `postgresql_concurrently=True` inside `op.get_context().autocommit_block()`, never a plain `op.create_index`. See `backend/AGENTS.md`.
 - Bulk inserts inside migrations must use `sa.text()` with named params and a list of dicts — not the ORM layer.
 - The migration must be safe for a fresh DB (no assumptions about existing data) unless the PR description explicitly states otherwise.
 

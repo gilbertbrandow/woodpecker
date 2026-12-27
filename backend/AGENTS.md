@@ -106,6 +106,58 @@ All calls to Lichess go through `app/services/lichess_client.py`, a thin wrapper
 - Migrations are plain Alembic. `migrations/env.py` builds its engine from the same `database_url()`, takes `Base.metadata` as its target, refuses to run online when `MIGRATIONS_DISABLED` is set, and writes no file for an empty autogenerate.
 - From `backend/` run `.venv/bin/alembic -c migrations/alembic.ini <command>`. The Docker images set `ALEMBIC_CONFIG`, so inside a container `alembic upgrade head`, `alembic heads`, `alembic current`, `alembic history`, `alembic downgrade <rev>`, `alembic revision --autogenerate -m "..."` and `alembic check` work as they are. Tests apply migrations with `alembic.command.upgrade`.
 
+## Migration checks
+
+The "Database migrations" PR check (`.github/workflows/db-migrations.yml`) runs on every pull request to `main` against a Postgres 16 service, pinned by digest to prod's major version. Each step is a subcommand of `scripts/check_migrations.py` (stdlib only, run with `.venv/bin/python`), so a failure can be reproduced locally:
+
+| Step | Command | Fails when |
+| ------ | --------- | ------------ |
+| Single head | `check_migrations.py single-head` | `alembic heads` prints more than one `(head)`: two migrations share a parent. Point yours at `main`'s head, or run `alembic merge heads -m "merge heads"` and commit the merge revision. |
+| squawk | `check_migrations.py lint --base origin/main` | A revision file the PR adds or changes renders to SQL that squawk flags. Revisions already on `main` are not linted, and the step passes with "nothing to lint" when none changed. |
+| Upgrade | `alembic upgrade head` | Any migration fails on an empty database. |
+| Models match migrations | `check_migrations.py check` | `alembic check` finds a difference: a model changed without a migration. Run `make migrate msg="..."` and commit the result. |
+| Round trip | `check_migrations.py round-trip --base origin/main` | Downgrading from head to the base branch's head, or upgrading again, fails. It covers only the PR's new revisions and is skipped when there are none. |
+
+To run them locally, point `DATABASE_URL` at a scratch database (not your dev database: the round trip downgrades it) and put squawk on `PATH`, or pass `--squawk <path>`. The workflow pins the squawk release binary by SHA-256 in its `env:`; squawk is not a Python dependency, so it never reaches `uv.lock` or an image. To bump it, take the new checksum from the release's asset digests (`gh api repos/sbdchd/squawk/releases/tags/v<version> --jq '.assets[] | "\(.digest) \(.name)"'`).
+
+### Reading a squawk finding
+
+The lint step renders each changed revision with `alembic upgrade <down_revision>:<revision> --sql` and lints that revision's section. A finding names the rule, links to its page on squawkhq.com and points at the rendered SQL statement, so map it back to the `op.*` call that produced it. Fix the migration; the rule page shows the safe pattern. Only when a rule is wrong for this project, exclude it in `migrations/squawk.toml` with a one-line reason. The current exclusions and their reasons are listed there.
+
+The offline render means a migration must not read from the database outside `op.*` calls (for example `op.get_bind().execute(select(...))` to decide what to do). Write data changes as SQL with `op.execute(sa.text(...))`.
+
+### Indexes on existing tables
+
+A plain `CREATE INDEX` blocks writes to the table until it finishes. On a table that already exists, create and drop the index concurrently, outside the migration's transaction:
+
+```python
+def upgrade() -> None:
+    with op.get_context().autocommit_block():
+        op.create_index(
+            "ix_users_display_name",
+            "users",
+            ["display_name"],
+            postgresql_concurrently=True,
+            if_not_exists=True,
+        )
+
+
+def downgrade() -> None:
+    with op.get_context().autocommit_block():
+        op.drop_index(
+            "ix_users_display_name",
+            table_name="users",
+            postgresql_concurrently=True,
+            if_exists=True,
+        )
+```
+
+Declare the same index on the model (`index=True` gives the default name `ix_<table>_<column>`) so `alembic check` stays clean. An index on a table created in the same migration needs none of this.
+
+### Every migration needs a working `downgrade()`
+
+The rollback workflow can step migrations down (`downgrade_migrations`), so a new revision's `downgrade()` must undo its `upgrade()`. The round trip proves it for every revision a PR adds. Older revisions are not re-checked, and one of them is known to be broken: `e2f3a4b5c6d7` (derive all statuses from timestamps) fails with `relation "subset_puzzles" does not exist`, so nothing can be downgraded past it. Existing migrations are never edited; see the rollback section of `deploy/README.md`.
+
 ## Dependencies
 
 - Declared in `pyproject.toml`: runtime dependencies in `[project]` with lower bounds only, dev tools in `[dependency-groups] dev`. `[tool.uv] package = false` because the backend is an application, not a package. `requires-python = "==3.15.*"` matches the Docker image.
