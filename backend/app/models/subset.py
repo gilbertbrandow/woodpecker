@@ -12,7 +12,9 @@ class Subset(Base):
     __tablename__ = "subsets"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id"), nullable=False)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id"), nullable=False, index=True
+    )
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     puzzle_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     config: Mapped[dict[str, object] | None] = mapped_column(JSONB, nullable=True)
