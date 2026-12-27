@@ -407,6 +407,60 @@ jobs:
           --legacy-edge woodpecker-edge:legacy
           --workdir "$RUNNER_TEMP/rehearsal"
 
+  promote-rehearsal:
+    name: Promote rehearsal
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      registry:
+        image: registry:2@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373
+        ports:
+          - 5000:5000
+    env:
+      PREFIX: localhost:5000/rehearsal
+      COMMIT: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Push single-platform sha-<commit> images, as Build images does
+        run: |
+          set -euo pipefail
+          context="$RUNNER_TEMP/image"
+          mkdir -p "$context"
+          for image in backend frontend; do
+            echo "$image" > "$context/name"
+            printf 'FROM scratch\nCOPY name /name\n' | docker build --quiet --file - --tag "${PREFIX}/woodpecker-${image}:sha-${COMMIT}" "$context"
+            docker push --quiet "${PREFIX}/woodpecker-${image}:sha-${COMMIT}"
+          done
+
+      - name: Promote keeps every digest
+        run: >-
+          bash deploy/scripts/promote-images.sh
+          --repo-prefix "$PREFIX"
+          --commit "$COMMIT"
+          --tag v0.0.0-rehearsal
+          --image backend
+          --image frontend
+
+      - name: Promote fails before tagging when an image is missing
+        env:
+          WAIT_ATTEMPTS: "1"
+        run: |
+          set -uo pipefail
+          status=0
+          bash deploy/scripts/promote-images.sh --repo-prefix "$PREFIX" --commit "$COMMIT" --tag v0.0.1-rehearsal --image backend --image edge || status=$?
+          if [ "$status" -ne 1 ]; then
+            echo "::error::promote-images.sh exited ${status} with a missing image, expected 1"
+            exit 1
+          fi
+          if docker buildx imagetools inspect "${PREFIX}/woodpecker-backend:v0.0.1-rehearsal" > /dev/null 2>&1; then
+            echo "::error::promote-images.sh tagged backend although edge was missing"
+            exit 1
+          fi
+          echo "Missing image failed the promote with exit 1 and tagged nothing."
+
   build-frontend:
     name: Build frontend image
     runs-on: ubuntu-latest
