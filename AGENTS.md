@@ -120,6 +120,11 @@ Rules:
 - An index on an existing table is created with `postgresql_concurrently=True` inside `op.get_context().autocommit_block()`, never a plain `op.create_index`. See `backend/AGENTS.md`.
 - Bulk inserts inside migrations must use `sa.text()` with named params and a list of dicts — not the ORM layer.
 - The migration must be safe for a fresh DB (no assumptions about existing data) unless the PR description explicitly states otherwise.
+- **Expand/contract.** A deploy runs `alembic upgrade head` with the new backend image while the previous release still serves, and an automatic rollback leaves the migration applied under the previous release's code. So every migration must work with the code of the release before it:
+  - **Expand** in one release: add tables, nullable columns or columns with a server default, and indexes. The old code ignores them.
+  - **Contract** in a later release, once no deployed or rollback-target code reads them: drop or rename columns and tables, add `NOT NULL` to existing columns, tighten constraints.
+  - A rename is three releases: add the new column and write both, backfill and switch reads, then drop the old one.
+  - See "How deploys work" in `deploy/README.md`.
 
 ### UI inspection with Playwright (dev session)
 

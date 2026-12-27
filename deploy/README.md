@@ -51,7 +51,7 @@ Four long-running Docker containers managed by Docker Compose at `/opt/woodpecke
 | --------- | ---- |
 | edge | nginx 1.31 with `deploy/nginx/https.conf` baked in · TLS termination, reverse proxy (ports 80 + 443) |
 | frontend | nginx serving static React build |
-| backend | Gunicorn · Flask · 1 worker · 4 threads |
+| backend | Gunicorn · Flask · 1 worker · 4 threads · heartbeat files in `/dev/shm` |
 | db | Postgres 16 · bind-mounted from `/mnt/woodpecker-data/pgdata` (dedicated EBS volume) |
 | backup | Ephemeral — runs daily at 02:00 UTC via systemd, exits when done |
 
@@ -61,12 +61,53 @@ Four long-running Docker containers managed by Docker Compose at `/opt/woodpecke
 
 ## How deploys work
 
-1. PR → CI runs lint, typecheck, tests. Merge blocked until all pass.
-2. Maintainer publishes a GitHub Release → `deploy.yml` triggers.
-3. Builds `backend`, `frontend`, `edge`, and `backup` Docker images, tags `<version>` + `latest`, pushes to GHCR.
-4. SSHes into EC2, pulls images, restarts containers, waits for backend health, runs `alembic upgrade head`.
+Each image is built once, on the push to `main`, and a release promotes those exact images. The deploy migrates first, switches behind a health gate, smoke-tests the site and rolls back on its own when either fails.
 
-Migrations run on every deploy via Alembic. Idempotent.
+1. **PR.** CI runs lint, tests and the image jobs. The "Build backend image" job rehearses the deploy below against a local compose stack (see [Deploy rehearsal in CI](#deploy-rehearsal-in-ci)).
+2. **Push to `main`.** The `images` workflow builds `backend`, `frontend`, `edge` and `backup` with a buildx layer cache (`type=gha`, one scope per image and ISO week, so `apt-get upgrade` and `apk upgrade` rerun at least weekly), scans each with Trivy exactly as the PR jobs do, and only then pushes the scanned image to GHCR as `sha-<full commit sha>`. Its job summary lists the digests.
+3. **Release.** Publishing a GitHub Release runs `deploy.yml`, which builds nothing:
+   - **Promote.** It looks up `woodpecker-<image>:sha-<release commit>` for all four images. If any is missing, the run fails before it connects to the host. Otherwise `docker buildx imagetools create --prefer-index=false` adds the release tag and `latest` to those same manifests, the run checks that the release tag resolves to the same digest, and the job summary shows the digests.
+   - **Deploy.** It copies the compose files, `deploy.sh`, `smoke-test.sh` and the backup units to `/opt/woodpecker`, rewrites `.env` from the environment secrets (keeping the running `IMAGE_TAG=`), and runs `scripts/deploy.sh deploy <tag>` on the host with the promoted digests.
+   - **Public smoke test.** The runner runs `smoke-test.sh` against `https://woodpeckerchess.com` from outside, and the job summary shows the result.
+
+The host-side steps live in [`scripts/deploy.sh`](scripts/deploy.sh), so they can be run and tested outside GitHub Actions. `deploy.sh deploy <tag>`, run in `/opt/woodpecker`:
+
+1. **Record** the running tag: `IMAGE_TAG=` in `.env`, or the running backend container's tag when `.env` has none.
+2. **Pull** the new images, and check each against `EXPECTED_DIGESTS` when it is set. A mismatch stops here.
+3. **Migrate** with a one-off container of the *new* backend image, `docker compose run --rm --no-deps backend alembic upgrade head`, while the previous release keeps serving. If the migration fails, the script stops (exit 1) and the running containers are untouched.
+4. **Switch** with `docker compose up -d --wait --wait-timeout 180 --no-build --remove-orphans`. The backend's health check requests `/health`, and `nginx` waits for `condition: service_healthy` on it. nginx is then restarted, because it resolves `backend` and `frontend` only at start-up, and waited on again until its own health check passes.
+5. **Smoke-test** `/`, `/app` and `/api/auth/ping` with [`scripts/smoke-test.sh`](scripts/smoke-test.sh): 12 tries 5 s apart per path. On the host it resolves `woodpeckerchess.com` to `127.0.0.1`, so it checks the edge, the certificate and both upstreams without depending on DNS. The public check from the runner comes after.
+6. **On failure of 4 or 5**, it brings the stack back up on the recorded tag behind the same gate, smoke-tests it, records it in `.env` and exits 2 with `rolled back to <tag>`, which the workflow shows as an error. Migrations are not downgraded. Exit 3 means the rollback failed too and needs a person.
+7. **On success**, it records `IMAGE_TAG=<tag>` in `.env`, logs each image's digest, and removes every `ghcr.io/<owner>/woodpecker-*` image whose tag is neither the new nor the previous one, then dangling images. The previous release stays on disk for the next rollback.
+
+Each phase logs a `[deploy] phase=…` line. Exit codes: 0 deployed, 1 failed before the switch with nothing changed, 2 rolled back, 3 rollback failed. The script reads `COMPOSE_FILE`, `SITE_URL`, `SMOKE_CURL_ARGS`, `WAIT_TIMEOUT`, `ENV_FILE`, `PULL` and `EXPECTED_DIGESTS`; `deploy.sh` with no arguments prints them.
+
+Because the migration runs before the switch and stays applied after an automatic rollback, every migration must work with the previous release's code. See the expand/contract rule under "Making a schema migration" in the root `AGENTS.md`.
+
+### Health checks
+
+| Service | Check | Defined in |
+| --- | --- | --- |
+| backend | Python `urllib` GET `http://127.0.0.1:8000/health`, as the image user `10001:10001`; every 10 s, 5 s timeout, 3 retries, 60 s start period (probed every 2 s) | `backend/Dockerfile` `HEALTHCHECK`, repeated in `docker-compose-prod.yml` |
+| edge | `curl -fsk https://127.0.0.1/healthz` (a `return 200` location in `https.conf`), which needs the certificate to load | `deploy/nginx/Dockerfile` `HEALTHCHECK` |
+| db | `pg_isready` | `docker-compose.yml` |
+
+The prod compose file repeats the backend check because it is also the rollback gate for releases built before #545, whose images have no `HEALTHCHECK`. Every released backend image has `/health` (since the first tag) and Python, so the same check works for all of them. The edge check stays in the image only, since older edge images have no `/healthz`; an older edge image is gated on running instead.
+
+`docker inspect --format '{{json .State.Health}}' woodpecker-backend-1` on the host shows the status and the last checks.
+
+### Deploy rehearsal in CI
+
+The "Build backend image" job in `ci.yml` builds the backend, frontend and edge images locally as `ghcr.io/ci/woodpecker-<image>:good` and runs [`scripts/rehearse-deploy.sh`](scripts/rehearse-deploy.sh), which drives `deploy.sh` with `PULL=0` against the prod compose files plus `docker-compose-ci.yml` and a self-signed certificate:
+
+| Step | Image | Expected |
+| --- | --- | --- |
+| First deploy | `good` | exit 0; backend and edge `healthy`, the backend as `10001:10001`; smoke test passes; then `smoke_test_prod.py` checks PID 1 is gunicorn with `--worker-tmp-dir /dev/shm` |
+| Failing migration | `broken-migration`, `good` plus a migration that raises (`deploy/rehearsal/broken-migration`) | exit 1; the same backend container keeps serving `good` |
+| Failing health gate | `broken-health`, `good` with a server whose `/health` returns 500 (`deploy/rehearsal/broken-health`) | exit 2 naming `good`; `good` serving and healthy again |
+| Second deploy and prune | `good-again` | exit 0; only the `good` and `good-again` tags remain |
+
+To rehearse locally, export the job's `env:` block, build the backend as `ghcr.io/ci/woodpecker-backend:good`, set `RUNNER_TEMP`, and run the same subcommands in order. Ports 80 and 443 must be free, and `certs` writes to `/etc/letsencrypt` with `sudo`.
 
 ## Releasing
 
@@ -74,6 +115,8 @@ Migrations run on every deploy via Alembic. Idempotent.
 2. Click **"Choose a tag"** and type a new semver tag (e.g. `v1.2.3`), targeting `main`.
 3. Click **"Generate release notes"** — PRs are automatically categorised by label.
 4. Review the notes and click **Publish release**.
+
+The release must target a commit on `main` whose `images` workflow run passed, because the release only promotes the images that run pushed. Wait for it to finish after a merge. A release for any other commit fails in the promote job, before it touches the host.
 
 **Tag format:** `vMAJOR.MINOR.PATCH` — follow [semver](https://semver.org). Increment PATCH for fixes, MINOR for new features, MAJOR for breaking changes.
 
@@ -281,7 +324,7 @@ To check credit status manually: AWS Console → EC2 → select instance → Mon
 
 ### Disk
 
-Each deploy automatically prunes old Docker images after migrations succeed (`docker image prune -af` in `deploy.yml`). This keeps the 15 GB root volume healthy by removing images from prior releases that are no longer running.
+After a successful deploy or rollback, `deploy.sh` removes every `woodpecker-*` image whose tag is neither the current nor the previous one, then dangling images. The previous release stays on disk so a rollback needs no pull, and the 15 GB root volume holds two releases.
 
 To check disk usage at any time:
 
@@ -326,13 +369,14 @@ GUI tools (Beekeeper, TablePlus, etc.): run `db-tunnel-start`, connect to `local
 
 ## Rollback
 
-Run the **rollback** workflow: GitHub → Actions → rollback → Run workflow, with the release `tag` to return to.
+A deploy that fails its health gate or smoke test rolls itself back (see [How deploys work](#how-deploys-work)). To return to an older release by hand, run the **rollback** workflow: GitHub → Actions → rollback → Run workflow, with the release `tag` to return to.
 
 1. **Validate:** the tag must be `vMAJOR.MINOR.PATCH` and all four images (`backend`, `frontend`, `edge`, `backup`) must exist in GHCR for it. Releases before the edge image (#423) are refused before anything touches the host.
-2. **Pull** the target images on EC2.
-3. **Optionally downgrade migrations** (`downgrade_migrations`, off by default). The target release's migration head is read from its backend image, and the downgrade runs on the *currently running* backend, because only the newer code has the migration files needed to step down. Leave it off unless the newer release's migrations are incompatible with the older code. The "Database migrations" PR check proves that every revision added since it was introduced (#546) downgrades. Older revisions were never checked, and `e2f3a4b5c6d7` is known not to downgrade (`relation "subset_puzzles" does not exist`), so no rollback can step below it.
-4. **Switch:** records `IMAGE_TAG=<tag>` in `/opt/woodpecker/.env`, then `up -d` and restarts nginx. Migrations are never upgraded during a rollback.
-5. **Smoke check** `/`, `/app` and `/api/auth/ping`.
+2. **Optionally downgrade migrations** (`downgrade_migrations`, off by default). The target release's migration head is read from its backend image (`alembic heads`, or `flask db heads` for images before #551), the run aborts unless there is exactly one, and the downgrade runs on the *currently running* backend, because only the newer code has the migration files needed to step down. Leave it off unless the newer release's migrations are incompatible with the older code. The "Database migrations" PR check proves that every revision added since it was introduced (#546) downgrades. Older revisions were never checked, and `e2f3a4b5c6d7` is known not to downgrade (`relation "subset_puzzles" does not exist`), so no rollback can step below it.
+3. **Switch:** `scripts/deploy.sh rollback <tag>`, the same script as a deploy without the migration step: pull, `up --wait` behind the health gate, smoke test, record `IMAGE_TAG=<tag>` in `.env`, prune. If the target fails the gate, the script restores the release that was running and exits 2. After a migration downgrade that restored release runs against the downgraded schema, so check it by hand. Migrations are never upgraded during a rollback.
+4. **Public smoke test** of `/`, `/app` and `/api/auth/ping` from the runner.
+
+A backend image from before #543 has its own gunicorn command baked in (`--workers 2`, without `--worker-tmp-dir`), and the prod compose file no longer overrides it, so a rollback to one runs two workers until the next deploy.
 
 `IMAGE_TAG` in `.env` is the version the host runs. Deploys write it and rollbacks change it, so later compose commands (the nightly backup, `db-tunnel-start`) use the same version instead of `latest`. Deploys and rollbacks share a concurrency group, so they never run at the same time. To roll forward again, publish a new release or run the workflow with the newer tag.
 
