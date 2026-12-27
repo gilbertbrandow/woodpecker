@@ -1,6 +1,5 @@
-import * as React from 'react'
-import { useEffect, useState } from 'react'
-import { BarChart, Bar, Cell, XAxis, YAxis } from 'recharts'
+import type * as React from 'react'
+import { BarChart, Bar, XAxis, YAxis } from 'recharts'
 import {
   ChartContainer,
   ChartTooltip,
@@ -8,12 +7,14 @@ import {
 } from '../ui/chart'
 import { formatNumber } from '../../lib/utils'
 import type { ScrapedPositionalSourceRunMetadata } from '../../lib/api'
+import { fadedBarShape } from '../ui/chart-shapes'
+import { useChartsReady } from '../../hooks/useChartsReady'
 
 const THEME_BAR_LABEL_MAX_CHARS = 8
 const CHART_COLOR = 'hsl(var(--chart-1))'
 const CHART_CONFIG: ChartConfig = { count: { label: 'Puzzles', color: CHART_COLOR } }
 
-type StatCardProps = {
+interface StatCardProps {
   label: string
   value: string
 }
@@ -27,13 +28,12 @@ function StatCard({ label, value }: StatCardProps): React.ReactElement {
   )
 }
 
-type Props = {
+interface Props {
   metadata: ScrapedPositionalSourceRunMetadata
 }
 
 export function ScrapedPositionalDashboard({ metadata }: Props): React.ReactElement {
-  const [chartsReady, setChartsReady] = useState(false)
-  useEffect(() => { setChartsReady(true) }, [])
+  const chartsReady = useChartsReady()
 
   const themeBars = metadata.themes.map((t) => ({
     ...t,
@@ -75,8 +75,8 @@ export function ScrapedPositionalDashboard({ metadata }: Props): React.ReactElem
               <YAxis hide />
               <ChartTooltip
                 content={({ active, payload }) => {
-                  if (!active || !payload?.length) return null
-                  const d = payload[0]?.payload as {
+                  if (!active || payload.length === 0) return null
+                  const d = payload[0].payload as {
                     label: string
                     description: string
                     minRating: number | null
@@ -128,8 +128,8 @@ export function ScrapedPositionalDashboard({ metadata }: Props): React.ReactElem
               <YAxis hide />
               <ChartTooltip
                 content={({ active, payload }) => {
-                  if (!active || !payload?.length) return null
-                  const t = payload[0]?.payload as {
+                  if (!active || payload.length === 0) return null
+                  const t = payload[0].payload as {
                     displayName: string
                     description: string
                     count: number
@@ -145,15 +145,7 @@ export function ScrapedPositionalDashboard({ metadata }: Props): React.ReactElem
                   )
                 }}
               />
-              <Bar dataKey="count" isAnimationActive={false} radius={[2, 2, 0, 0]}>
-                {themeBars.map((_, i) => (
-                  <Cell
-                    key={i}
-                    fill={CHART_COLOR}
-                    fillOpacity={themeBars.length > 1 ? 1 - (i / (themeBars.length - 1)) * 0.75 : 1}
-                  />
-                ))}
-              </Bar>
+              <Bar dataKey="count" isAnimationActive={false} radius={[2, 2, 0, 0]} shape={fadedBarShape(CHART_COLOR, themeBars.length)} />
             </BarChart>
           </ChartContainer>
         </div>

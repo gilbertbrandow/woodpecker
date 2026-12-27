@@ -1,9 +1,9 @@
 import * as React from 'react'
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useEffectEvent } from 'react'
 import { useNavigate, Link } from '@tanstack/react-router'
 import { Swords, BookOpenText } from 'lucide-react'
 import { dashboardRoute } from '../router'
-import { api, type DashboardData, type DashboardStatusCard, type DashboardPrimaryAction } from '../lib/api'
+import { api, type DashboardData, type DashboardMetricCards, type DashboardStatusCard, type DashboardPrimaryAction } from '../lib/api'
 import { PageWrapper } from '../components/PageWrapper'
 import { DashboardLeaderboard } from '../components/dashboard/DashboardLeaderboard'
 import { TrainingRunPicker } from '../components/dashboard/TrainingRunPicker'
@@ -11,6 +11,7 @@ import { StatusBadge, trainingStateToStatusValue } from '../components/StatusBad
 import { Button } from '../components/ui/button'
 import { Skeleton } from '../components/ui/skeleton'
 import { cn, formatSolveTimeMs } from '../lib/utils'
+import { ignoreHandledError } from '../lib/noop'
 
 const AccuracyChart = React.lazy(() =>
   import('../components/dashboard/AccuracyChart').then((m) => ({ default: m.AccuracyChart })),
@@ -35,7 +36,9 @@ function formatMs(ms: number): string {
 }
 
 function formatSolveTimeDelta(ms: number): string {
-  const sign = ms > 0 ? '+' : ms < 0 ? '-' : ''
+  let sign = ''
+  if (ms > 0) sign = '+'
+  else if (ms < 0) sign = '-'
   const abs = Math.abs(ms)
   const totalSecs = Math.floor(abs / 1000)
   const m = Math.floor(totalSecs / 60)
@@ -96,12 +99,27 @@ function statusCardBody(card: DashboardStatusCard): string {
   }
 }
 
+function metricCardDisplay(
+  cards: DashboardMetricCards | null,
+  isVirtualRun: boolean,
+): { accuracyValue: string; accuracyDelta: string | null; solveTimeValue: string; solveTimeDelta: string | null } {
+  if (isVirtualRun) return { accuracyValue: 'N/A', accuracyDelta: null, solveTimeValue: 'N/A', solveTimeDelta: null }
+  const valuePct = cards?.accuracy.valuePct ?? null
+  const deltaPct = cards?.accuracy.deltaPct ?? null
+  const valueMs = cards?.avgSolveTime.valueMs ?? null
+  const deltaMs = cards?.avgSolveTime.deltaMs ?? null
+  return {
+    accuracyValue: valuePct !== null ? `${valuePct.toFixed(1)}%` : '0%',
+    accuracyDelta: deltaPct !== null ? `${deltaPct >= 0 ? '+' : ''}${deltaPct.toFixed(1)}%` : null,
+    solveTimeValue: valueMs !== null ? formatSolveTimeMs(valueMs) : '0:00',
+    solveTimeDelta: deltaMs !== null ? formatSolveTimeDelta(deltaMs) : null,
+  }
+}
+
 function statusCardBadge(state: DashboardStatusCard['state']) {
-  return trainingStateToStatusValue(state === 'run_completed' ? 'completed'
-    : state === 'training_completed' ? 'completed'
-    : state === 'training_aborted' ? 'aborted'
-    : state === 'not_started' ? 'not_started'
-    : state)
+  if (state === 'run_completed' || state === 'training_completed') return trainingStateToStatusValue('completed')
+  if (state === 'training_aborted') return trainingStateToStatusValue('aborted')
+  return trainingStateToStatusValue(state)
 }
 
 function primaryActionLabel(action: DashboardPrimaryAction): string {
@@ -181,11 +199,9 @@ function MetricCard({
   const negative = deltaNum !== null && deltaNum < 0
   const deltaGood = lowerIsBetter ? negative : positive
   const deltaBad = lowerIsBetter ? positive : negative
-  const deltaColor = deltaGood
-    ? 'text-green-600 dark:text-green-400'
-    : deltaBad
-      ? 'text-red-600 dark:text-red-400'
-      : 'text-muted-foreground'
+  let deltaColor = 'text-muted-foreground'
+  if (deltaGood) deltaColor = 'text-green-600 dark:text-green-400'
+  else if (deltaBad) deltaColor = 'text-red-600 dark:text-red-400'
 
   return (
     <div className="rounded-md border bg-card px-4 py-3 h-full flex flex-col justify-between gap-3">
@@ -272,9 +288,8 @@ export function DashboardPage(): React.ReactElement {
   const [pickerTrainingId, setPickerTrainingId] = useState<number | null>(null)
   const [pickerRunIndex, setPickerRunIndex] = useState<number | null>(null)
 
-  const fetchDashboard = useCallback(
+  const loadDashboard = useCallback(
     (trainingId?: number, runIndex?: number) => {
-      setLoading(true)
       api.dashboard
         .get({ trainingId, runIndex })
         .then((d) => {
@@ -290,16 +305,19 @@ export function DashboardPage(): React.ReactElement {
             })
           }
         })
-        .catch(() => {})
-        .finally(() => setLoading(false))
+        .catch(ignoreHandledError)
+        .finally(() => { setLoading(false); })
     },
     [navigate],
   )
 
   // Initial load and re-fetch when URL search params change externally (e.g. browser back)
+  const loadInitialDashboard = useEffectEvent(() => {
+    loadDashboard(search.trainingId, search.runIndex)
+  })
+
   useEffect(() => {
-    fetchDashboard(search.trainingId, search.runIndex)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    loadInitialDashboard()
   }, [])
 
   const handleStartRun = async (trainingId: number, runIndex: number): Promise<void> => {
@@ -329,25 +347,7 @@ export function DashboardPage(): React.ReactElement {
   const isVirtualRun = selectedRunIndex === 0 && runSlots.find((s) => s.runIndex === 0)?.runId === null
 
   // Metric card display values
-  const accuracyValue = isVirtualRun
-    ? 'N/A'
-    : metricCards?.accuracy.valuePct !== null
-      ? `${metricCards?.accuracy.valuePct?.toFixed(1)}%`
-      : '0%'
-  const accuracyDelta =
-    !isVirtualRun && metricCards?.accuracy.deltaPct !== null && metricCards?.accuracy.deltaPct !== undefined
-      ? (metricCards.accuracy.deltaPct >= 0 ? '+' : '') + metricCards.accuracy.deltaPct.toFixed(1) + '%'
-      : null
-
-  const solveTimeValue = isVirtualRun
-    ? 'N/A'
-    : metricCards?.avgSolveTime.valueMs !== null && metricCards?.avgSolveTime.valueMs !== undefined
-      ? formatSolveTimeMs(metricCards.avgSolveTime.valueMs)
-      : '0:00'
-  const solveTimeDelta =
-    !isVirtualRun && metricCards?.avgSolveTime.deltaMs !== null && metricCards?.avgSolveTime.deltaMs !== undefined
-      ? formatSolveTimeDelta(metricCards.avgSolveTime.deltaMs)
-      : null
+  const { accuracyValue, accuracyDelta, solveTimeValue, solveTimeDelta } = metricCardDisplay(metricCards, isVirtualRun)
 
   return (
     <PageWrapper className="flex flex-col gap-6 max-w-none flex-1 min-h-0">
@@ -364,7 +364,8 @@ export function DashboardPage(): React.ReactElement {
             onSelect={(trainingId, runIndex) => {
               setPickerTrainingId(trainingId)
               setPickerRunIndex(runIndex ?? null)
-              fetchDashboard(trainingId, runIndex)
+              setLoading(true)
+              loadDashboard(trainingId, runIndex)
             }}
           />
         </div>

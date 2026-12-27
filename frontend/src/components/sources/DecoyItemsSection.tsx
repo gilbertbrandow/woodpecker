@@ -1,4 +1,4 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { useMemo } from 'react'
 import { ExternalLink, Compass } from 'lucide-react'
 import { api, type DecoyItem } from '../../lib/api'

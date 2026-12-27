@@ -1,4 +1,4 @@
-import * as React from 'react'
+import type * as React from 'react'
 import { useMemo } from 'react'
 import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid } from 'recharts'
 import type { DashboardRunAccuracy } from '../../lib/api'
@@ -9,7 +9,7 @@ const ACCURACY_CONFIG: ChartConfig = {
   trend: { label: 'Trend', color: 'hsl(var(--chart-2))' },
 }
 
-type AccuracyPoint = { label: string; value: number; trend: number | null; completed: boolean; inProgress: boolean }
+interface AccuracyPoint { label: string; value: number; trend: number | null; completed: boolean; inProgress: boolean }
 
 function buildAccuracyPoints(runsAccuracy: DashboardRunAccuracy[]): AccuracyPoint[] {
   return runsAccuracy.map((r) => {
@@ -37,8 +37,8 @@ export function AccuracyChart({ runsAccuracy }: { runsAccuracy: DashboardRunAccu
           <YAxis hide domain={[0, 100]} />
           <ChartTooltip
             content={({ active, payload }) => {
-              if (!active || !payload?.length) return null
-              const point = payload[0]?.payload as AccuracyPoint
+              const point = payload.at(0)?.payload as AccuracyPoint | undefined
+              if (!active || point === undefined) return null
               if (!point.completed && !point.inProgress) return null
               return (
                 <div className="rounded-md border bg-background px-3 py-2 text-xs shadow-md">

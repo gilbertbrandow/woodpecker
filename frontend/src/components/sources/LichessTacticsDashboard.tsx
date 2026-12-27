@@ -1,6 +1,6 @@
-import * as React from 'react'
-import { useMemo, useEffect, useState } from 'react'
-import { AreaChart, Area, XAxis, YAxis, BarChart, Bar, Cell } from 'recharts'
+import type * as React from 'react'
+import { useMemo } from 'react'
+import { AreaChart, Area, XAxis, YAxis, BarChart, Bar } from 'recharts'
 import {
   ChartContainer,
   ChartTooltip,
@@ -9,12 +9,14 @@ import {
 } from '../ui/chart'
 import { formatNumber } from '../../lib/utils'
 import type { LichessTacticsSourceRunMetadata } from '../../lib/api'
+import { fadedBarShape } from '../ui/chart-shapes'
+import { useChartsReady } from '../../hooks/useChartsReady'
 
 const THEME_BAR_LABEL_MAX_CHARS = 8
 const CHART_COLOR = 'hsl(var(--chart-1))'
 const CHART_CONFIG: ChartConfig = { count: { label: 'Tactics', color: CHART_COLOR } }
 
-type StatCardProps = {
+interface StatCardProps {
   label: string
   value: string
   secondary?: string
@@ -38,13 +40,12 @@ function StatCard({ label, value, secondary, tag }: StatCardProps): React.ReactE
   )
 }
 
-type Props = {
+interface Props {
   metadata: LichessTacticsSourceRunMetadata
 }
 
 export function LichessTacticsDashboard({ metadata }: Props): React.ReactElement {
-  const [chartsReady, setChartsReady] = useState(false)
-  useEffect(() => { setChartsReady(true) }, [])
+  const chartsReady = useChartsReady()
 
   const ratingBuckets = useMemo(() => {
     const entries = Object.entries(metadata.ratingBucketCounts)
@@ -62,7 +63,7 @@ export function LichessTacticsDashboard({ metadata }: Props): React.ReactElement
       ? Math.round((metadata.tacticsWithOpeningsCount / metadata.totalTacticsAfterRun) * 1000) / 10
       : 0
 
-  const themeBars = (metadata.themes ?? []).map((t) => ({
+  const themeBars = metadata.themes.map((t) => ({
     ...t,
     shortLabel:
       t.displayName.length > THEME_BAR_LABEL_MAX_CHARS
@@ -171,8 +172,8 @@ export function LichessTacticsDashboard({ metadata }: Props): React.ReactElement
               <YAxis hide />
               <ChartTooltip
                 content={({ active, payload }) => {
-                  if (!active || !payload?.length) return null
-                  const t = payload[0]?.payload as {
+                  if (!active || payload.length === 0) return null
+                  const t = payload[0].payload as {
                     displayName: string
                     description: string
                     count: number
@@ -186,15 +187,7 @@ export function LichessTacticsDashboard({ metadata }: Props): React.ReactElement
                   )
                 }}
               />
-              <Bar dataKey="count" isAnimationActive={false} radius={[2, 2, 0, 0]}>
-                {themeBars.map((_, i) => (
-                  <Cell
-                    key={i}
-                    fill={CHART_COLOR}
-                    fillOpacity={themeBars.length > 1 ? 1 - (i / (themeBars.length - 1)) * 0.75 : 1}
-                  />
-                ))}
-              </Bar>
+              <Bar dataKey="count" isAnimationActive={false} radius={[2, 2, 0, 0]} shape={fadedBarShape(CHART_COLOR, themeBars.length)} />
             </BarChart>
           </ChartContainer>
         </div>

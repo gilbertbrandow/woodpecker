@@ -1,5 +1,5 @@
 import { PageWrapper } from '../components/PageWrapper'
-import * as React from 'react'
+import type * as React from 'react'
 import { useState } from 'react'
 import { useAuth } from '../context/auth'
 import { useSetBreadcrumbTitle } from '../hooks/useSetBreadcrumbTitle'
@@ -23,7 +23,7 @@ export function DecoySourcePage(): React.ReactElement | null {
         summary="Positions from master games where multiple moves are nearly equal — no single clearly superior option exists."
         aboutContent={<DecoyAbout />}
         exploreContent={exploreOpened ? <DecoyExplore /> : null}
-        onExploreTabOpen={() => setExploreOpened(true)}
+        onExploreTabOpen={() => { setExploreOpened(true); }}
       />
     </PageWrapper>
   )

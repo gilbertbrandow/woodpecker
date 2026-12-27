@@ -1,5 +1,5 @@
 import { PageWrapper } from '../components/PageWrapper'
-import * as React from 'react'
+import type * as React from 'react'
 import { useState } from 'react'
 import { useAuth } from '../context/auth'
 import { useSetBreadcrumbTitle } from '../hooks/useSetBreadcrumbTitle'
@@ -23,7 +23,7 @@ export function LichessTacticsSourcePage(): React.ReactElement | null {
         summary="Tactical puzzles imported from the Lichess puzzle database."
         aboutContent={<LichessTacticsAbout />}
         exploreContent={exploreOpened ? <LichessTacticsExplore /> : null}
-        onExploreTabOpen={() => setExploreOpened(true)}
+        onExploreTabOpen={() => { setExploreOpened(true); }}
       />
     </PageWrapper>
   )
