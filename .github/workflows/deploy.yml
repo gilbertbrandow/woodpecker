@@ -29,6 +29,10 @@ jobs:
       WAIT_ATTEMPTS: 40
       WAIT_SECONDS: 30
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Log in to GHCR
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -36,52 +40,12 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GHCR_TOKEN }}
 
-      - name: Wait for the sha-<commit> images
-        run: |
-          set -euo pipefail
-          for attempt in $(seq 1 "$WAIT_ATTEMPTS"); do
-            missing=()
-            for image in backend frontend edge backup; do
-              ref="ghcr.io/${GHCR_OWNER}/woodpecker-${image}:sha-${COMMIT}"
-              docker buildx imagetools inspect "$ref" > /dev/null 2>&1 || missing+=("$ref")
-            done
-            if [ ${#missing[@]} -eq 0 ]; then
-              echo "All four images exist for ${COMMIT}."
-              exit 0
-            fi
-            echo "Attempt ${attempt}/${WAIT_ATTEMPTS}: waiting for ${missing[*]}"
-            [ "$attempt" -eq "$WAIT_ATTEMPTS" ] || sleep "$WAIT_SECONDS"
-          done
-          for ref in "${missing[@]}"; do
-            echo "::error title=Missing image::${ref} does not exist. The Build images run for ${COMMIT} on main has not pushed it, or it failed its Trivy scan. Nothing was deployed."
-          done
-          exit 1
-
       - name: Tag the images ${{ github.event.release.tag_name }} and latest
-        run: |
-          set -euo pipefail
-          digest_of() {
-            docker buildx imagetools inspect "$1" | awk '/^Digest:/ {print $2; exit}'
-          }
-          {
-            echo "### Images deployed for ${RELEASE_TAG}"
-            echo
-            echo "Commit \`${COMMIT}\`, built and scanned by the Build images run on main."
-            echo
-            echo "| Image | Digest |"
-            echo "| --- | --- |"
-          } >> "$GITHUB_STEP_SUMMARY"
-          for image in backend frontend edge backup; do
-            repo="ghcr.io/${GHCR_OWNER}/woodpecker-${image}"
-            built=$(digest_of "${repo}:sha-${COMMIT}")
-            docker buildx imagetools create --tag "${repo}:${RELEASE_TAG}" --tag "${repo}:latest" "${repo}@${built}"
-            promoted=$(digest_of "${repo}:${RELEASE_TAG}")
-            if [ "$built" != "$promoted" ]; then
-              echo "::error::${repo}:${RELEASE_TAG} is ${promoted}, expected ${built}"
-              exit 1
-            fi
-            echo "| woodpecker-${image} | \`${built}\` |" >> "$GITHUB_STEP_SUMMARY"
-          done
+        run: >-
+          bash deploy/scripts/promote-images.sh
+          --repo-prefix "ghcr.io/${GHCR_OWNER}"
+          --commit "$COMMIT"
+          --tag "$RELEASE_TAG"
 
   deploy:
     name: Deploy to EC2
