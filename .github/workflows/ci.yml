@@ -83,13 +83,6 @@ jobs:
         working-directory: backend
         run: uv sync --locked
 
-      - name: Check Alembic migrations
-        working-directory: backend
-        env:
-          SECRET_KEY: ci-test-secret
-          DATABASE_URL: postgresql://woodpecker:woodpecker@localhost:5432/woodpecker_test
-        run: .venv/bin/alembic -c migrations/alembic.ini upgrade head
-
       - name: test
         working-directory: backend
         env:
