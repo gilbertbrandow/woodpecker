@@ -2,8 +2,11 @@ setup:
 	uv sync --locked
 
 lint:
-	.venv/bin/ruff check app/ migrations/ tests/
-	.venv/bin/mypy app/ migrations/ tests/
+	.venv/bin/ruff check app/ migrations/ tests/ scripts/
+	.venv/bin/mypy app/ migrations/ tests/ scripts/
+	.venv/bin/deptry app/ migrations/
+	.venv/bin/python scripts/check_dependency_health.py
+	.venv/bin/python scripts/check_python_version.py
 
 test:
 	.venv/bin/pytest -m "not integration"
