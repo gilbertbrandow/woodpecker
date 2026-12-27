@@ -108,7 +108,7 @@ All calls to Lichess go through `app/services/lichess_client.py`, a thin wrapper
 
 ## Migration checks
 
-The "Database migrations" PR check (`.github/workflows/db-migrations.yml`) runs on every pull request to `main` against a Postgres 16 service, pinned by digest to prod's major version. Each step is a subcommand of `scripts/check_migrations.py` (stdlib only, run with `.venv/bin/python`), so a failure can be reproduced locally:
+The "Database migrations" PR check (`.github/workflows/db-migrations.yml`) runs on every pull request to `main` against a Postgres 16 service, pinned by digest to prod's major version. Dependabot does not update `services:` images, so keep that tag in step with `docker-compose.yml` by hand. Each step is a subcommand of `scripts/check_migrations.py` (stdlib only, run with `.venv/bin/python`), so a failure can be reproduced locally:
 
 | Step | Command | Fails when |
 | ------ | --------- | ------------ |

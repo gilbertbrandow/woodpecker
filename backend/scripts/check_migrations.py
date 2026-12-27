@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import argparse
 import ast
+import io
 import os
 import re
 import shutil
@@ -220,7 +221,8 @@ def command_round_trip(args: argparse.Namespace) -> None:
 
 
 def main() -> None:
-    sys.stdout.reconfigure(line_buffering=True)
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(line_buffering=True)
     parser = argparse.ArgumentParser(
         description="Checks run by the Database migrations PR job."
     )
