@@ -97,14 +97,14 @@ jobs:
             docker pull "ghcr.io/${GHCR_OWNER}/woodpecker-backup:${TARGET_TAG}"
 
             if [ "$DOWNGRADE_MIGRATIONS" = "true" ]; then
-              TARGET_REV=$(IMAGE_TAG="$TARGET_TAG" $COMPOSE run --rm --no-deps -T backend flask --app app db heads \
+              TARGET_REV=$(IMAGE_TAG="$TARGET_TAG" $COMPOSE run --rm --no-deps -T backend sh -c 'alembic heads 2>/dev/null || flask --app app db heads' \
                 | grep -E '^[0-9a-z]+ \(head\)' | awk '{print $1}' || true)
               if [ -z "$TARGET_REV" ] || [ "$(echo "$TARGET_REV" | wc -l)" -ne 1 ]; then
                 echo "Could not determine a single migration head for $TARGET_TAG (got: '$TARGET_REV'); aborting before any change"
                 exit 1
               fi
               echo "Downgrading database to $TARGET_REV using the currently running backend"
-              $COMPOSE exec -T backend flask --app app db downgrade "$TARGET_REV"
+              $COMPOSE exec -T backend alembic downgrade "$TARGET_REV"
             fi
 
             if grep -qE '^IMAGE_TAG=' .env; then

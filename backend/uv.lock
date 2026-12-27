@@ -181,33 +181,6 @@ wheels = [
 ]
 
 [[package]]
-name = "flask-migrate"
-version = "4.1.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "alembic" },
-    { name = "flask" },
-    { name = "flask-sqlalchemy" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/5a/8e/47c7b3c93855ceffc2eabfa271782332942443321a07de193e4198f920cf/flask_migrate-4.1.0.tar.gz", hash = "sha256:1a336b06eb2c3ace005f5f2ded8641d534c18798d64061f6ff11f79e1434126d", size = 21965, upload-time = "2025-01-10T18:51:11.848Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/d2/c4/3f329b23d769fe7628a5fc57ad36956f1fb7132cf8837be6da762b197327/Flask_Migrate-4.1.0-py3-none-any.whl", hash = "sha256:24d8051af161782e0743af1b04a152d007bad9772b2bca67b7ec1e8ceeb3910d", size = 21237, upload-time = "2025-01-10T18:51:09.527Z" },
-]
-
-[[package]]
-name = "flask-sqlalchemy"
-version = "3.1.1"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "flask" },
-    { name = "sqlalchemy" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/91/53/b0a9fcc1b1297f51e68b69ed3b7c3c40d8c45be1391d77ae198712914392/flask_sqlalchemy-3.1.1.tar.gz", hash = "sha256:e4b68bb881802dda1a7d878b2fc84c06d1ee57fb40b874d3dc97dabfa36b8312", size = 81899, upload-time = "2023-09-11T21:42:36.147Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/1d/6a/89963a5c6ecf166e8be29e0d1bf6806051ee8fe6c82e232842e3aeac9204/flask_sqlalchemy-3.1.1-py3-none-any.whl", hash = "sha256:4ba4be7f419dc72f4efd8802d69974803c37259dd42f3913b0dcf75c9447e0a0", size = 25125, upload-time = "2023-09-11T21:42:34.514Z" },
-]
-
-[[package]]
 name = "gunicorn"
 version = "27.0.1"
 source = { registry = "https://pypi.org/simple" }
@@ -570,19 +543,6 @@ wheels = [
 ]
 
 [[package]]
-name = "types-flask-migrate"
-version = "4.1.0.20261226"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "flask" },
-    { name = "flask-sqlalchemy" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/a7/46/13a8c8ef9d4c882cbe4f50792d4ba3db6dd2223d67c30f1184c6fe043f80/types_flask_migrate-4.1.0.20261226.tar.gz", hash = "sha256:1a6c210f60cd1d25e6f540a6c08ab7bf9b0bde60a6a0c7436e694524030dc38c", size = 8998, upload-time = "2026-12-26T07:57:02.449Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/ac/29/41699ed3142d7ffb020069f1eff60449f6ab05cc63ed64341af3b24a2c42/types_flask_migrate-4.1.0.20261226-py3-none-any.whl", hash = "sha256:db872d3895f94c967e76aa45caceb257d6ee6db90da0a2ad88c6edca613065dd", size = 8709, upload-time = "2026-12-26T07:57:01.77Z" },
-]
-
-[[package]]
 name = "types-requests"
 version = "2.33.0.20261030"
 source = { registry = "https://pypi.org/simple" }
@@ -642,8 +602,6 @@ dependencies = [
     { name = "chess" },
     { name = "click" },
     { name = "flask" },
-    { name = "flask-migrate" },
-    { name = "flask-sqlalchemy" },
     { name = "gunicorn" },
     { name = "psycopg", extra = ["binary"] },
     { name = "requests" },
@@ -657,7 +615,6 @@ dev = [
     { name = "mypy" },
     { name = "pytest" },
     { name = "ruff" },
-    { name = "types-flask-migrate" },
     { name = "types-requests" },
 ]
 
@@ -667,8 +624,6 @@ requires-dist = [
     { name = "chess", specifier = ">=2.1.0" },
     { name = "click", specifier = ">=8.5.1" },
     { name = "flask", specifier = ">=3.1.3" },
-    { name = "flask-migrate", specifier = ">=4.1.0" },
-    { name = "flask-sqlalchemy", specifier = ">=3.1.1" },
     { name = "gunicorn", specifier = ">=27.0.1" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.11" },
     { name = "requests", specifier = ">=2.34.2" },
@@ -682,6 +637,5 @@ dev = [
     { name = "mypy", specifier = ">=2.5.0" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "ruff", specifier = ">=0.17.8" },
-    { name = "types-flask-migrate", specifier = ">=4.1.0.20261226" },
     { name = "types-requests", specifier = ">=2.33.0.20261030" },
 ]

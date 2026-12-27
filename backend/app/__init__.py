@@ -10,7 +10,7 @@ from sentry_sdk.integrations.sqlalchemy import SqlalchemyIntegration
 from app.cli import register_commands
 from app.errors import register_error_handlers
 from app.exceptions import AppError
-from app.extensions import db, migrate
+from app.extensions import db
 from app.routes.admin import admin_bp
 from app.routes.auth import auth_bp
 from app.routes.dashboard import dashboard_bp
@@ -66,17 +66,11 @@ def create_app() -> Flask:
     app = Flask(__name__)
 
     app.config["SECRET_KEY"] = os.environ["SECRET_KEY"]
-    database_url = os.environ["DATABASE_URL"]
-    if database_url.startswith("postgresql://"):
-        database_url = database_url.replace("postgresql://", "postgresql+psycopg://", 1)
-    app.config["SQLALCHEMY_DATABASE_URI"] = database_url
-    app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {"pool_pre_ping": True}
     app.config["SESSION_COOKIE_SECURE"] = os.environ.get("SESSION_COOKIE_SECURE", "0") == "1"
     app.config["SESSION_COOKIE_HTTPONLY"] = True
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
     db.init_app(app)
-    migrate.init_app(app, db)
 
     @app.before_request
     def set_sentry_user() -> None:

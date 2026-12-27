@@ -177,5 +177,5 @@ jobs:
               docker compose -f docker-compose.yml -f docker-compose-prod.yml exec -T backend true 2>/dev/null && break
               sleep 2
             done
-            docker compose -f docker-compose.yml -f docker-compose-prod.yml exec -T backend flask --app app db upgrade
+            docker compose -f docker-compose.yml -f docker-compose-prod.yml exec -T backend alembic upgrade head
             docker image prune -af

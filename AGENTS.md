@@ -20,8 +20,8 @@ See `CONTEXT.md` for the domain glossary. See `pipeline/AGENTS.md` for pipeline-
 
 ### Schema changes
 
-- Always use Alembic (Flask-Migrate) for schema changes. Never modify ORM models without a matching migration.
-- Generate with `make migrate msg="..."`, apply with `make migrate-upgrade`.
+- Always use Alembic for schema changes. Never modify ORM models without a matching migration.
+- Generate with `make migrate msg="..."` (`alembic revision --autogenerate`), apply with `make migrate-upgrade` (`alembic upgrade head`).
 - Never edit existing migration files. Create a new one to correct mistakes.
 - Migrations must be safe for a fresh database and for existing production-like data.
 
@@ -106,9 +106,9 @@ Both sides are disabled when the DSN is unset — local development has no DSN b
 ### Making a schema migration
 
 1. Edit the ORM model(s) in `backend/app/models/`.
-2. Run `make migrate msg="short description"` to auto-generate the migration in `backend/migrations/versions/`.
+2. Run `make migrate msg="short description"` to auto-generate the migration in `backend/migrations/versions/`. It runs `alembic revision --autogenerate -m "..."` in the backend container, and writes no file when the models match the database.
 3. Review the generated file — confirm the `upgrade()` and `downgrade()` functions match what you intended.
-4. Run `make migrate-upgrade` to apply it locally.
+4. Run `make migrate-upgrade` (`alembic upgrade head`) to apply it locally. `make migrate-current`, `make migrate-history` and `make migrate-rollback rev=<rev>` wrap `alembic current`, `alembic history` and `alembic downgrade`.
 5. Commit both the model change and the migration file together.
 
 Rules:

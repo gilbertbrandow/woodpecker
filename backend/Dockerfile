@@ -23,6 +23,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
+    ALEMBIC_CONFIG=/app/migrations/alembic.ini \
     FLASK_ENV=development
 COPY . /app
 EXPOSE 8000
@@ -33,6 +34,7 @@ FROM python:3.15-slim AS prod
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
+    ALEMBIC_CONFIG=/app/migrations/alembic.ini \
     FLASK_ENV=production
 RUN apt-get update \
   && apt-get upgrade -y --no-install-recommends \

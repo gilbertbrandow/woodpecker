@@ -21,7 +21,7 @@ dev-session:
 	.venv/bin/python scripts/dev_session.py $(USERNAME)
 
 migrate:
-	.venv/bin/flask db upgrade
+	.venv/bin/alembic -c migrations/alembic.ini upgrade head
 
 table-contracts:
 	SECRET_KEY=$${SECRET_KEY:-table-contracts} DATABASE_URL=$${DATABASE_URL:-postgresql://unused@localhost/unused} .venv/bin/flask --app app table-contracts-export

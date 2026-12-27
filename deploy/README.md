@@ -64,7 +64,7 @@ Four long-running Docker containers managed by Docker Compose at `/opt/woodpecke
 1. PR → CI runs lint, typecheck, tests. Merge blocked until all pass.
 2. Maintainer publishes a GitHub Release → `deploy.yml` triggers.
 3. Builds `backend`, `frontend`, `edge`, and `backup` Docker images, tags `<version>` + `latest`, pushes to GHCR.
-4. SSHes into EC2, pulls images, restarts containers, waits for backend health, runs `flask db upgrade`.
+4. SSHes into EC2, pulls images, restarts containers, waits for backend health, runs `alembic upgrade head`.
 
 Migrations run on every deploy via Alembic. Idempotent.
 
