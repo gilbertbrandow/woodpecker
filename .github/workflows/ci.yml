@@ -88,7 +88,7 @@ jobs:
         env:
           SECRET_KEY: ci-test-secret
           DATABASE_URL: postgresql://woodpecker:woodpecker@localhost:5432/woodpecker_test
-        run: .venv/bin/flask --app app db upgrade
+        run: .venv/bin/alembic -c migrations/alembic.ini upgrade head
 
       - name: test
         working-directory: backend

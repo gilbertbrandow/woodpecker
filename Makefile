@@ -35,22 +35,22 @@ shell-db:
 	$(LOCAL_COMPOSE) exec db psql -U woodpecker woodpecker
 
 migrate-init:
-	$(LOCAL_COMPOSE) exec backend flask --app app db init
+	$(LOCAL_COMPOSE) exec backend alembic init migrations
 
 migrate:
-	$(LOCAL_COMPOSE) exec backend flask --app app db migrate -m "$(msg)"
+	$(LOCAL_COMPOSE) exec backend alembic revision --autogenerate -m "$(msg)"
 
 migrate-upgrade:
-	$(LOCAL_COMPOSE) exec backend flask --app app db upgrade
+	$(LOCAL_COMPOSE) exec backend alembic upgrade head
 
 migrate-current:
-	$(LOCAL_COMPOSE) exec backend flask --app app db current
+	$(LOCAL_COMPOSE) exec backend alembic current
 
 migrate-history:
-	$(LOCAL_COMPOSE) exec backend flask --app app db history
+	$(LOCAL_COMPOSE) exec backend alembic history
 
 migrate-rollback:
-	$(LOCAL_COMPOSE) exec backend flask --app app db downgrade $(rev)
+	$(LOCAL_COMPOSE) exec backend alembic downgrade $(rev)
 
 seed-dev:
 	$(MAKE) -C pipeline import-openings
@@ -82,12 +82,12 @@ test:
 
 test-integration:
 	$(TEST_COMPOSE) build --quiet backend
-	$(TEST_COMPOSE) run --rm backend sh -c "flask --app app db upgrade && pytest -m integration"
+	$(TEST_COMPOSE) run --rm backend sh -c "alembic upgrade head && pytest -m integration"
 	$(TEST_COMPOSE) down -v
 
 test-all:
 	$(TEST_COMPOSE) build --quiet backend
-	$(TEST_COMPOSE) run --rm backend sh -c "flask --app app db upgrade && pytest"
+	$(TEST_COMPOSE) run --rm backend sh -c "alembic upgrade head && pytest"
 	$(MAKE) -C frontend test
 	$(TEST_COMPOSE) down -v
 
