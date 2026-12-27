@@ -5,12 +5,16 @@ import subprocess
 import sys
 import tempfile
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 
-import boto3  # type: ignore[import-not-found]
+import boto3
 import sentry_sdk
 from sentry_sdk.crons import capture_checkin
 from sentry_sdk.crons.consts import MonitorStatus
+
+if TYPE_CHECKING:
+    from mypy_boto3_s3 import S3Client
 
 MONITOR_SLUG = "woodpecker-backup"
 MONITOR_CONFIG = {
@@ -39,7 +43,7 @@ def _run_backup() -> None:
     postgres_db = os.environ["POSTGRES_DB"]
     backup_bucket = os.environ["BACKUP_BUCKET"]
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     timestamp = now.strftime("%Y%m%dT%H%M%SZ")
     s3_key = f"{now.strftime('%Y')}/{now.strftime('%m')}/woodpecker_{timestamp}.sql.gz"
 
@@ -57,13 +61,12 @@ def _run_backup() -> None:
         )
         try:
             assert pg_dump.stdout is not None
-            with open(tmp_path, "wb") as f:
-                with gzip.GzipFile(fileobj=f, mode="wb") as gz:
-                    shutil.copyfileobj(pg_dump.stdout, gz)
+            with open(tmp_path, "wb") as f, gzip.GzipFile(fileobj=f, mode="wb") as gz:
+                shutil.copyfileobj(pg_dump.stdout, gz)
             pg_dump.wait()
             if pg_dump.returncode != 0:
                 raise subprocess.CalledProcessError(pg_dump.returncode, "pg_dump")
-        except:
+        except BaseException:
             pg_dump.kill()
             pg_dump.wait()
             raise
@@ -78,7 +81,7 @@ def _run_backup() -> None:
     print("[backup] Done")
 
 
-def _verify_upload(s3, backup_bucket: str, s3_key: str) -> None:
+def _verify_upload(s3: S3Client, backup_bucket: str, s3_key: str) -> None:
     print(f"[backup] Verifying s3://{backup_bucket}/{s3_key}")
     verify_fd, verify_path = tempfile.mkstemp(suffix=".sql.gz", prefix="woodpecker-verify-")
     os.close(verify_fd)
@@ -95,7 +98,7 @@ def _verify_upload(s3, backup_bucket: str, s3_key: str) -> None:
 def main() -> None:
     try:
         _init_sentry()
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         print(f"[backup] Sentry init failed, continuing without monitoring: {exc}", file=sys.stderr)
 
     check_in_id = capture_checkin(
@@ -119,7 +122,7 @@ def main() -> None:
             status=MonitorStatus.ERROR,
         )
         print(f"[backup] FAILED: {exc}", file=sys.stderr)
-        sys.exit(1)
+        raise SystemExit(1) from exc
 
 
 if __name__ == "__main__":

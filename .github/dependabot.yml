@@ -61,15 +61,19 @@ updates:
         patterns:
           - "*"
 
-  - package-ecosystem: pip # zizmor: ignore[dependabot-cooldown] the 7-day cooldown and its check land in #540
+  - package-ecosystem: uv # zizmor: ignore[dependabot-cooldown] the 7-day cooldown and its check land in #540
     directory: /deploy/backup
     schedule:
       interval: daily
     labels:
       - dependencies
       - backend
+    versioning-strategy: increase
     groups:
-      backup-pip:
+      backup-minor-patch:
+        update-types:
+          - minor
+          - patch
         patterns:
           - "*"
 
