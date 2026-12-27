@@ -1,4 +1,3 @@
-import '@lichess-org/chessground/assets/chessground.base.css'
 import { useEffectEvent, useLayoutEffect, useRef } from 'react'
 import { Chessground as createChessground } from '@lichess-org/chessground'
 import type { Api } from '@lichess-org/chessground/api'
