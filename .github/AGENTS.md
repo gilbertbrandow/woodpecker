@@ -71,6 +71,32 @@ image: postgres:16@sha256:<index digest>
 
 Dependabot does not update `services:` images, so the workflow says so in a comment. Keep the tag in step with `docker-compose.yml` by hand, and take the multi-arch index digest from `docker buildx imagetools inspect postgres:16`.
 
+### Dependabot cooldown
+
+Every `updates` entry in `dependabot.yml` sets `cooldown: default-days: 7`, so a version update waits a week after its release and a compromised or yanked release has time to be pulled first. Security updates ignore the cooldown and still open at once. zizmor's `dependabot-cooldown` audit in Workflow lint fails on an entry with no cooldown or one under 7 days, so a new ecosystem entry needs the block too. Never suppress that audit.
+
+## Dependency review
+
+`dependency-review.yml` runs `actions/dependency-review-action` on every PR with the policy in `dependency-review-config.yml`. It covers npm and pip (GitHub's dependency graph reads `uv.lock` and `package-lock.json`), runtime and development scopes alike, and only the dependencies a PR changes. It fails on:
+
+- an advisory of moderate severity or higher;
+- a package in `deny-packages`: packages removed on purpose that must not come back, such as `berserk`, `python-chess`, `psycopg2`, `flask-sqlalchemy` and `flask-migrate`;
+- a license outside `allow-licenses`, which lists permissive SPDX licenses only;
+- a package with no detected or no valid SPDX license, through the workflow's own step, since the action only warns about those.
+
+Copyleft, non-commercial and source-available licenses always need an explicit decision: never widen `allow-licenses` for them. A vetted package goes in `allow-dependencies-licenses` (versionless, so routine bumps pass) and gets a row here. Re-vet it if it changes its license.
+
+| Package | License | Why it is accepted |
+| --- | --- | --- |
+| `pkg:pypi/chess` | GPL-3.0-or-later | Core of the backend's move validation. Licensing is deliberately deferred until the project charges; this exemption is a placeholder for that decision, not the decision. |
+| `pkg:npm/@lichess-org/chessground` | GPL-3.0-or-later | The board UI, shipped in the frontend bundle. Same deferred licensing decision as `chess`. |
+| `pkg:pypi/psycopg`, `pkg:pypi/psycopg-binary` | LGPL-3.0-only | The PostgreSQL driver, installed unmodified from PyPI as its own package and replaceable, which meets the LGPL's relinking terms. |
+| `pkg:pypi/typing-extensions` | PSF-2.0 | The dependency graph reports `Python-2.0.1`, the same PSF license family as the allowed `PSF-2.0` and `Python-2.0`. |
+| `pkg:pypi/woodpecker-backend` | none | This repository's own backend project in `uv.lock`, not a third-party package. |
+| `pkg:npm/uri-js` | BSD-2-Clause AND BSD-2-Clause-Views | Both are permissive BSD-2 variants; transitive build-time dependency. |
+| `pkg:npm/caniuse-lite` | CC-BY-4.0 | Browser-support data read at build time by browserslist; attribution only, not in the shipped bundle. |
+| `pkg:npm/sentry` | FSL-1.1-Apache-2.0 | The Sentry CLI, pulled in by `@sentry/vite-plugin` to upload source maps at build time. Source-available, with a non-compete clause that does not affect this use; it becomes Apache-2.0 two years after each release. |
+
 ## Suppressing a finding
 
 Fix the finding unless it is a deliberate, accepted risk. When it is, suppress it inline on the line zizmor reports, with the rule and a reason a reviewer can check:

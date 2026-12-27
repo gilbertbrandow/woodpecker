@@ -29,6 +29,7 @@ See `CONTEXT.md` for the domain glossary. See `pipeline/AGENTS.md` for pipeline-
 
 - Python 3.15. Full mypy-compatible type annotations on all functions and class attributes.
 - Backend dependencies live in `backend/pyproject.toml` (runtime in `[project]`, dev tools in the `dev` dependency group) and are locked in `backend/uv.lock`. Add or change them with `uv add` / `uv add --dev` / `uv lock` in `backend/`, never by hand-editing the lock. See `backend/AGENTS.md`.
+- Backend dependency guardrails (deptry, stale and unused dependencies, one Python version, the prod image smoke test, its exact package set, user and size budget, and the dependency-review license policy) are failing PR checks. See "Dependency guardrails" in `backend/AGENTS.md` and "Dependency review" in `.github/AGENTS.md`.
 - `snake_case` for Python identifiers, `camelCase` for all JSON response keys.
 - Use `ruff` for linting. No unused imports, no bare `except`.
 - When accessing `schedule.config` (a `dict[str, object]`), always validate types with `isinstance` before use.
@@ -66,7 +67,7 @@ Use `make` targets at the repo root — run `make` or inspect the `Makefile` for
 - **Local dev** — `make up`, `make up-build`.
 - **Tests** — `make test` runs unit tests; `make test-integration` adds DB-dependent tests; `make test-all` runs everything.
 - **Migrations** — `make migrate msg="..."` to generate, `make migrate-upgrade` to apply.
-- **Lint** — `make lint` (frontend part: `make -C frontend lint`, typecheck + ESLint + knip + dependency health).
+- **Lint** — `make lint` (backend part: `make -C backend lint`, ruff + mypy + deptry + dependency health + one Python version; frontend part: `make -C frontend lint`, typecheck + ESLint + knip + dependency health).
 - **Pipeline** — see `pipeline/AGENTS.md` and `pipeline/Makefile`.
 
 ### Error handling and Sentry

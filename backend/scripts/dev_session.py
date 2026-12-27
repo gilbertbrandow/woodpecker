@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Generate a signed Flask session cookie for a given Lichess username.
 
 Intended for Playwright / AI-assisted UI inspection in development only.

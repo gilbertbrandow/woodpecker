@@ -5,6 +5,7 @@ services:
     volumes:
       - ./backend/tests:/app/tests:ro
       - ./backend/pytest.ini:/app/pytest.ini:ro
+      - ./backend/scripts:/app/scripts:ro
     environment:
       SECRET_KEY: ci-test-secret
       LICHESS_CLIENT_ID: test
