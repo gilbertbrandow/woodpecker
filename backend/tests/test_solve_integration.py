@@ -157,3 +157,28 @@ class TestFailedAttempt:
         attempt_row = db_session.get(TrainingAttempt, attempt_id)
         assert attempt_row is not None
         assert attempt_row.status == "failed"
+
+
+@pytest.mark.integration
+class TestActiveAttemptPaceAndProgress:
+    def test_active_attempt_carries_run_pace_and_progress(
+        self, client: FlaskClient, db_session
+    ) -> None:
+        world = _seed_world(db_session)
+
+        with client.session_transaction() as sess:
+            sess["user_id"] = world["user_id"]
+
+        run_id = world["run_id"]
+        run_puzzle_id = world["run_puzzle_id"]
+        attempt_id = world["attempt_id"]
+
+        resp = client.get(f"/runs/{run_id}/training-items/{run_puzzle_id}/attempts/{attempt_id}")
+
+        assert resp.status_code == 200
+        attempt_view = resp.get_json()["attemptView"]
+        assert attempt_view["runPace"]["chartData"]["runStatus"] == "active"
+        assert attempt_view["runPace"]["chartData"]["summary"]["remainingItems"] >= 1
+        run_progress = attempt_view["progress"]["runProgress"]
+        assert run_progress["label"].startswith("Run ")
+        assert run_progress["delta"] is None
