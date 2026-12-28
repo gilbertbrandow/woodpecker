@@ -1,12 +1,13 @@
 import * as React from 'react'
 import { ComposedChart, Area, Line, XAxis, YAxis, CartesianGrid, ReferenceDot } from 'recharts'
 import type { DotProps } from 'recharts'
-import { TrendingUp, TrendingDown, Minus, Flag, CalendarDays } from 'lucide-react'
+import { TrendingUp, TrendingDown, MoveRight, Flag, CalendarDays } from 'lucide-react'
 import { ChartContainer, ChartTooltip, type ChartConfig } from '../../components/ui/chart'
 import { ProgressBar } from '../../components/ProgressBar'
 import { DeltaBadge } from './DeltaBadge'
 import type { PaceChartData, PaceChartTickKind, RunTrainingItemOverview } from '../../lib/api'
 import { useChartsReady } from '../../hooks/useChartsReady'
+import { cn } from '../../lib/utils'
 
 type ProgressRowData = Omit<RunTrainingItemOverview['progress']['runProgress'], never>
 
@@ -15,6 +16,7 @@ interface RunPaceCardProps {
   runProgress?: ProgressRowData
   trainingProgress?: ProgressRowData | null
   stretch?: boolean
+  slim?: boolean
 }
 
 const CHART_CONFIG: ChartConfig = {
@@ -67,7 +69,8 @@ function PulsingDot({ cx = 0, cy = 0, active }: { cx?: number; cy?: number; acti
   )
 }
 
-function FooterContent({ data }: { data: PaceChartData }): React.ReactElement | null {
+function FooterContent({ data, divided }: { data: PaceChartData; divided: boolean }): React.ReactElement | null {
+  const rowClass = cn('flex w-full items-start gap-2 text-sm', divided && 'border-t pt-3')
   const { summary, totalItems } = data
   const { state } = summary
 
@@ -78,7 +81,7 @@ function FooterContent({ data }: { data: PaceChartData }): React.ReactElement | 
       ? `Finished ${absDuration} before deadline`
       : `Finished ${absDuration} late`
     return (
-      <div className="flex w-full items-start gap-2 border-t pt-3 text-sm">
+      <div className={rowClass}>
         <div className="grid gap-1">
           <div className="font-medium leading-none">Completed</div>
           <div className="text-xs text-muted-foreground mt-1">
@@ -96,7 +99,7 @@ function FooterContent({ data }: { data: PaceChartData }): React.ReactElement | 
       ? `stopped ${absDuration} before deadline`
       : `stopped ${absDuration} after deadline`
     return (
-      <div className="flex w-full items-start gap-2 border-t pt-3 text-sm">
+      <div className={rowClass}>
         <div className="grid gap-1">
           <div className="font-medium leading-none">Aborted</div>
           <div className="text-xs text-muted-foreground mt-1">
@@ -123,7 +126,7 @@ function FooterContent({ data }: { data: PaceChartData }): React.ReactElement | 
     ),
     active_on_pace: (
       <div className="flex items-center gap-2 font-medium leading-none">
-        On pace<Minus className="h-4 w-4" />
+        On pace<MoveRight className="h-4 w-4" />
       </div>
     ),
     active_behind: (
@@ -143,7 +146,7 @@ function FooterContent({ data }: { data: PaceChartData }): React.ReactElement | 
     : `${summary.remainingItems} left · ${projLabel ?? '—'}`
 
   return (
-    <div className="flex w-full items-start gap-2 border-t pt-3 text-sm">
+    <div className={rowClass}>
       <div className="grid gap-1">
         {headingMap[state]}
         <div className="text-xs text-muted-foreground mt-1">{secondLine}</div>
@@ -169,7 +172,7 @@ function ProgressRow({
   )
 }
 
-export function RunPaceCard({ chartData, runProgress, trainingProgress = null, stretch = false }: RunPaceCardProps): React.ReactElement {
+export function RunPaceCard({ chartData, runProgress, trainingProgress = null, stretch = false, slim = false }: RunPaceCardProps): React.ReactElement {
   const mounted = useChartsReady()
 
   const series = chartData?.series ?? []
@@ -185,12 +188,14 @@ export function RunPaceCard({ chartData, runProgress, trainingProgress = null, s
 
   return (
     <div className={`flex flex-col gap-2 rounded-lg border bg-card p-4${stretch ? ' flex-1 min-h-0' : ''}`}>
-      <div>
-        <span className="font-medium">Pace</span>
-        <p className="text-xs text-muted-foreground">Actual & scheduled progress</p>
-      </div>
+      {!slim && (
+        <div>
+          <span className="font-medium">Pace</span>
+          <p className="text-xs text-muted-foreground">Actual & scheduled progress</p>
+        </div>
+      )}
 
-      {!mounted || chartData === null ? (
+      {!slim && (!mounted || chartData === null ? (
         <div className={`${stretch ? 'flex-1 min-h-0' : 'h-48'} w-full animate-pulse rounded-md bg-muted`} />
       ) : (
         <ChartContainer config={CHART_CONFIG} className={`${stretch ? 'flex-1 min-h-0' : 'h-48'} min-w-0 w-full`}>
@@ -298,9 +303,9 @@ export function RunPaceCard({ chartData, runProgress, trainingProgress = null, s
             />
           </ComposedChart>
         </ChartContainer>
-      )}
+      ))}
 
-      {chartData !== null && <FooterContent data={chartData} />}
+      {chartData !== null && <FooterContent data={chartData} divided={!slim} />}
 
       {runProgress !== undefined && (
         <div className="flex flex-col gap-3 border-t pt-3">
