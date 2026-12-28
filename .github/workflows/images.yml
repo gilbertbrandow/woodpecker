@@ -102,5 +102,5 @@ jobs:
           set -euo pipefail
           docker tag "woodpecker-${IMAGE}:scan" "$REF"
           docker push "$REF"
-          digest=$(docker buildx imagetools inspect "$REF" | awk '/^Digest:/ {print $2; exit}')
+          digest=$(docker buildx imagetools inspect "$REF" | awk '/^Digest:/ && !found {print $2; found=1}')
           echo "| ${IMAGE} | \`${REF}\` | \`${digest}\` |" >> "$GITHUB_STEP_SUMMARY"

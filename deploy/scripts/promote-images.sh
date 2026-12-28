@@ -39,7 +39,7 @@ delay="${WAIT_SECONDS:-30}"
 summary="${GITHUB_STEP_SUMMARY:-/dev/null}"
 
 digest_of() {
-  docker buildx imagetools inspect "$1" | awk '/^Digest:/ {print $2; exit}'
+  docker buildx imagetools inspect "$1" | awk '/^Digest:/ && !found {print $2; found=1}'
 }
 
 missing=()
