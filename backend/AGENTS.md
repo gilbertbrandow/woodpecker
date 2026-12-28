@@ -44,8 +44,9 @@ Do not add `sentry_sdk.capture_exception()` calls anywhere in route handlers or 
 - **Captures:** unhandled exceptions (5xx) only — bugs, not domain errors
 - **Ignores:** all `AppError` subclasses via `ignore_errors=[AppError]` in `sentry_sdk.init()`
 - **User context:** set in a `before_request` hook via `sentry_sdk.set_user({"id": str(user_id)})`
-- **Environment:** `FLASK_ENV` env var, defaults to `"production"`
+- **Environment:** `FLASK_ENV` env var, defaults to `"production"` in code. `docker-compose-prod.yml` sets `production` explicitly; the base `docker-compose.yml` defaults it to `development` and `docker-compose-test.yml` sets `test`, so nothing but prod is tagged `production`.
 - **DSN:** `SENTRY_DSN` env var — Sentry is fully disabled when unset (local dev default)
+- **Tests never report:** the `app` fixture in `tests/conftest.py` drops `SENTRY_DSN` before `create_app()`, and `docker-compose-test.yml` blanks it, so a real DSN in the root `.env` cannot send test traffic to Sentry. `tests/test_sentry_disabled_in_tests.py` guards this.
 
 ## Table endpoints
 
