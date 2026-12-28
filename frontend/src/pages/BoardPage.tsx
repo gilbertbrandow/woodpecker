@@ -12,12 +12,11 @@ import { BoardCenterColumn } from '../features/board/BoardCenterColumn'
 import { TimerCard } from '../features/board/TimerCard'
 import { TrainingItemMetaCard, MobileOverviewMetaBar } from '../features/board/TrainingItemMetaCard'
 import { MoveStatusCard } from '../features/board/MoveStatusCard'
-import { AttemptTypeCard } from '../features/board/AttemptTypeCard'
+import { solvingAttemptBanner } from '../features/board/solvingAttemptBanner'
 import { OverviewSidebarLeft } from '../features/board/OverviewSidebarLeft'
 import { OverviewSidebarRight } from '../features/board/OverviewSidebarRight'
 import { AccuracyChartCard } from '../features/board/AccuracyChartCard'
 import { RunPaceCard } from '../features/board/RunPaceCard'
-import { TryCountBanner } from '../features/board/TryCountBanner'
 import { RunCompleteOverlay } from '../features/board/RunCompleteOverlay'
 import { OverviewAttemptHistoryTable } from '../features/board/OverviewAttemptHistoryTable'
 import type { OverviewAttemptHistoryRow } from '../features/board/OverviewAttemptHistoryTable'
@@ -622,14 +621,7 @@ export function BoardPage(): React.ReactElement | null {
       />
     )
   } else if (ctrl.solvingView !== null) {
-    centerMobileHeader = (
-      <AttemptTypeCard
-        isPractice={ctrl.solvingView.attempt.attemptType === 'practice'}
-        currentTryNumber={ctrl.solvingView.runTrainingItem.currentTryNumber}
-        maxTriesPerPuzzle={ctrl.solvingView.runTrainingItem.maxTriesPerItem}
-        compact
-      />
-    )
+    centerMobileHeader = solvingAttemptBanner(ctrl.solvingView, true)
   }
 
   let mobileExtras: React.ReactNode = null
@@ -748,18 +740,7 @@ export function BoardPage(): React.ReactElement | null {
           trainingProgress={ctrl.solvingView.progress.trainingProgress}
           slim
         />
-        {ctrl.solvingView.attempt.attemptType === 'practice' ? (
-          <AttemptTypeCard
-            isPractice
-            currentTryNumber={ctrl.solvingView.runTrainingItem.currentTryNumber}
-            maxTriesPerPuzzle={ctrl.solvingView.runTrainingItem.maxTriesPerItem}
-          />
-        ) : ctrl.solvingView.runTrainingItem.maxTriesPerItem > 1 && (
-          <TryCountBanner
-            current={ctrl.solvingView.runTrainingItem.currentTryNumber}
-            max={ctrl.solvingView.runTrainingItem.maxTriesPerItem}
-          />
-        )}
+        {solvingAttemptBanner(ctrl.solvingView, false)}
       </>
     )
   }

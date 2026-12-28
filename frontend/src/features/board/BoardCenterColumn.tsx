@@ -7,6 +7,7 @@ import type { BoardSurfaceProps } from './BoardSurface'
 import type { BoardState, BoardPageActions } from './useBoardPageController'
 import type { SessionAttemptHistoryItem } from '../../context/solveSession'
 import { rendersContent } from '../../lib/reactNode'
+import { MOBILE_HEADER_SLOT_CLASS } from './boardPage.helpers'
 
 interface BoardCenterColumnProps {
   board: BoardState
@@ -64,12 +65,10 @@ export function BoardCenterColumn({
   return (
     // eslint-disable-next-line woodpecker/no-style-prop -- board size is computed from the viewport at runtime
     <div className="flex shrink-0 flex-col" style={{ width: board.boardSize }}>
-      {rendersContent(mobileHeader) && (
-        // eslint-disable-next-line woodpecker/no-style-prop -- board size is computed from the viewport at runtime
-        <div className="mt-4 mb-6 lg:hidden" style={{ width: board.boardSize }}>
-          {mobileHeader}
-        </div>
-      )}
+      {/* eslint-disable-next-line woodpecker/no-style-prop -- board size is computed from the viewport at runtime */}
+      <div className={MOBILE_HEADER_SLOT_CLASS} style={{ width: board.boardSize }}>
+        {mobileHeader}
+      </div>
       {/* eslint-disable-next-line woodpecker/no-style-prop -- board size is computed from the viewport at runtime */}
       <div className="relative shrink-0" style={{ width: board.boardSize }}>
         {rendersContent(spectateLabel) && (

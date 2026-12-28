@@ -5,15 +5,16 @@ import { cn } from '../../lib/utils'
 interface TryCountBannerProps {
   current: number
   max: number
+  compact?: boolean
 }
 
-export function TryCountBanner({ current, max }: TryCountBannerProps): React.ReactElement {
+export function TryCountBanner({ current, max, compact = false }: TryCountBannerProps): React.ReactElement {
   const isLastTry = current >= max
   return (
-    <div className="rounded-lg border border-border p-4 text-foreground">
+    <div className={cn('rounded-lg border border-border text-foreground', compact ? 'px-3 py-2' : 'p-4')}>
       <div className="flex items-center gap-2">
-        <RotateCcw className="h-4 w-4 shrink-0" />
-        <span className="text-sm font-medium">Try {current} of {max}</span>
+        <RotateCcw className={cn('shrink-0', compact ? 'h-3 w-3' : 'h-4 w-4')} />
+        <span className={cn('font-medium', compact ? 'text-xs' : 'text-sm')}>Try {current} of {max}</span>
         <span className="ml-auto flex gap-1" aria-hidden="true">
           {Array.from({ length: max }, (_, i) => (
             <span
@@ -23,7 +24,7 @@ export function TryCountBanner({ current, max }: TryCountBannerProps): React.Rea
           ))}
         </span>
       </div>
-      <p className="mt-1.5 text-xs opacity-75">
+      <p className={cn('opacity-75', compact ? 'mt-1 text-[10px]' : 'mt-1.5 text-xs')}>
         {isLastTry ? 'Won\u2019t return if missed' : 'Returns later if missed'}
       </p>
     </div>

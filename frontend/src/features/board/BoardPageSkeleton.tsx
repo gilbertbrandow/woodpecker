@@ -2,7 +2,7 @@ import type * as React from 'react'
 import { Skeleton } from '../../components/ui/skeleton'
 import { BoardSurface } from './BoardSurface'
 import { BoardPageShell } from './BoardPageShell'
-import { computeBoardSize } from './boardPage.helpers'
+import { computeBoardSize, MOBILE_HEADER_SLOT_CLASS } from './boardPage.helpers'
 import { noop } from '../../lib/noop'
 
 const EMPTY_FEN = '8/8/8/8/8/8/8/8 w - - 0 1'
@@ -11,10 +11,10 @@ const EMPTY_DESTS = new Map<string, string[]>()
 function BoardLoadingCenter({ boardSize }: { boardSize: number }): React.ReactElement {
   return (
     <div className="flex shrink-0 flex-col">
-      {/* Placeholder for the mobile header (AttemptTypeCard / MobileOverviewMetaBar) */}
+      {/* Placeholder for the mobile header (attempt banner / MobileOverviewMetaBar) */}
       {/* eslint-disable-next-line woodpecker/no-style-prop -- board size is computed from the viewport at runtime */}
-      <div className="mt-4 mb-6 lg:hidden" style={{ width: boardSize }}>
-        <Skeleton className="h-14 w-full" />
+      <div className={MOBILE_HEADER_SLOT_CLASS} style={{ width: boardSize }}>
+        <Skeleton className="h-full w-full" />
       </div>
       {/* eslint-disable-next-line woodpecker/no-style-prop -- board size is computed from the viewport at runtime */}
       <div className="relative shrink-0" style={{ width: boardSize, height: boardSize }}>
