@@ -183,7 +183,17 @@ def _session_attempt_strip_item(
     }
 
 
-def _run_puzzle_attempt_view_dict(run_puzzle: RunTrainingItem) -> dict[str, object]:
+def _run_pace_and_progress(run: Run, config: ScheduleConfig, tz: str) -> tuple[dict[str, object], dict[str, object]]:
+    run_item_stats = _fetch_run_item_stats(run.id, config.total_queue)
+    terminal_timestamps = _compute_terminal_timestamps_from_stats(run_item_stats, config.total_queue)
+    run_pace: dict[str, object] = {
+        "chartData": _pace_chart_data(run, len(run_item_stats), terminal_timestamps, config, tz),
+    }
+    progress = _compute_progress_card(run, run_item_stats, config.total_queue, None, run.training_id)
+    return run_pace, progress
+
+
+def _run_puzzle_attempt_view_dict(run_puzzle: RunTrainingItem, tz: str = "UTC") -> dict[str, object]:
     payload = get_content(run_puzzle.training_item_id)
     run = db.session.get(Run, run_puzzle.run_id)
     if run is None:
@@ -218,6 +228,8 @@ def _run_puzzle_attempt_view_dict(run_puzzle: RunTrainingItem) -> dict[str, obje
     target_max_solve_tenths: int | None = (
         run.target_max_solve_seconds * 10 if run.target_max_solve_seconds is not None else None
     )
+
+    run_pace, progress = _run_pace_and_progress(run, config, tz)
 
     return {
         "runTrainingItem": {
@@ -262,6 +274,8 @@ def _run_puzzle_attempt_view_dict(run_puzzle: RunTrainingItem) -> dict[str, obje
             _session_attempt_strip_item(a, total_queue)
             for a in sorted_attempts
         ],
+        "runPace": run_pace,
+        "progress": progress,
     }
 
 
@@ -1902,7 +1916,7 @@ def get_attempt(
     if attempt.status == "in_progress":
         return {
             "kind": "active_attempt",
-            "attemptView": _run_puzzle_attempt_view_dict(run_puzzle),
+            "attemptView": _run_puzzle_attempt_view_dict(run_puzzle, tz),
         }
 
     overview_url = (

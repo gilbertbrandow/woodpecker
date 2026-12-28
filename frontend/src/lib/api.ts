@@ -990,6 +990,8 @@ export interface RunTrainingItemAttemptView {
     targetMaxSolveTenths: number | null
   }
   sessionAttempts: SessionAttemptStripItemView[]
+  runPace: RunTrainingItemOverview['runPace']
+  progress: RunTrainingItemOverview['progress']
 }
 
 export interface CompleteAttemptResult {

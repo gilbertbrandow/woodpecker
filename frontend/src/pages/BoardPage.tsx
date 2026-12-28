@@ -12,7 +12,7 @@ import { BoardCenterColumn } from '../features/board/BoardCenterColumn'
 import { TimerCard } from '../features/board/TimerCard'
 import { TrainingItemMetaCard, MobileOverviewMetaBar } from '../features/board/TrainingItemMetaCard'
 import { MoveStatusCard } from '../features/board/MoveStatusCard'
-import { AttemptTypeCard } from '../features/board/AttemptTypeCard'
+import { solvingAttemptBanner } from '../features/board/solvingAttemptBanner'
 import { OverviewSidebarLeft } from '../features/board/OverviewSidebarLeft'
 import { OverviewSidebarRight } from '../features/board/OverviewSidebarRight'
 import { AccuracyChartCard } from '../features/board/AccuracyChartCard'
@@ -92,14 +92,13 @@ function FocusModeRightColumn({
   return (
     <>
       {source !== null && (
-        <div className="flex min-h-0 flex-1 flex-col">
+        <div className="flex min-h-0 flex-[0_1_auto] flex-col">
           <TrainingItemMetaCard
             source={source}
             pgnDisplay={pgnDisplay}
             trainingItemId={trainingItemId}
             runPosition={runPosition}
             focusMode
-            fillHeight
             selectedPly={selectedPly}
             onPlyClick={onPlyClick}
             opening={opening}
@@ -108,7 +107,7 @@ function FocusModeRightColumn({
         </div>
       )}
       {(mode === 'focus' || mode === 'failed') && (
-        <div className="mt-2 flex flex-col gap-3">
+        <div className="mt-auto flex flex-col gap-3 pt-2">
           <div className={`flex gap-2${mode !== 'failed' ? ' invisible' : ''}`}>
             <Button
               variant="outline"
@@ -622,14 +621,7 @@ export function BoardPage(): React.ReactElement | null {
       />
     )
   } else if (ctrl.solvingView !== null) {
-    centerMobileHeader = (
-      <AttemptTypeCard
-        isPractice={ctrl.solvingView.attempt.attemptType === 'practice'}
-        currentTryNumber={ctrl.solvingView.runTrainingItem.currentTryNumber}
-        maxTriesPerPuzzle={ctrl.solvingView.runTrainingItem.maxTriesPerItem}
-        compact
-      />
-    )
+    centerMobileHeader = solvingAttemptBanner(ctrl.solvingView, true)
   }
 
   let mobileExtras: React.ReactNode = null
@@ -709,9 +701,19 @@ export function BoardPage(): React.ReactElement | null {
       </div>
     ) : undefined
 
-  let leftNode: React.ReactNode = null
+  const timerNode = (
+    <TimerCard
+      timerText={timerText}
+      elapsedTenths={timerElapsedTenths}
+      targetMinSolveTenths={timerTargetMinSolveTenths}
+      targetMaxSolveTenths={timerTargetMaxSolveTenths}
+      rightSlot={timerRightSlot}
+    />
+  )
+
+  let leftDetailNode: React.ReactNode = null
   if (ctrl.mode === 'overview' && overviewData !== null) {
-    leftNode = (
+    leftDetailNode = (
       <OverviewSidebarLeft
         paceChart={overviewData.runPace.chartData}
         accuracyChart={overviewData.accuracyChart}
@@ -730,24 +732,28 @@ export function BoardPage(): React.ReactElement | null {
       />
     )
   } else if (ctrl.solvingView !== null) {
-    leftNode = (
-      <AttemptTypeCard
-        isPractice={ctrl.solvingView.attempt.attemptType === 'practice'}
-        currentTryNumber={ctrl.solvingView.runTrainingItem.currentTryNumber}
-        maxTriesPerPuzzle={ctrl.solvingView.runTrainingItem.maxTriesPerItem}
-      />
+    leftDetailNode = (
+      <>
+        <RunPaceCard
+          chartData={ctrl.solvingView.runPace.chartData}
+          runProgress={ctrl.solvingView.progress.runProgress}
+          trainingProgress={ctrl.solvingView.progress.trainingProgress}
+          slim
+        />
+        {solvingAttemptBanner(ctrl.solvingView, false)}
+      </>
     )
   }
 
+  const leftNode = (
+    <>
+      {timerNode}
+      {leftDetailNode}
+    </>
+  )
+
   const rightNode = (
     <>
-      <TimerCard
-        timerText={timerText}
-        elapsedTenths={timerElapsedTenths}
-        targetMinSolveTenths={timerTargetMinSolveTenths}
-        targetMaxSolveTenths={timerTargetMaxSolveTenths}
-        rightSlot={timerRightSlot}
-      />
       {ctrl.mode !== 'overview' && (
         <FocusModeRightColumn
           source={sourceForMetaCard}

@@ -845,7 +845,6 @@ interface TrainingItemMetaCardProps {
   focusMode?: boolean
   selectedPly?: PlySelection | null
   onPlyClick?: (ply: PlySelection) => void
-  fillHeight?: boolean
 }
 
 interface PuzzleSummary {
@@ -992,7 +991,6 @@ export function TrainingItemMetaCard({
   focusMode = false,
   selectedPly,
   onPlyClick,
-  fillHeight = false,
 }: TrainingItemMetaCardProps): React.ReactElement {
   React.useEffect(() => {
     if (!onPlyClick || !pgnDisplay) return
@@ -1022,11 +1020,10 @@ export function TrainingItemMetaCard({
 
   return (
     <div className={cn(
-      // Without fillHeight the card sizes to its content and only shrinks (with the
-      // move list scrolling) when the column is too short, so short games don't
-      // leave empty space that pushes siblings down.
-      'flex min-h-0 flex-col gap-3 overflow-hidden rounded-md border border-border px-3 pt-3',
-      fillHeight ? 'flex-1' : 'flex-[0_1_auto]',
+      // The card sizes to its content and only shrinks (with the move list
+      // scrolling) when the column is too short, so short games don't leave
+      // empty space that pushes siblings down.
+      'flex min-h-0 flex-[0_1_auto] flex-col gap-3 overflow-hidden rounded-md border border-border px-3 pt-3',
       pgnDisplay !== null && pgnDisplay.mainline.length > 0 ? 'pb-0' : 'pb-3',
     )}>
       <div className="shrink-0">

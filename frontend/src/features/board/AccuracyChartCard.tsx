@@ -577,7 +577,7 @@ export function AccuracyChartCard({
   const canCompare = subsetId !== null
 
   return (
-    <div className="flex flex-col gap-2 rounded-lg border bg-card p-4 flex-1 min-h-0">
+    <div className="flex flex-col gap-2 rounded-lg border bg-card p-4 flex-1">
       <div className="flex items-start justify-between">
         <div>
           <span className="font-medium">Accuracy</span>

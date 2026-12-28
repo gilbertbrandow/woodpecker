@@ -32,6 +32,7 @@ export interface BoardState {
 }
 
 export const HEADER_H = 56
+export const MOBILE_HEADER_SLOT_CLASS = 'mt-4 mb-6 h-14 lg:hidden'
 export const FOOTER_H = 0
 export const BOARD_GAP = 24
 export const H_PAD_MD = 48
