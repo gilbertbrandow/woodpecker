@@ -1,7 +1,8 @@
 import * as React from 'react'
 import { useState, useEffect, useCallback, useEffectEvent } from 'react'
 import { useNavigate, Link } from '@tanstack/react-router'
-import { Swords, BookOpenText } from 'lucide-react'
+import { BookOpenText } from 'lucide-react'
+import { CONCEPT_ICONS } from '../lib/icons'
 import { dashboardRoute } from '../router'
 import { api, type DashboardData, type DashboardMetricCards, type DashboardStatusCard, type DashboardPrimaryAction } from '../lib/api'
 import { PageWrapper } from '../components/PageWrapper'
@@ -264,7 +265,7 @@ function EmptyState(): React.ReactElement {
       </div>
       <div className="flex gap-2">
         <Link to="/app/training/new">
-          <Button size="sm"><Swords className="h-3.5 w-3.5" />Start training</Button>
+          <Button size="sm"><CONCEPT_ICONS.Training className="h-3.5 w-3.5" />Start training</Button>
         </Link>
         <Link to="/app/guide">
           <Button variant="outline" size="sm"><BookOpenText className="h-3.5 w-3.5" />How does it work?</Button>

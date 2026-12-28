@@ -2,7 +2,7 @@ import {
   Database,
   LibraryBig,
   CalendarDays,
-  Swords,
+  ChessKnight,
   Flag,
   User,
   Target,
@@ -33,7 +33,7 @@ export const CONCEPT_ICONS = {
   Source:   Database,
   Subset:   LibraryBig,
   Schedule: CalendarDays,
-  Training: Swords,
+  Training: ChessKnight,
   Run:      Flag,
 } as const
 
@@ -41,7 +41,7 @@ export const DATA_ICONS = {
   // Concept columns
   schedule:   CalendarDays,
   run:        Flag,
-  training:   Swords,
+  training:   ChessKnight,
   subset:     LibraryBig,
   source:     Database,
   // People
