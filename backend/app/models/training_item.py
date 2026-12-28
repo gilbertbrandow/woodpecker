@@ -19,6 +19,14 @@ class TrainingItemSource(enum.Enum):
     SCRAPED_POSITIONAL = "SCRAPED_POSITIONAL"
 
 
+TRAINING_ITEM_SOURCE_ORDER: tuple[TrainingItemSource, ...] = (
+    TrainingItemSource.LICHESS_TACTIC,
+    TrainingItemSource.SCRAPED_POSITIONAL,
+    TrainingItemSource.DECOY,
+)
+TRAINING_ITEM_SOURCE_VALUES: tuple[str, ...] = tuple(s.value for s in TRAINING_ITEM_SOURCE_ORDER)
+
+
 class TrainingItem(Base):
     __tablename__ = "training_items"
 
