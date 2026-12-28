@@ -11,6 +11,8 @@ services:
       LICHESS_CLIENT_ID: test
       LICHESS_REDIRECT_URI: http://localhost/callback
       MAX_USERS: "0"
+      FLASK_ENV: test
+      SENTRY_DSN: ""
 
 volumes:
   pgdata:

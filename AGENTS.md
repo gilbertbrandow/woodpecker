@@ -83,7 +83,7 @@ Platform-specific rules live in the sub-guides:
 
 | Side | DSN variable | Environment tag |
 | ------ | ------------- | ----------------- |
-| Backend | `SENTRY_DSN` | `FLASK_ENV` (defaults to `"production"`) |
+| Backend | `SENTRY_DSN` | `FLASK_ENV` (`production` only via `docker-compose-prod.yml`; tests never report) |
 | Frontend | `VITE_SENTRY_DSN` | Vite `import.meta.env.MODE` |
 
 Both sides are disabled when the DSN is unset — local development has no DSN by default.
