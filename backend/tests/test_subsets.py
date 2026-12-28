@@ -2025,6 +2025,33 @@ class TestSubsetSummaries:
         ]
         assert summary["ratingRange"] == {"min": 1650, "max": 2100}
 
+    def test_mix_follows_fixed_puzzle_type_order_not_size(self, db_session) -> None:
+        from app.models.subset import Subset, SubsetTrainingItem
+        from app.services.subset import subset_summaries
+        user = _make_user(db_session, "summary_order_user")
+        subset = Subset(user_id=user.id, name="Mixed", puzzle_count=6)
+        db_session.add(subset)
+        db_session.flush()
+        items = [
+            _make_decoy(db_session),
+            _make_decoy(db_session),
+            _make_decoy(db_session),
+            _make_positional(db_session, internal_id=990101),
+            _make_positional(db_session, internal_id=990102),
+            _make_tactic(db_session, "sumOrderA", rating=1700),
+        ]
+        for position, item in enumerate(items):
+            db_session.add(SubsetTrainingItem(subset_id=subset.id, training_item_id=item.id, position=position))
+        db_session.flush()
+
+        summary = subset_summaries([subset.id])[subset.id]
+
+        assert summary["puzzleTypeMix"] == [
+            {"source": "LICHESS_TACTIC", "percent": 17},
+            {"source": "SCRAPED_POSITIONAL", "percent": 33},
+            {"source": "DECOY", "percent": 50},
+        ]
+
     def test_empty_subset_has_no_mix_or_range(self, db_session) -> None:
         from app.models.subset import Subset
         from app.services.subset import subset_summaries

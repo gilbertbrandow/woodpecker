@@ -10,7 +10,7 @@ from app.exceptions import ConflictError, ForbiddenError, NotFoundError, Validat
 from app.extensions import db
 from app.models.schedule import Schedule
 from app.models.subset import Subset, SubsetTrainingItem
-from app.models.training_item import TrainingItem
+from app.models.training_item import TRAINING_ITEM_SOURCE_VALUES, TrainingItem
 from app.models.user import User
 from app.services.training_item_content import _ply_from_fen, lichess_analysis_url
 from app.services.user_ref import user_ref, user_ref_from_row
@@ -39,7 +39,6 @@ VALID_SORT_COLUMNS: dict[str, str] = {
     "popularity": "lt.popularity",
     "nb_plays": "lt.nb_plays",
 }
-VALID_SOURCES = {"LICHESS_TACTIC", "SCRAPED_POSITIONAL", "DECOY"}
 DEFAULT_SUBSET_CONFIG: dict[str, object] = {
     "sources": [
         {
@@ -96,7 +95,7 @@ def _validate_config(config: dict[str, object]) -> None:
         if not isinstance(entry, dict):
             raise ValidationError("Invalid source", "Each source entry must be a valid object.")
         source = entry.get("source")
-        if source not in VALID_SOURCES:
+        if source not in TRAINING_ITEM_SOURCE_VALUES:
             raise ValidationError("Unknown source type", "The specified source type is not supported.")
         pct = entry.get("percentage")
         if not isinstance(pct, int) or pct < 1:
@@ -119,7 +118,7 @@ def _validate_config(config: dict[str, object]) -> None:
             if not isinstance(excl_srcs, list):
                 raise ValidationError("Invalid excludeSources", "excludeSources must be a list of source type strings.")
             for s in excl_srcs:
-                if s not in VALID_SOURCES:
+                if s not in TRAINING_ITEM_SOURCE_VALUES:
                     raise ValidationError("Unknown source type in excludeSources", f"'{s}' is not a valid source type.")
         ref_ids.append(sid_raw)
 
@@ -1215,6 +1214,7 @@ def get_stats(subset_id: int, user_id: int) -> dict[str, object]:
 
     return {"sources": sources_out, "totalActive": total}
 
+
 def whole_percentages(counts: list[int]) -> list[int]:
     total = sum(counts)
     if total == 0:
@@ -1249,7 +1249,10 @@ def subset_summaries(subset_ids: list[int]) -> dict[int, dict[str, object]]:
 
     summaries: dict[int, dict[str, object]] = {}
     for subset_id in subset_ids:
-        source_rows = sorted(grouped.get(subset_id, []), key=lambda r: (-int(r.cnt), str(r.source_type)))
+        source_rows = sorted(
+            grouped.get(subset_id, []),
+            key=lambda r: TRAINING_ITEM_SOURCE_VALUES.index(str(r.source_type)),
+        )
         percents = whole_percentages([int(r.cnt) for r in source_rows])
         mins = [int(r.min_rating) for r in source_rows if r.min_rating is not None]
         maxes = [int(r.max_rating) for r in source_rows if r.max_rating is not None]

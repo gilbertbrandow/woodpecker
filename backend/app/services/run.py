@@ -14,6 +14,7 @@ from app.models.run import Run, RunTrainingItem, TrainingAttempt
 from app.models.schedule import Schedule
 from app.models.subset import Subset, SubsetTrainingItem
 from app.models.training import Training
+from app.models.training_item import TRAINING_ITEM_SOURCE_VALUES
 from app.models.user import User
 from app.services.attempt_state import (
     attempt_type_fields,
@@ -1110,7 +1111,7 @@ RUN_TRAINING_ITEMS_TABLE: TableContract[SqlQuery] = TableContract(
     name="runTrainingItems",
     path="/runs/<int:run_id>/training-items",
     filters={
-        "sourceType": multi(["LICHESS_TACTIC", "SCRAPED_POSITIONAL", "DECOY"], apply=sql_column("source_type")),
+        "sourceType": multi(list(TRAINING_ITEM_SOURCE_VALUES), apply=sql_column("source_type")),
         "positionStatus": multi(
             ["not_started", "in_progress", "solved", "solved_with_retries", "failed"],
             apply=sql_column("position_status"),

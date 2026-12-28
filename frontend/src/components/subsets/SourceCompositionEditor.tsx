@@ -4,9 +4,6 @@ import { useState, useEffect, useMemo } from "react";
 import { DataTable } from "../DataTable";
 import { ChevronDown, CircleHelp, CircleOff, Plus, Trash2 } from "lucide-react";
 import {
-  ALL_SOURCE_TYPES,
-  ORDERED_SOURCES,
-  type KnownSource,
   addSource,
   removeSource,
   addSubsetRef as applyAddSubsetRef,
@@ -33,8 +30,10 @@ import type {
   LichessTacticSourceConfig,
   ScrapedPositionalSourceConfig,
   Subset,
+  TrainingItemSource,
 } from "../../lib/api";
 import { api } from "../../lib/api";
+import { SOURCE_ORDER, sortBySourceOrder } from "../../lib/sources";
 import { RatingChart, type RatingValue } from "./RatingChart";
 import { ThemeWeights, summarizeThemeWeights } from "./ThemeWeights";
 import { OpeningSelector, type OpeningValue } from "./OpeningSelector";
@@ -67,19 +66,19 @@ export const DEFAULT_LICHESS_ENTRY: SourceEntry = {
   },
 };
 
-const SOURCE_LABELS: Record<KnownSource, string> = {
+const SOURCE_LABELS: Record<TrainingItemSource, string> = {
   LICHESS_TACTIC: "Lichess Tactics",
   SCRAPED_POSITIONAL: "Scraped Positionals",
   DECOY: "Decoys",
 };
 
-const SOURCE_ABOUT_URLS: Record<KnownSource, string> = {
+const SOURCE_ABOUT_URLS: Record<TrainingItemSource, string> = {
   LICHESS_TACTIC: "/app/sources/lichess-tactics",
   SCRAPED_POSITIONAL: "/app/sources/scraped-positional-puzzles",
   DECOY: "/app/sources/decoys",
 };
 
-const SOURCE_BG: Record<KnownSource, string> = {
+const SOURCE_BG: Record<TrainingItemSource, string> = {
   LICHESS_TACTIC: "bg-cyan-50 dark:bg-cyan-950/30",
   SCRAPED_POSITIONAL: "bg-indigo-50 dark:bg-indigo-950/30",
   DECOY: "bg-amber-50 dark:bg-amber-950/30",
@@ -117,7 +116,7 @@ interface SourceCompositionEditorProps {
 }
 
 function defaultConfig(
-  source: KnownSource,
+  source: TrainingItemSource,
 ): LichessTacticSourceConfig | ScrapedPositionalSourceConfig | DecoySourceConfig {
   if (source === "LICHESS_TACTIC") return { ...DEFAULT_LICHESS_ENTRY.config };
   return {};
@@ -390,9 +389,8 @@ function SubsetRefRow({
   onRemove: () => void;
   disabled: boolean;
 }): React.ReactElement {
-  const sourcesInSubset = subset?.config?.sources.map((s) => s.source) ?? [];
-  // Fallback to all sources if we don't know what's in this subset
-  const knownSources = sourcesInSubset.length > 0 ? sourcesInSubset : [...ALL_SOURCE_TYPES];
+  const sourcesInSubset = sortBySourceOrder(subset?.config?.sources.map((s) => s.source) ?? [], (s) => s);
+  const knownSources = sourcesInSubset.length > 0 ? sourcesInSubset : SOURCE_ORDER;
 
   const toggleSource = (src: string): void => {
     const excluded = entry.excludeSources ?? [];
@@ -608,7 +606,7 @@ export function SourceCompositionEditor({
     });
   };
 
-  const toggleSource = (source: KnownSource): void => {
+  const toggleSource = (source: TrainingItemSource): void => {
     const isActive = activeNames.includes(source);
     if (isActive) {
       if (totalEntries === 1) return;
@@ -680,7 +678,7 @@ export function SourceCompositionEditor({
   };
 
   const segments: SliderSegment[] = [
-    ...ORDERED_SOURCES.filter((s) => activeNames.includes(s)).map((s) => ({
+    ...SOURCE_ORDER.filter((s) => activeNames.includes(s)).map((s) => ({
       key: s,
       percentage: value.sources.find((e) => e.source === s)?.percentage ?? 0,
       bgClass: SOURCE_BG[s],
@@ -706,7 +704,7 @@ export function SourceCompositionEditor({
           Sources
         </p>
 
-        {ORDERED_SOURCES.map((source) => {
+        {SOURCE_ORDER.map((source) => {
           const isActive = activeNames.includes(source);
           const isOpen = openCards.has(source);
           const isLast = isActive && totalEntries === 1;

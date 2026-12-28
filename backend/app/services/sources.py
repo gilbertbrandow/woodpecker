@@ -6,12 +6,16 @@ from app.models.source_import_run import (
     SourceImportSource,
     SourceImportStatus,
 )
-from app.models.training_item import TrainingItem, TrainingItemSource
+from app.models.training_item import (
+    TRAINING_ITEM_SOURCE_ORDER,
+    TrainingItem,
+    TrainingItemSource,
+)
 
-_IMPORT_TO_TRAINING_SOURCE: dict[SourceImportSource, TrainingItemSource] = {
-    SourceImportSource.LICHESS_TACTICS: TrainingItemSource.LICHESS_TACTIC,
-    SourceImportSource.SCRAPED_POSITIONAL: TrainingItemSource.SCRAPED_POSITIONAL,
-    SourceImportSource.DECOY: TrainingItemSource.DECOY,
+_TRAINING_TO_IMPORT_SOURCE: dict[TrainingItemSource, SourceImportSource] = {
+    TrainingItemSource.LICHESS_TACTIC: SourceImportSource.LICHESS_TACTICS,
+    TrainingItemSource.SCRAPED_POSITIONAL: SourceImportSource.SCRAPED_POSITIONAL,
+    TrainingItemSource.DECOY: SourceImportSource.DECOY,
 }
 
 
@@ -41,8 +45,8 @@ def list_sources() -> list[dict]:
     count_map = {row.source_type: row.count for row in count_rows}
 
     result = []
-    for import_source, training_source in _IMPORT_TO_TRAINING_SOURCE.items():
-        stats = import_map.get(import_source)
+    for training_source in TRAINING_ITEM_SOURCE_ORDER:
+        stats = import_map.get(_TRAINING_TO_IMPORT_SOURCE[training_source])
         result.append({
             "sourceType": training_source.value,
             "puzzleCount": count_map.get(training_source, 0),

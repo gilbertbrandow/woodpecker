@@ -4,11 +4,9 @@ import type {
   ScrapedPositionalSourceConfig,
   SourceEntry,
   SubsetRefEntry,
+  TrainingItemSource,
 } from "./api";
-
-export const ALL_SOURCE_TYPES = ["LICHESS_TACTIC", "SCRAPED_POSITIONAL", "DECOY"] as const;
-export type KnownSource = (typeof ALL_SOURCE_TYPES)[number];
-export const ORDERED_SOURCES: KnownSource[] = ["LICHESS_TACTIC", "SCRAPED_POSITIONAL", "DECOY"];
+import { SOURCE_ORDER } from "./sources";
 
 export interface SourceCompositionValue {
   sources: SourceEntry[];
@@ -30,12 +28,12 @@ export function equalSplitAll<T extends { percentage: number }>(entries: T[]): T
 
 export function addSource(
   current: SourceCompositionValue,
-  source: KnownSource,
+  source: TrainingItemSource,
   config: AnySourceConfig,
 ): SourceCompositionValue {
   const activeNames = current.sources.map((e) => e.source);
   const newEntry = { source, percentage: 0, config } as SourceEntry;
-  const ordered = ORDERED_SOURCES.flatMap((s) => {
+  const ordered = SOURCE_ORDER.flatMap((s) => {
     if (s === source) return [newEntry];
     if (!activeNames.includes(s)) return [];
     return current.sources.filter((e) => e.source === s).slice(0, 1);
@@ -51,7 +49,7 @@ export function addSource(
 
 export function removeSource(
   current: SourceCompositionValue,
-  source: KnownSource,
+  source: TrainingItemSource,
 ): SourceCompositionValue {
   const newSources = current.sources.filter((s) => s.source !== source);
   const combined = [...newSources, ...current.subsetRefs];
