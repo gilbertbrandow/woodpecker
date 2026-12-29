@@ -45,19 +45,11 @@ See `CONTEXT.md` for the domain glossary. See `pipeline/AGENTS.md` for pipeline-
 
 ### Testing
 
-- Backend: pytest. New service functions need tests. Integration tests that require a live DB must be marked `@pytest.mark.integration`.
+- Backend: pytest. New service functions need tests. Tests start their own throwaway Postgres container (testcontainers), so Docker must be running; they never read `DATABASE_URL`, cannot reach the dev or prod database, and several runs can go at once without colliding. See "Tests" in `backend/AGENTS.md`.
 - Frontend: Vitest + `@testing-library/react`. Test files go in `src/test/` or a local `__tests__/` folder.
 
-**Full suite (matches CI, use for final verification):**
-
-- `make test` — unit tests for both backend and frontend inside Docker.
-- `make test-integration` — integration tests against a throwaway test DB.
-- `make test-all` — everything.
-
-**Faster inner loop (use during development):**
-
-- `cd backend && make test` — backend unit tests only, using the local `.venv`.
-- `cd backend && make test-integration` — backend integration tests (requires a running local DB).
+- `make test` — the whole backend and frontend suites, as CI runs them.
+- `cd backend && make test` — the whole backend suite, using the local `.venv` (`make -C backend setup` first).
 - `cd frontend && make test` — frontend tests; the frontend Makefile handles Node version via `nvm` automatically.
 
 ### Commands
@@ -65,7 +57,7 @@ See `CONTEXT.md` for the domain glossary. See `pipeline/AGENTS.md` for pipeline-
 Use `make` targets at the repo root — run `make` or inspect the `Makefile` for the full list. Key areas:
 
 - **Local dev** — `make up`, `make up-build`.
-- **Tests** — `make test` runs unit tests; `make test-integration` adds DB-dependent tests; `make test-all` runs everything.
+- **Tests** — `make test` runs every backend and frontend test.
 - **Migrations** — `make migrate msg="..."` to generate, `make migrate-upgrade` to apply.
 - **Lint** — `make lint` (backend part: `make -C backend lint`, ruff + mypy + deptry + dependency health + one Python version; frontend part: `make -C frontend lint`, typecheck + ESLint + knip + dependency health).
 - **Pipeline** — see `pipeline/AGENTS.md` and `pipeline/Makefile`.

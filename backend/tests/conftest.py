@@ -1,4 +1,5 @@
 import os
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -8,24 +9,42 @@ from alembic import command
 from alembic.config import Config
 from flask import Flask
 from flask.testing import FlaskClient
+from sqlalchemy.orm import Session, scoped_session
+from testcontainers.community.postgres import PostgresContainer
+from testcontainers.core.config import testcontainers_config
 
-_TRUNCATE_TABLES = (
-    "training_attempts, run_training_items, runs, trainings, "
-    "schedules, subset_training_items, subsets, users, lichess_tactics, training_items, "
-    "lichess_tactics_source_run_metadata, lichess_tactic_themes, "
-    "scraped_positional_source_run_metadata, source_import_runs, waitlist, whitelist"
-)
+DOCKER_SOCKET_INSIDE_DOCKER = "/var/run/docker.sock"
+DOCKER_SOCKET_OVERRIDE_ENV = "TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE"
+POSTGRES_IMAGE = "postgres:16@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084"
+POSTGRES_WITHOUT_DURABILITY = "postgres -c fsync=off -c synchronous_commit=off -c full_page_writes=off"
+
+_TEST_ENV = {
+    "FLASK_ENV": "test",
+    "SECRET_KEY": "test-secret-key",
+    "LICHESS_CLIENT_ID": "test",
+    "LICHESS_REDIRECT_URI": "http://localhost/callback",
+    "MAX_USERS": "0",
+}
+_UNSET_ENV = ("SENTRY_DSN", "APP_ORIGIN", "DEV_LOGIN_ENABLED", "LICHESS_TOKEN", "SESSION_COOKIE_SECURE")
 _ALEMBIC_INI = Path(__file__).resolve().parents[1] / "migrations" / "alembic.ini"
 
 
 @pytest.fixture(scope="session")
-def app() -> Flask:
-    os.environ.pop("SENTRY_DSN", None)
-    os.environ.setdefault("SECRET_KEY", "test-secret-key")
-    os.environ.setdefault(
-        "DATABASE_URL",
-        "postgresql+psycopg://woodpecker:woodpecker@localhost:5432/woodpecker_test",
+def postgres_url() -> Iterator[str]:
+    testcontainers_config.ryuk_docker_socket = os.environ.get(
+        DOCKER_SOCKET_OVERRIDE_ENV, DOCKER_SOCKET_INSIDE_DOCKER
     )
+    container = PostgresContainer(POSTGRES_IMAGE, driver="psycopg").with_command(POSTGRES_WITHOUT_DURABILITY)
+    with container as postgres:
+        yield postgres.get_connection_url()
+
+
+@pytest.fixture(scope="session")
+def app(postgres_url: str) -> Flask:
+    for name in _UNSET_ENV:
+        os.environ.pop(name, None)
+    os.environ.update(_TEST_ENV)
+    os.environ["DATABASE_URL"] = postgres_url
     from app import create_app
 
     flask_app = create_app()
@@ -33,26 +52,78 @@ def app() -> Flask:
     return flask_app
 
 
+@pytest.fixture(scope="session")
+def _db_schema(app: Flask) -> Iterator[None]:
+    command.upgrade(Config(_ALEMBIC_INI), "head")
+    yield
+    _assert_no_rows_left(app)
+
+
+def _data_tables() -> list[str]:
+    from app.extensions import Base
+
+    return [table.name for table in Base.metadata.sorted_tables]
+
+
+def _assert_no_rows_left(app: Flask) -> None:
+    from app.extensions import db as _db
+
+    with _db.engine.connect() as connection:
+        leftovers = [
+            table
+            for table in _data_tables()
+            if connection.execute(sa.text(f'SELECT EXISTS (SELECT 1 FROM "{table}")')).scalar()
+        ]
+    assert not leftovers, f"Tests left committed rows behind in: {', '.join(leftovers)}"
+
+
+def _truncate_data_tables() -> None:
+    from app.extensions import db as _db
+
+    tables = ", ".join(f'"{table}"' for table in _data_tables())
+    with _db.engine.begin() as connection:
+        connection.execute(sa.text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
+
+
 @pytest.fixture()
-def client(app: Flask) -> FlaskClient:
+def _rolled_back_db(app: Flask, _db_schema: None) -> Iterator[None]:
+    from app.extensions import db as _db
+
+    session_factory = _db.session.session_factory
+    original_session_options = dict(session_factory.kw)
+    connection = _db.engine.connect()
+    outer_transaction = connection.begin()
+    session_factory.configure(bind=connection, join_transaction_mode="create_savepoint")
+    try:
+        yield
+    finally:
+        session_factory.kw = original_session_options
+        outer_transaction.rollback()
+        connection.close()
+
+
+@pytest.fixture()
+def client(app: Flask, _rolled_back_db: None) -> FlaskClient:
     return app.test_client()
 
 
-@pytest.fixture(scope="session")
-def _db_schema(app: Flask) -> None:
-    command.upgrade(Config(_ALEMBIC_INI), "head")
-
-
 @pytest.fixture()
-def db_session(app: Flask, _db_schema: None):  # type: ignore[misc]
+def db_session(app: Flask, _rolled_back_db: None) -> Iterator[scoped_session[Session]]:
     from app.extensions import db as _db
 
     with app.app_context():
         yield _db.session
-        _db.session.execute(
-            sa.text(f"TRUNCATE {_TRUNCATE_TABLES} RESTART IDENTITY CASCADE")
-        )
-        _db.session.commit()
+
+
+@pytest.fixture()
+def committed_db_session(app: Flask, _db_schema: None) -> Iterator[scoped_session[Session]]:
+    from app.extensions import db as _db
+
+    try:
+        with app.app_context():
+            yield _db.session
+    finally:
+        _truncate_data_tables()
 
 
 def _seed_world(session) -> dict[str, object]:  # type: ignore[misc]

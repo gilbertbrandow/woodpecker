@@ -1,4 +1,3 @@
-import pytest
 import sqlalchemy as sa
 from flask import Flask, request_finished
 from flask.testing import FlaskClient
@@ -10,7 +9,6 @@ from app.models.user import WaitlistEntry
 UNCOMMITTED_USERNAME = "session_scope_uncommitted"
 
 
-@pytest.mark.integration
 def test_each_request_gets_a_fresh_session_without_the_previous_uncommitted_work(
     app: Flask, client: FlaskClient, _db_schema: None
 ) -> None:

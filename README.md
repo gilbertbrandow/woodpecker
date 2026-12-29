@@ -57,9 +57,7 @@ Recommended setup:
 
 ```bash
 make lint              # ruff + mypy + tsc
-make test              # unit tests in Docker
-make test-integration  # integration tests in Docker (isolated DB, auto teardown)
-make test-all          # full suite
+make test              # every backend and frontend test (backend tests start their own throwaway Postgres; needs Docker)
 ```
 
 ## Importing puzzle data

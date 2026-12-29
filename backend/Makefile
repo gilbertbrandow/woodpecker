@@ -9,12 +9,6 @@ lint:
 	.venv/bin/python scripts/check_python_version.py
 
 test:
-	.venv/bin/pytest -m "not integration"
-
-test-integration:
-	.venv/bin/pytest -m integration
-
-test-all:
 	.venv/bin/pytest
 
 dev-session:
@@ -32,4 +26,4 @@ table-contracts:
 table-contracts-check:
 	SECRET_KEY=$${SECRET_KEY:-table-contracts} DATABASE_URL=$${DATABASE_URL:-postgresql://unused@localhost/unused} .venv/bin/flask --app app table-contracts-export --check
 
-.PHONY: setup lint test test-integration test-all dev-session migrate table-contracts table-contracts-check
+.PHONY: setup lint test dev-session migrate table-contracts table-contracts-check

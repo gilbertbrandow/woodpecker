@@ -15,8 +15,6 @@ from app.table_contract import (
 )
 from tests.conftest import _seed_world  # type: ignore[import]
 
-pytestmark = pytest.mark.integration
-
 _ISO_DATES = ("2020-01-01", "2099-01-01")
 
 

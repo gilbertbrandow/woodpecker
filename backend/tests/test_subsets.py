@@ -8,7 +8,6 @@ be red until those endpoints are implemented.
 """
 from datetime import UTC, datetime
 
-import pytest
 import sqlalchemy as sa
 from flask.testing import FlaskClient
 
@@ -276,7 +275,6 @@ class TestDistributeCounts:
 
 # ── Service: _sample_scraped_positionals ─────────────────────────────────────────
 
-@pytest.mark.integration
 class TestSampleScrapedPositionals:
     def test_returns_all_when_no_filters(self, db_session) -> None:
         from app.services.subset import _sample_scraped_positionals
@@ -359,7 +357,6 @@ class TestSampleScrapedPositionals:
 
 # ── Service: _sample_all_sources ─────────────────────────────────────────────────
 
-@pytest.mark.integration
 class TestSampleAllSources:
     def test_distributes_count_by_percentage(self, db_session) -> None:
         from app.services.subset import _sample_all_sources
@@ -475,7 +472,6 @@ _MIGRATION_SQL = """
 """
 
 
-@pytest.mark.integration
 class TestSubsetConfigMigration:
     def test_flat_config_wrapped_to_sources_array(self, db_session) -> None:
         user = _make_user(db_session, "mig_flat")
@@ -513,7 +509,6 @@ class TestSubsetConfigMigration:
 
 # ── Route: PATCH /subsets/{id}/config ────────────────────────────────────────────
 
-@pytest.mark.integration
 class TestPatchConfig:
     def test_requires_login(self, client: FlaskClient) -> None:
         assert client.patch("/subsets/1/config", json={}).status_code == 401
@@ -616,7 +611,6 @@ class TestPatchConfig:
 # ── Route: DELETE /subsets/{id}/puzzles/{training_item_id} ───────────────────────
 # Target behavior — will be red until the route is updated to use training_item_id.
 
-@pytest.mark.integration
 class TestDiscardByTrainingItemId:
     def test_discards_scraped_positional_item(self, client: FlaskClient, db_session) -> None:
         from app.models.subset import SubsetTrainingItem
@@ -666,7 +660,6 @@ class TestDiscardByTrainingItemId:
 # ── Route: GET /subsets/{id}/stats ───────────────────────────────────────────────
 # Target per-source shape — will be red until stats are refactored.
 
-@pytest.mark.integration
 class TestGetStatsPerSource:
     def test_response_has_sources_key(self, client: FlaskClient, db_session) -> None:
         user = _make_user(db_session, "stats_shape")
@@ -709,7 +702,6 @@ class TestGetStatsPerSource:
 
 # ── Service: _sample_decoys ───────────────────────────────────────────────────────
 
-@pytest.mark.integration
 class TestSampleDecoys:
     def test_default_min_includes_all_decoys(self, db_session) -> None:
         from app.services.subset import _sample_decoys
@@ -837,7 +829,6 @@ class TestSampleDecoys:
 
 # ── Service: _sample_subset_ref ───────────────────────────────────────────────────
 
-@pytest.mark.integration
 class TestSampleSubsetRef:
     def test_draws_items_from_referenced_subset(self, db_session) -> None:
         from app.services.subset import _sample_subset_ref
@@ -938,7 +929,6 @@ class TestSampleSubsetRef:
 
 # ── Route: PATCH /subsets/{id}/config — SubsetRef and ExcludedSubsets ────────────
 
-@pytest.mark.integration
 class TestPatchConfigSubsetRefs:
     def test_accepts_valid_config_with_subset_ref(self, client: FlaskClient, db_session) -> None:
         user = _make_user(db_session, "pcsr_valid")
@@ -1080,7 +1070,6 @@ class TestPatchConfigSubsetRefs:
 
 # ── Route: POST /subsets/<id>/fill ───────────────────────────────────────────────
 
-@pytest.mark.integration
 class TestFillRoute:
     def test_requires_login(self, client: FlaskClient, db_session) -> None:
         user = _make_user(db_session, "fr_unauth")
@@ -1255,7 +1244,6 @@ class TestFillRoute:
 
 # ── Route: POST /subsets/<id>/fill — top-up semantics ────────────────────────────
 
-@pytest.mark.integration
 class TestFillTopUp:
     def test_keeps_existing_items_and_fills_only_the_gap(self, client: FlaskClient, db_session) -> None:
         from app.models.subset import SubsetTrainingItem
@@ -1335,7 +1323,6 @@ class TestFillTopUp:
 
 # ── Route: DELETE /subsets/<id>/puzzles ──────────────────────────────────────────
 
-@pytest.mark.integration
 class TestClearPuzzlesRoute:
     def test_requires_login(self, client: FlaskClient, db_session) -> None:
         user = _make_user(db_session, "clr_unauth")
@@ -1376,7 +1363,6 @@ class TestClearPuzzlesRoute:
 
 # ── Route: PUT /subsets/<id>/puzzles/<training_item_id> ──────────────────────────
 
-@pytest.mark.integration
 class TestRestorePuzzleRoute:
     def test_re_adds_discarded_item_at_end(self, client: FlaskClient, db_session) -> None:
         from app.models.subset import SubsetTrainingItem
@@ -1426,7 +1412,6 @@ class TestRestorePuzzleRoute:
 
 # ── Route: POST /subsets ─────────────────────────────────────────────────────────
 
-@pytest.mark.integration
 class TestCreateSubsetDefaultConfig:
     def test_new_subset_is_immediately_fillable(self, client: FlaskClient, db_session) -> None:
         from app.models.subset import SubsetTrainingItem
@@ -1471,7 +1456,6 @@ def _tag_tactic(session, training_item, theme_name: str) -> None:  # type: ignor
     session.flush()
 
 
-@pytest.mark.integration
 class TestSampleLichessTacticsThemeEndpoints:
     def _sample(self, user, db_session, themes: dict[str, float]) -> set[int]:  # type: ignore[misc]
         from app.services.subset import _sample_lichess_tactics
@@ -1548,7 +1532,6 @@ class TestSampleLichessTacticsThemeEndpoints:
 
 # ── Service: _resolve_excluded_ti_ids ────────────────────────────────────────────
 
-@pytest.mark.integration
 class TestResolveExcludedTiIds:
     def test_empty_list_returns_empty(self, db_session) -> None:
         from app.services.subset import _resolve_excluded_ti_ids
@@ -1584,7 +1567,6 @@ class TestResolveExcludedTiIds:
 
 # ── Route: GET /subsets?lockedOnly=true — hasTrained field ───────────────────────
 
-@pytest.mark.integration
 class TestListSubsetsLockedOnly:
     def test_locked_only_includes_has_trained_field(self, client: FlaskClient, db_session) -> None:
         user = _make_user(db_session, "ls_hastrained")
@@ -1633,7 +1615,6 @@ class TestListSubsetsLockedOnly:
 
 # ── Route: GET /subsets — date and puzzleCount filters ───────────────────────────
 
-@pytest.mark.integration
 class TestListSubsetsFilters:
     """Tests for the date and puzzleCount query filters on GET /subsets."""
 
@@ -1784,7 +1765,6 @@ class TestListSubsetsFilters:
 
 # ── Route: GET /subsets/{id}/stats — DECOY source ────────────────────────────────
 
-@pytest.mark.integration
 class TestGetStatsDecoy:
     def test_decoy_source_appears_in_stats(self, client: FlaskClient, db_session) -> None:
         config = {"sources": [{"source": "DECOY", "percentage": 100, "config": {}}]}
@@ -1802,7 +1782,6 @@ class TestGetStatsDecoy:
 
 # ── Route: PATCH /subsets/{id}/config — excludeSources validation ─────────────────
 
-@pytest.mark.integration
 class TestPatchConfigExcludeSources:
     def test_accepts_valid_exclude_sources_on_subset_ref(
         self, client: FlaskClient, db_session
@@ -1874,7 +1853,6 @@ class TestPatchConfigExcludeSources:
 
 # ── Service: _sample_decoys — malformed acceptedMovesCounts ──────────────────────
 
-@pytest.mark.integration
 class TestSampleDecoysEdgeCases:
     def test_string_counts_are_ignored_returning_all(self, db_session) -> None:
         from app.services.subset import _sample_decoys
@@ -1909,7 +1887,6 @@ class TestSampleDecoysEdgeCases:
 
 # ── Route: GET /subsets/{id}/puzzles?sort= ───────────────────────────────────────
 
-@pytest.mark.integration
 class TestListActivePuzzlesSortOrder:
     def test_sort_by_rating_asc_returns_200(self, client: FlaskClient, db_session) -> None:
         user = _make_user(db_session, "laps_rating_asc")
@@ -1997,7 +1974,6 @@ class TestWholePercentages:
         assert whole_percentages([]) == []
 
 
-@pytest.mark.integration
 class TestSubsetSummaries:
     def test_mix_and_rating_range_from_active_items(self, db_session) -> None:
         from app.models.subset import Subset, SubsetTrainingItem
@@ -2087,7 +2063,6 @@ class TestSubsetSummaries:
         assert result["hasTrained"] is False
 
 
-@pytest.mark.integration
 class TestTrainedSubsetIds:
     def _subset_with_run(self, session, owner, trainee, completed: bool) -> int:  # type: ignore[no-untyped-def]
         from app.models.run import Run
@@ -2120,7 +2095,6 @@ class TestTrainedSubsetIds:
         assert trained_subset_ids([mine_done, mine_active, others_done], me.id) == {mine_done}
 
 
-@pytest.mark.integration
 class TestGetSubsetsByIdsAccess:
     def test_hides_other_users_unlocked_subsets(self, db_session) -> None:
         from app.models.subset import Subset

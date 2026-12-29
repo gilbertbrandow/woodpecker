@@ -145,7 +145,6 @@ def _board(schedule_id: int | None = None, run_index: int | None = None) -> dict
     return {int(str(i["runId"])): i for i in items}
 
 
-@pytest.mark.integration
 class TestRunBoardStats:
 
     def test_stats_cover_every_attempt_shape(self, db_session) -> None:

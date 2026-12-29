@@ -1,6 +1,5 @@
 from datetime import UTC, datetime
 
-import pytest
 from flask.testing import FlaskClient
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
@@ -111,7 +110,6 @@ class TestSourcesAuthProtection:
 
 # ── Sources list ───────────────────────────────────────────────────────────────
 
-@pytest.mark.integration
 class TestSourcesList:
     def test_always_returns_all_three_sources(self, client: FlaskClient, db_session) -> None:
         _login(client, _make_user(db_session).id)
@@ -231,7 +229,6 @@ class TestSourcesList:
 
 # ── Items list ─────────────────────────────────────────────────────────────────
 
-@pytest.mark.integration
 class TestLichessTacticsItems:
     def test_returns_all_tactics(self, client: FlaskClient, db_session) -> None:
         _login(client, _make_user(db_session).id)
@@ -288,7 +285,6 @@ class TestLichessTacticsItems:
 
 # ── Source run metadata ────────────────────────────────────────────────────────
 
-@pytest.mark.integration
 class TestLichessTacticsSourceRunMetadata:
     def test_returns_null_when_no_succeeded_runs(self, client: FlaskClient, db_session) -> None:
         _login(client, _make_user(db_session).id)

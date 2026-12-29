@@ -1,6 +1,5 @@
 from datetime import UTC, datetime
 
-import pytest
 from flask.testing import FlaskClient
 
 from tests.conftest import _seed_world  # type: ignore[import]
@@ -104,7 +103,6 @@ def _seed_base(session):
     return {"user_id": user.id, "schedule_id": schedule.id, "training_id": training.id}
 
 
-@pytest.mark.integration
 class TestAbortTrainingCascade:
     def test_abort_training_with_active_run_also_aborts_run(
         self, client: FlaskClient, db_session
@@ -153,7 +151,6 @@ class TestAbortTrainingCascade:
         assert resp.status_code == 409
 
 
-@pytest.mark.integration
 class TestReenrollAfterAbort:
     def test_create_training_succeeds_when_existing_training_is_aborted(
         self, client: FlaskClient, db_session

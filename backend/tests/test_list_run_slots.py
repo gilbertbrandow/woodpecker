@@ -6,8 +6,6 @@ in slots, and the priority rule (non-aborted beats aborted at the same index).
 
 from datetime import UTC, datetime, timedelta
 
-import pytest
-
 BASE = datetime(2026, 1, 1, 0, 0, 0, tzinfo=UTC)
 
 
@@ -106,7 +104,6 @@ def _seed(session, run_defs: list[dict]) -> dict:
     return {"training_id": training.id, "item_id": item.id}
 
 
-@pytest.mark.integration
 class TestListRunSlots:
     def test_fresh_training_all_not_started(self, db_session) -> None:
         """A new training with no runs returns N not_started placeholders."""

@@ -3,7 +3,6 @@ from contextlib import AbstractContextManager
 from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock, patch
 
-import pytest
 import sqlalchemy as sa
 from flask import Flask
 
@@ -55,7 +54,6 @@ def _patch_lichess_account(account: LichessAccount) -> AbstractContextManager[Ma
 
 # ── admin_required ────────────────────────────────────────────────────────────
 
-@pytest.mark.integration
 class TestAdminRequired:
     def test_unauthenticated_gets_401(self, app: Flask, db_session) -> None:  # type: ignore[misc]
         with app.test_client() as client:
@@ -83,7 +81,6 @@ class TestAdminRequired:
 
 # ── GET /admin/stats ──────────────────────────────────────────────────────────
 
-@pytest.mark.integration
 class TestAdminStats:
     def test_returns_all_counts(self, app: Flask, db_session) -> None:  # type: ignore[misc]
         admin = _make_user(db_session, username="statsadmin", is_superadmin=True)
@@ -130,7 +127,6 @@ class TestAdminStats:
 
 # ── GET /admin/users ──────────────────────────────────────────────────────────
 
-@pytest.mark.integration
 class TestAdminUsers:
     def test_returns_all_users(self, app: Flask, db_session) -> None:  # type: ignore[misc]
         admin = _make_user(db_session, username="theadmin", is_superadmin=True)
@@ -221,7 +217,6 @@ class TestAdminUsers:
 
 # ── GET /admin/waitlist ───────────────────────────────────────────────────────
 
-@pytest.mark.integration
 class TestAdminWaitlist:
     def test_returns_waitlist_entries(self, app: Flask, db_session) -> None:  # type: ignore[misc]
         admin = _make_user(db_session, username="wladmin", is_superadmin=True)
@@ -346,7 +341,6 @@ class TestAdminWaitlist:
 
 # ── DELETE /admin/waitlist/<username> ─────────────────────────────────────────
 
-@pytest.mark.integration
 class TestAdminWaitlistDelete:
     def test_removes_entry(self, app: Flask, db_session) -> None:  # type: ignore[misc]
         admin = _make_user(db_session, username="wldeladmin", is_superadmin=True)
@@ -381,7 +375,6 @@ class TestAdminWaitlistDelete:
 
 # ── GET /admin/whitelist ──────────────────────────────────────────────────────
 
-@pytest.mark.integration
 class TestAdminWhitelistGet:
     def test_returns_whitelist_entries(self, app: Flask, db_session) -> None:  # type: ignore[misc]
         admin = _make_user(db_session, username="wlgetadmin", is_superadmin=True)
@@ -443,7 +436,6 @@ class TestAdminWhitelistGet:
 
 # ── POST /admin/whitelist ─────────────────────────────────────────────────────
 
-@pytest.mark.integration
 class TestAdminWhitelistAdd:
     def test_adds_entry(self, app: Flask, db_session) -> None:  # type: ignore[misc]
         admin = _make_user(db_session, username="wladdadmin", is_superadmin=True)
@@ -506,7 +498,6 @@ class TestAdminWhitelistAdd:
 
 # ── DELETE /admin/whitelist/<username> ────────────────────────────────────────
 
-@pytest.mark.integration
 class TestAdminWhitelistDelete:
     def test_removes_entry(self, app: Flask, db_session) -> None:  # type: ignore[misc]
         admin = _make_user(db_session, username="wldeladmin", is_superadmin=True)
@@ -541,7 +532,6 @@ class TestAdminWhitelistDelete:
 
 # ── _upsert_waitlist behaviour ────────────────────────────────────────────────
 
-@pytest.mark.integration
 class TestUpsertWaitlist:
     def test_creates_entry_for_new_user(self, app: Flask, db_session) -> None:  # type: ignore[misc]
         from app.services.auth_service import _upsert_waitlist
@@ -582,7 +572,6 @@ class TestUpsertWaitlist:
 
 # ── create_user_from_onboarding ───────────────────────────────────────────────
 
-@pytest.mark.integration
 class TestCreateUserFromOnboarding:
     def test_marks_waitlist_entry_joined_on_registration(self, app: Flask, db_session) -> None:  # type: ignore[misc]
         from app.services.auth_service import create_user_from_onboarding
@@ -622,7 +611,6 @@ class TestCreateUserFromOnboarding:
 
 # ── stale waitlist session ────────────────────────────────────────────────────
 
-@pytest.mark.integration
 class TestStaleWaitlistSession:
     def test_me_clears_session_when_waitlist_entry_missing(self, app: Flask, db_session) -> None:  # type: ignore[misc]
         with app.test_client() as client:
@@ -658,7 +646,6 @@ class TestStaleWaitlistSession:
 
 # ── last_login_at ─────────────────────────────────────────────────────────────
 
-@pytest.mark.integration
 class TestLastLoginAt:
     def test_new_user_has_null_last_login(self, app: Flask, db_session) -> None:  # type: ignore[misc]
         admin = _make_user(db_session, username="nullloginadmin2", is_superadmin=True)
@@ -702,7 +689,6 @@ class TestLastLoginAt:
 
 # ── /auth/me includes isSuperAdmin ───────────────────────────────────────────
 
-@pytest.mark.integration
 class TestMeIncludesSuperAdmin:
     def test_regular_user_is_not_superadmin(self, app: Flask, db_session) -> None:  # type: ignore[misc]
         user = _make_user(db_session, username="meregular")

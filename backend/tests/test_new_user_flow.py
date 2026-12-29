@@ -98,7 +98,6 @@ def _patch_lichess_account(account: LichessAccount) -> AbstractContextManager[Ma
 
 # ── Cap behavior ──────────────────────────────────────────────────────────────
 
-@pytest.mark.integration
 class TestCapBehavior:
     def test_user_below_cap_gets_onboarding(self, app: Flask, db_session) -> None:  # type: ignore[misc]
         with patch.dict(os.environ, {"MAX_USERS": "5"}), _patch_lichess_account(_make_lichess_account("newuser1")):
@@ -131,7 +130,6 @@ class TestCapBehavior:
 
 # ── Whitelist bypass ──────────────────────────────────────────────────────────
 
-@pytest.mark.integration
 class TestWhitelistBypass:
     def test_whitelisted_user_bypasses_cap(self, app: Flask, db_session) -> None:  # type: ignore[misc]
         for i in range(5):
@@ -171,7 +169,6 @@ class TestWhitelistBypass:
 
 # ── Existing user always active ───────────────────────────────────────────────
 
-@pytest.mark.integration
 class TestExistingUserAlwaysActive:
     def test_existing_user_always_active(self, app: Flask, db_session) -> None:  # type: ignore[misc]
         for i in range(10):
@@ -208,7 +205,6 @@ class TestExistingUserAlwaysActive:
 
 # ── Waitlist idempotency ──────────────────────────────────────────────────────
 
-@pytest.mark.integration
 class TestWaitlistIdempotency:
     def test_two_logins_produce_one_waitlist_row(self, app: Flask, db_session) -> None:  # type: ignore[misc]
         for i in range(3):
@@ -237,7 +233,6 @@ class TestWaitlistIdempotency:
 
 # ── Onboarding endpoint ───────────────────────────────────────────────────────
 
-@pytest.mark.integration
 class TestOnboardingEndpoint:
     def test_onboarding_creates_user(self, app: Flask, db_session) -> None:  # type: ignore[misc]
         with app.test_client() as client:
@@ -310,7 +305,6 @@ class TestOnboardingEndpoint:
 
 # ── API response privacy ──────────────────────────────────────────────────────
 
-@pytest.mark.integration
 class TestApiResponsePrivacy:
     def test_leaderboard_does_not_contain_lichess_username(self, app: Flask, db_session) -> None:  # type: ignore[misc]
         user = User(
