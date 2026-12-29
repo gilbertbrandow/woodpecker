@@ -20,6 +20,7 @@ _ALEMBIC_INI = Path(__file__).resolve().parents[1] / "migrations" / "alembic.ini
 
 @pytest.fixture(scope="session")
 def app() -> Flask:
+    os.environ.pop("SENTRY_DSN", None)
     os.environ.setdefault("SECRET_KEY", "test-secret-key")
     os.environ.setdefault(
         "DATABASE_URL",
