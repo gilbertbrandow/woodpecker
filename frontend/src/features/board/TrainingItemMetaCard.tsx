@@ -904,7 +904,7 @@ export function MobileOverviewMetaBar({
   const { puzzleId, ratingDisplay, sourceType } = resolvePuzzleSummary(source, trainingItemId)
 
   return (
-    <div className="overflow-hidden rounded-md border border-border bg-background">
+    <div className="relative z-40 overflow-hidden rounded-md border border-border bg-background">
       <button
         type="button"
         onClick={() => { setIsOpen((v) => !v); }}
