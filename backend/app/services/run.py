@@ -16,6 +16,7 @@ from app.models.subset import Subset, SubsetTrainingItem
 from app.models.training import Training
 from app.models.training_item import TRAINING_ITEM_SOURCE_VALUES
 from app.models.user import User
+from app.services.active_run import ensure_no_active_run_elsewhere
 from app.services.attempt_state import (
     attempt_type_fields,
     derive_attempt_outcome,
@@ -850,18 +851,7 @@ def start_run(training_id: int, user_id: int, expected_run_index: int | None = N
     if training.completed_at is not None or training.aborted_at is not None:
         raise ConflictError("Training already ended", "This training has already been completed or aborted.")
 
-    cross_training_active = db.session.scalar(
-        sa.select(Run)
-        .join(Training, Run.training_id == Training.id)
-        .where(
-            Training.user_id == user_id,
-            Run.training_id != training_id,
-            Run.completed_at.is_(None),
-            Run.aborted_at.is_(None),
-        )
-    )
-    if cross_training_active is not None:
-        raise ConflictError("Active run elsewhere", "You already have an active run in another training. Complete or abort it before starting a new one.")
+    ensure_no_active_run_elsewhere(user_id, training_id)
 
     active_run = db.session.scalar(
         sa.select(Run).where(

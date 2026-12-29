@@ -17,7 +17,6 @@ import {
   type PuzzleOrder,
   type Subset,
   type ScheduleInsightPoint,
-  type MyTrainingSummary,
 } from "../lib/api";
 import { ScheduleRunLeaderboard } from "../components/leaderboard/ScheduleRunLeaderboard";
 import { AreaChart, Area, XAxis, YAxis } from "recharts";
@@ -70,6 +69,7 @@ import {
 } from "../components/schedules/DurationInput";
 import { formatDate, formatNumber } from "../lib/utils";
 import { ConceptIcon } from "../components/ConceptIcon";
+import { useMyTrainingForSchedule } from "../hooks/useMyTrainingForSchedule";
 
 const MAX_RUNS = 20;
 
@@ -150,7 +150,6 @@ export function SchedulePage(): React.ReactElement | null {
   const [orderOpen, setOrderOpen] = useState(true);
   const [repetitionOpen, setRepetitionOpen] = useState(true);
 
-  const [myTraining, setMyTraining] = useState<MyTrainingSummary | null | undefined>(undefined)
   const [enrolling, setEnrolling] = useState(false)
 
   const [activeTab, setActiveTab] = useState("configuration");
@@ -162,6 +161,7 @@ export function SchedulePage(): React.ReactElement | null {
   const [leaderboardOpen, setLeaderboardOpen] = useState(true);
 
   useSetBreadcrumbTitle(schedule?.name, undefined, 'Schedule')
+  const { myTraining, reload: reloadMyTraining } = useMyTrainingForSchedule(id, schedule?.status === "locked")
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -193,10 +193,6 @@ export function SchedulePage(): React.ReactElement | null {
             .then((data) => { setInsightsData(data); })
             .catch(ignoreHandledError)
             .finally(() => { setInsightsLoading(false); });
-          api.training
-            .listMine()
-            .then((list) => { setMyTraining(list.find((t) => t.scheduleId === s.id) ?? null); })
-            .catch(() => { setMyTraining(null); });
         }
         return api.subsets.get(s.subsetId);
       })
@@ -273,10 +269,7 @@ export function SchedulePage(): React.ReactElement | null {
         });
       }
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) {
-        const list = await api.training.listMine();
-        setMyTraining(list.find((t) => t.scheduleId === id) ?? null);
-      }
+      if (err instanceof ApiError && err.status === 409) reloadMyTraining();
     } finally {
       setEnrolling(false);
     }

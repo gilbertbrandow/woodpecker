@@ -10,6 +10,7 @@ from app.models.schedule import Schedule
 from app.models.subset import Subset
 from app.models.training import Training
 from app.models.user import User
+from app.services.active_run import ensure_no_active_run_elsewhere
 from app.services.schedule_config import RunDefinition, ScheduleConfig
 from app.services.training_state import compute_training_state
 from app.services.user_ref import user_ref, user_ref_from_row
@@ -171,6 +172,7 @@ def create_training(user_id: int, schedule_id: int) -> Training:
     )
     if existing is not None:
         raise ConflictError("Already enrolled", "You are already enrolled in this schedule.")
+    ensure_no_active_run_elsewhere(user_id)
 
     training = Training(
         user_id=user_id,
