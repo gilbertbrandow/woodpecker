@@ -1,7 +1,6 @@
 """Integration tests for GET /leaderboard and GET /leaderboard/weekly filter params."""
 from datetime import UTC, datetime
 
-import pytest
 from flask.testing import FlaskClient
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -70,7 +69,6 @@ def _make_run(  # type: ignore[misc]
 
 # ── /leaderboard filters ──────────────────────────────────────────────────────
 
-@pytest.mark.integration
 class TestLeaderboardRunFilters:
 
     def test_response_shape(self, client: FlaskClient, db_session) -> None:
@@ -225,7 +223,6 @@ class TestLeaderboardRunFilters:
 
 # ── /leaderboard/weekly filters ───────────────────────────────────────────────
 
-@pytest.mark.integration
 class TestLeaderboardWeeklyFilters:
 
     def test_response_shape(self, client: FlaskClient, db_session) -> None:
@@ -396,7 +393,6 @@ def _make_training_item(session):  # type: ignore[misc]
     return ti
 
 
-@pytest.mark.integration
 class TestLeaderboardRunSort:
 
     def test_sort_by_accuracy_desc(self, client: FlaskClient, db_session) -> None:

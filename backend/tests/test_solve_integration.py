@@ -1,10 +1,8 @@
-import pytest
 from flask.testing import FlaskClient
 
 from tests.conftest import _seed_world  # type: ignore[import]
 
 
-@pytest.mark.integration
 class TestSolveHappyPath:
     def test_complete_with_solution_move_returns_solved(
         self, client: FlaskClient, db_session
@@ -60,7 +58,6 @@ class TestSolveHappyPath:
         assert mainline[1]["uci"] == player_move
 
 
-@pytest.mark.integration
 class TestCheckmateAlternative:
     def test_checkmate_alternative_scores_as_solved(
         self, client: FlaskClient, db_session
@@ -107,7 +104,6 @@ class TestCheckmateAlternative:
         assert mainline[1]["uci"] == solution_move
 
 
-@pytest.mark.integration
 class TestAuthProtection:
     def test_complete_without_session_returns_401(
         self, client: FlaskClient, db_session
@@ -123,7 +119,6 @@ class TestAuthProtection:
         assert resp.status_code == 401
 
 
-@pytest.mark.integration
 class TestFailedAttempt:
     def test_complete_with_wrong_move_returns_failed(
         self, client: FlaskClient, db_session
@@ -159,7 +154,6 @@ class TestFailedAttempt:
         assert attempt_row.status == "failed"
 
 
-@pytest.mark.integration
 class TestActiveAttemptPaceAndProgress:
     def test_active_attempt_carries_run_pace_and_progress(
         self, client: FlaskClient, db_session

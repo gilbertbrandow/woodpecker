@@ -1,6 +1,5 @@
 from datetime import UTC, datetime
 
-import pytest
 from flask.testing import FlaskClient
 
 
@@ -138,7 +137,6 @@ def _seed_training_item_world(session) -> dict[str, object]:  # type: ignore[mis
     }
 
 
-@pytest.mark.integration
 class TestAttemptHistory:
     def test_unauthenticated_returns_401(self, client: FlaskClient, db_session) -> None:
         world = _seed_training_item_world(db_session)
@@ -168,7 +166,6 @@ class TestAttemptHistory:
         assert row["countsTowardsTraining"] is True
 
 
-@pytest.mark.integration
 class TestSpectateView:
     def test_forbidden_without_own_attempt(self, client: FlaskClient, db_session) -> None:
         world = _seed_training_item_world(db_session)
@@ -420,7 +417,6 @@ def _add_user_with_attempt(session, world: dict, username: str, display_name: st
     return {"user_id": int(user.id), "attempt_id": int(attempt.id)}
 
 
-@pytest.mark.integration
 class TestAttemptHistoryFilters:
     def test_result_filter_returns_only_matching_status(
         self, client: FlaskClient, db_session

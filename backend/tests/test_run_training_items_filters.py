@@ -1,7 +1,6 @@
 """Integration tests for GET /runs/<id>/training-items — pagination and filter params."""
 from datetime import UTC, datetime
 
-import pytest
 import sqlalchemy as sa
 from flask.testing import FlaskClient
 
@@ -207,7 +206,6 @@ def _add_attempt(  # type: ignore[misc]
 # Tests
 # ---------------------------------------------------------------------------
 
-@pytest.mark.integration
 class TestRunTrainingItemsFilters:
 
     def test_response_shape(self, client: FlaskClient, db_session) -> None:

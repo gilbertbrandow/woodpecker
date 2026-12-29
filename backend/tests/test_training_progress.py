@@ -124,7 +124,6 @@ def _call_at(training_id: int, user_id: int, now: datetime):
         return get_training_progress(training_id, user_id)
 
 
-@pytest.mark.integration
 class TestGetTrainingProgressEarlyStart:
     def test_early_start_updated_expected_anchored_at_actual_progress(self, db_session) -> None:
         """updatedExpected at now_ms must equal actual_at_now when the active run started

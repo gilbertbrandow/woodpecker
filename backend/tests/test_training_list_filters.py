@@ -1,7 +1,6 @@
 """Integration tests for GET /training/all — subsetName response and date filters (#199)."""
 from datetime import UTC, datetime
 
-import pytest
 from flask.testing import FlaskClient
 
 
@@ -63,7 +62,6 @@ def _make_training(session, user, schedule, *, started_at: datetime, completed_a
     return training
 
 
-@pytest.mark.integration
 class TestTrainingListFilters:
 
     def test_subset_name_in_response(self, client: FlaskClient, db_session) -> None:

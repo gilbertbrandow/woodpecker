@@ -5,7 +5,6 @@ subsetPuzzleCount in response, and date filter.
 """
 from datetime import UTC, datetime
 
-import pytest
 from flask.testing import FlaskClient
 
 # ── Helpers ──────────────────────────────────────────────────────────────────────
@@ -59,7 +58,6 @@ def _make_schedule(session, user, subset, runs: list | None = None):  # type: ig
 
 # ── Route: GET /schedules — filter tests ─────────────────────────────────────────
 
-@pytest.mark.integration
 class TestListSchedulesFilters:
 
     def test_run_count_gte(self, client: FlaskClient, db_session) -> None:

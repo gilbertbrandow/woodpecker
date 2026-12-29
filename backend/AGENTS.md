@@ -44,9 +44,9 @@ Do not add `sentry_sdk.capture_exception()` calls anywhere in route handlers or 
 - **Captures:** unhandled exceptions (5xx) only — bugs, not domain errors
 - **Ignores:** all `AppError` subclasses via `ignore_errors=[AppError]` in `sentry_sdk.init()`
 - **User context:** set in a `before_request` hook via `sentry_sdk.set_user({"id": str(user_id)})`
-- **Environment:** `FLASK_ENV` env var, defaults to `"production"` in code. `docker-compose-prod.yml` sets `production` explicitly; the base `docker-compose.yml` defaults it to `development` and `docker-compose-test.yml` sets `test`, so nothing but prod is tagged `production`.
+- **Environment:** `FLASK_ENV` env var, defaults to `"production"` in code. `docker-compose-prod.yml` sets `production` explicitly; the base `docker-compose.yml` defaults it to `development` and the `app` fixture in `tests/conftest.py` sets `test`, so nothing but prod is tagged `production`.
 - **DSN:** `SENTRY_DSN` env var — Sentry is fully disabled when unset (local dev default)
-- **Tests never report:** the `app` fixture in `tests/conftest.py` drops `SENTRY_DSN` before `create_app()`, and `docker-compose-test.yml` blanks it, so a real DSN in the root `.env` cannot send test traffic to Sentry. `tests/test_sentry_disabled_in_tests.py` guards this.
+- **Tests never report:** the `app` fixture in `tests/conftest.py` drops `SENTRY_DSN` before `create_app()`, so a real DSN in the root `.env` cannot send test traffic to Sentry. `tests/test_sentry_disabled_in_tests.py` guards this.
 
 ## Table endpoints
 
@@ -159,13 +159,27 @@ Declare the same index on the model (`index=True` gives the default name `ix_<ta
 
 The rollback workflow can step migrations down (`downgrade_migrations`), so a new revision's `downgrade()` must undo its `upgrade()`. The round trip proves it for every revision a PR adds. Older revisions are not re-checked, and one of them is known to be broken: `e2f3a4b5c6d7` (derive all statuses from timestamps) fails with `relation "subset_puzzles" does not exist`, so nothing can be downgraded past it. Existing migrations are never edited; see the rollback section of `deploy/README.md`.
 
+## Tests
+
+- `make test` runs the whole suite on the host through `.venv`. CI runs the same command.
+- The session `postgres_url` fixture in `tests/conftest.py` starts a throwaway Postgres container with testcontainers, and the `app` fixture overwrites `DATABASE_URL` with its URL before `create_app()`. Tests never use a database they did not start, so a `DATABASE_URL` from `.env`, the shell or a container cannot point them at the dev or prod database. The container is removed when the run ends, also after a crash (testcontainers' Ryuk reaper).
+- The container runs with `fsync`, `synchronous_commit` and `full_page_writes` off: its data is thrown away, so durability only costs time.
+- `_db_schema` migrates it to head once per run.
+- `db_session` and `client` run each test inside one outer transaction on one connection that is rolled back afterwards. The session joins it with `join_transaction_mode="create_savepoint"`, so a `commit()` in a service or test becomes a savepoint and nothing reaches the database. Because nothing is committed, ID sequences are not reset between tests: never assert a literal ID.
+- A test that needs real commits, for example one that reads from a second connection, takes `committed_db_session` instead. It commits normally and truncates every table in `Base.metadata` (`RESTART IDENTITY CASCADE`) afterwards.
+- When the run ends, `_db_schema` fails if any table still holds rows, so a test that commits outside both fixtures and leaves rows behind for later tests is caught. `tests/test_test_database.py` covers both fixtures and the database URL.
+- Parallel runs (several worktrees or agents at once) never collide, because each run has its own container on a random port. Keep it that way: no fixed ports, database names, container names or file paths in tests or fixtures.
+- `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE` sets the socket path Ryuk mounts. It defaults to `/var/run/docker.sock`, which Docker Desktop needs.
+- `POSTGRES_IMAGE` in `conftest.py` is pinned by digest and kept on the same major version as `docker-compose.yml` by hand: Dependabot does not update it.
+- There is no unit/integration split: any test may use `db_session` or `client`. `--strict-markers` is on, so a leftover `@pytest.mark.integration` fails.
+
 ## Dependencies
 
 - Declared in `pyproject.toml`: runtime dependencies in `[project]` with lower bounds only, dev tools in `[dependency-groups] dev`. `[tool.uv] package = false` because the backend is an application, not a package. `requires-python = "==3.15.*"` matches the Docker image.
 - Exact versions, including transitive ones, live in `uv.lock`. Change dependencies with `uv add <pkg>`, `uv add --dev <pkg>` or `uv remove <pkg>`, and commit `pyproject.toml` and `uv.lock` together. Installs use `uv sync --locked`, which fails when the lock is out of date.
 - `make setup` runs `uv sync --locked` into `backend/.venv`; the other Make targets use `.venv/bin/...`.
 - Every runtime dependency must be justified in the PR that adds it. Prefer the standard library or an existing dependency.
-- The Docker image has three stages: `builder` syncs runtime deps into `/opt/venv` with a pinned uv; `dev` adds the dev group (used by `make up` and `make test`, with the source mounted at `/app`); `prod` copies only `/opt/venv`, `app/` and `migrations/` into a fresh `python:3.15-slim`, runs as the non-root `app` user with the fixed numeric UID and GID 10001 (`USER 10001:10001`), and starts gunicorn as PID 1 with `--worker-tmp-dir /dev/shm`. Its `HEALTHCHECK` requests `/health` with the image's Python (`urllib`; the image has no curl) as that user. `docker-compose-prod.yml` repeats the check so it also covers older images; change both together. uv, pip and dev tools never reach `prod`.
+- The Docker image has three stages: `builder` syncs runtime deps into `/opt/venv` with a pinned uv; `dev` adds the dev group (used by `make up`, with the source mounted at `/app`); `prod` copies only `/opt/venv`, `app/` and `migrations/` into a fresh `python:3.15-slim`, runs as the non-root `app` user with the fixed numeric UID and GID 10001 (`USER 10001:10001`), and starts gunicorn as PID 1 with `--worker-tmp-dir /dev/shm`. Its `HEALTHCHECK` requests `/health` with the image's Python (`urllib`; the image has no curl) as that user. `docker-compose-prod.yml` repeats the check so it also covers older images; change both together. uv, pip and dev tools never reach `prod`.
 - Dependabot updates `pyproject.toml` and `uv.lock` together (`versioning-strategy: increase`), and bumps the base images through the `FROM` lines. Every `FROM` is pinned as `tag@sha256:<index digest>` (take it from `docker buildx imagetools inspect <image>:<tag>`); Dependabot's docker updates rewrite both.
 
 ## Dependency guardrails

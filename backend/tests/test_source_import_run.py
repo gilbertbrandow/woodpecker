@@ -67,7 +67,6 @@ def _login(client: FlaskClient, user_id: int) -> None:
 
 # ── Unit: model persistence ────────────────────────────────────────────────────
 
-@pytest.mark.integration
 class TestSourceImportRunModel:
     def test_can_persist_running_run(self, db_session) -> None:
         from app.models.source_import_run import (
@@ -136,7 +135,6 @@ class TestSourceImportRunModel:
 
 # ── Integration: get_latest_source_run_metadata() ─────────────────────────────
 
-@pytest.mark.integration
 class TestGetLatestSourceRunMetadata:
     def test_returns_none_when_no_runs_exist(self, db_session) -> None:
         from app.services.lichess_tactics_source import get_latest_source_run_metadata
@@ -290,7 +288,6 @@ class TestGetLatestSourceRunMetadata:
 
 # ── Integration: route ─────────────────────────────────────────────────────────
 
-@pytest.mark.integration
 class TestSourceRunMetadataRoute:
     def test_requires_login(self, client: FlaskClient) -> None:
         assert client.get("/sources/lichess-tactics/source-run-metadata").status_code == 401

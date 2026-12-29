@@ -1,7 +1,6 @@
 from datetime import UTC, datetime
 from unittest.mock import patch
 
-import pytest
 from flask import Flask
 
 from app.models.user import User
@@ -27,7 +26,6 @@ def _unavailable() -> LichessUnavailableError:
     return LichessUnavailableError("Could not reach Lichess", "Lichess could not be reached. Try again later.")
 
 
-@pytest.mark.integration
 class TestAuthCallback:
     def _callback(self, app: Flask) -> str:
         with app.test_client() as client:
@@ -57,7 +55,6 @@ class TestAuthCallback:
         assert user.country_code == "SE"
 
 
-@pytest.mark.integration
 class TestRefreshCountry:
     def _post(self, app: Flask, user_id: int):  # type: ignore[no-untyped-def]
         with app.test_client() as client:
@@ -93,7 +90,6 @@ class TestRefreshCountry:
         }
 
 
-@pytest.mark.integration
 class TestPlayerSearch:
     def test_returns_lichess_results(self, app: Flask, db_session) -> None:  # type: ignore[no-untyped-def]
         admin = _make_user(db_session, username="searchadmin", is_superadmin=True)
