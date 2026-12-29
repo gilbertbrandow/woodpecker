@@ -1,6 +1,5 @@
 from datetime import UTC, datetime
 
-import pytest
 import sqlalchemy as sa
 from flask.testing import FlaskClient
 
@@ -33,7 +32,6 @@ def _training_count(session, user_id: object) -> int:  # type: ignore[no-untyped
     return session.scalar(sa.select(sa.func.count()).select_from(Training).where(Training.user_id == user_id))
 
 
-@pytest.mark.integration
 class TestCreateTrainingWithActiveRun:
     def test_refused_and_nothing_created_while_a_run_is_active_elsewhere(
         self, client: FlaskClient, db_session
