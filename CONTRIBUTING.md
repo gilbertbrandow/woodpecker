@@ -55,8 +55,7 @@ will block the PR.
 New backend logic should have tests. Run them with:
 
 ```bash
-make test              # unit tests
-make test-integration  # integration tests (spins up a test DB)
+make test              # every backend and frontend test (needs Docker running)
 ```
 
 ### Domain language

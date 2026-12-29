@@ -55,21 +55,6 @@ jobs:
   backend-test:
     name: Backend tests
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        # Dependabot does not update services: images. Keep the tag in step with docker-compose.yml by hand.
-        image: postgres:16@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084
-        env:
-          POSTGRES_USER: woodpecker
-          POSTGRES_PASSWORD: woodpecker
-          POSTGRES_DB: woodpecker_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -85,10 +70,7 @@ jobs:
 
       - name: test
         working-directory: backend
-        env:
-          SECRET_KEY: ci-test-secret
-          DATABASE_URL: postgresql://woodpecker:woodpecker@localhost:5432/woodpecker_test
-        run: make test-integration
+        run: make test
 
   frontend-lint:
     name: Frontend lint

@@ -3,7 +3,6 @@ NVM = [ -f "$${NVM_DIR:-$$HOME/.nvm}/nvm.sh" ] && . "$${NVM_DIR:-$$HOME/.nvm}/nv
 DOCKER ?= docker
 COMPOSE = $(DOCKER) compose
 LOCAL_COMPOSE = $(COMPOSE) -f docker-compose.yml -f docker-compose-local.yml
-TEST_COMPOSE  = $(COMPOSE) --project-name woodpecker-test -f docker-compose.yml -f docker-compose-test.yml
 SEED_DEV_LIMIT ?= 10000
 
 
@@ -76,20 +75,8 @@ table-contracts:
 	$(MAKE) -C backend table-contracts
 
 test:
-	$(LOCAL_COMPOSE) build --quiet backend frontend
-	$(LOCAL_COMPOSE) run --rm backend pytest -m "not integration"
-	$(LOCAL_COMPOSE) run --rm frontend sh -c "npm install && npm run test:run"
-
-test-integration:
-	$(TEST_COMPOSE) build --quiet backend
-	$(TEST_COMPOSE) run --rm backend sh -c "alembic upgrade head && pytest -m integration"
-	$(TEST_COMPOSE) down -v
-
-test-all:
-	$(TEST_COMPOSE) build --quiet backend
-	$(TEST_COMPOSE) run --rm backend sh -c "alembic upgrade head && pytest"
+	$(MAKE) -C backend test
 	$(MAKE) -C frontend test
-	$(TEST_COMPOSE) down -v
 
-.PHONY: table-contracts up up-build down reset-db logs ps build shell-backend shell-db migrate-init migrate migrate-upgrade migrate-current migrate-history migrate-rollback seed-dev setup lint test test-integration test-all
+.PHONY: table-contracts up up-build down reset-db logs ps build shell-backend shell-db migrate-init migrate migrate-upgrade migrate-current migrate-history migrate-rollback seed-dev setup lint test
 
