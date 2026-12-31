@@ -31,6 +31,7 @@ import { RunTrainingItemTable } from '../components/runs/RunTrainingItemTable'
 import { RunPaceCard } from '../features/board/RunPaceCard'
 import { UserAvatar } from '../components/UserAvatar'
 import { ConceptIcon } from '../components/ConceptIcon'
+import { StatGroup } from '../components/StatGroup'
 import { ignoreHandledError } from '../lib/noop'
 import { solveTimeRange } from '../lib/solveTimeRange'
 
@@ -98,21 +99,14 @@ function InsightsTab({ run }: { run: Run }): React.ReactElement {
         </CollapsibleContent>
       </Collapsible>
 
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        {(
-          [
-            ['Accuracy', accuracyPct !== null ? `${accuracyPct}%` : '—'],
-            ['Completion', completionPct !== null ? `${completionPct}%` : '—'],
-            ['Avg solve time', avgMs !== null ? formatSolveTimeMs(avgMs) : '—'],
-            ['Fastest', fastestMs !== null ? formatSolveTimeMs(fastestMs) : '—'],
-          ] as [string, string][]
-        ).map(([label, value]) => (
-          <div key={label} className="flex flex-col gap-0.5 rounded-md border p-3">
-            <p className="text-xs text-muted-foreground">{label}</p>
-            <p className="text-lg font-semibold tabular-nums">{value}</p>
-          </div>
-        ))}
-      </div>
+      <StatGroup
+        stats={[
+          { label: 'Accuracy', value: accuracyPct !== null ? `${accuracyPct}%` : '—' },
+          { label: 'Completion', value: completionPct !== null ? `${completionPct}%` : '—' },
+          { label: 'Avg solve time', value: avgMs !== null ? formatSolveTimeMs(avgMs) : '—' },
+          { label: 'Fastest', value: fastestMs !== null ? formatSolveTimeMs(fastestMs) : '—' },
+        ]}
+      />
 
       {run.paceChart !== null && (
         <Collapsible open={paceOpen} onOpenChange={setPaceOpen}>

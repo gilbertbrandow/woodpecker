@@ -5,21 +5,11 @@ import { formatNumber } from '../../lib/utils'
 import type { DecoySourceRunMetadata } from '../../lib/api'
 import { fadedBarShape } from '../ui/chart-shapes'
 import { useChartsReady } from '../../hooks/useChartsReady'
+import { StatGroup } from '../StatGroup'
 
 const OPENING_LABEL_MAX_CHARS = 10
 const CHART_COLOR = 'hsl(var(--chart-1))'
 const CHART_CONFIG: ChartConfig = { count: { label: 'Puzzles', color: CHART_COLOR } }
-
-interface StatCardProps { label: string; value: string }
-
-function StatCard({ label, value }: StatCardProps): React.ReactElement {
-  return (
-    <div className="flex flex-col gap-0.5 rounded-md border p-3">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="text-lg font-semibold tabular-nums">{value}</p>
-    </div>
-  )
-}
 
 interface Props { metadata: DecoySourceRunMetadata }
 
@@ -36,10 +26,12 @@ export function DecoyDashboard({ metadata }: Props): React.ReactElement {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-2 gap-4">
-        <StatCard label="Total decoys" value={formatNumber(metadata.totalDecoysAfterRun)} />
-        <StatCard label="Last import" value={new Date(metadata.generatedAt).toLocaleDateString()} />
-      </div>
+      <StatGroup
+        stats={[
+          { label: 'Total decoys', value: formatNumber(metadata.totalDecoysAfterRun) },
+          { label: 'Last import', value: new Date(metadata.generatedAt).toLocaleDateString() },
+        ]}
+      />
 
       {chartsReady && openingBars.length > 0 && (
         <div className="rounded-md border p-4">

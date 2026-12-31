@@ -13,6 +13,7 @@ import { Button } from '../components/ui/button'
 import { Skeleton } from '../components/ui/skeleton'
 import { cn, formatSolveTimeMs } from '../lib/utils'
 import { ignoreHandledError } from '../lib/noop'
+import { StatGroup } from '../components/StatGroup'
 
 const AccuracyChart = React.lazy(() =>
   import('../components/dashboard/AccuracyChart').then((m) => ({ default: m.AccuracyChart })),
@@ -178,45 +179,14 @@ function StatusCard({
   )
 }
 
-// ---------------------------------------------------------------------------
-// Metric card component
-// ---------------------------------------------------------------------------
-
-function MetricCard({
-  label,
-  value,
-  delta,
-  deltaLabel,
-  lowerIsBetter,
-}: {
-  label: string
-  value: string
-  delta: string | null
-  deltaLabel?: string
-  lowerIsBetter?: boolean
-}): React.ReactElement {
-  const deltaNum = delta !== null ? parseFloat(delta.replace(/[^0-9.-]/g, '')) : null
-  const positive = deltaNum !== null && deltaNum > 0
-  const negative = deltaNum !== null && deltaNum < 0
-  const deltaGood = lowerIsBetter ? negative : positive
-  const deltaBad = lowerIsBetter ? positive : negative
+function MetricDelta({ delta, lowerIsBetter }: { delta: string; lowerIsBetter?: boolean }): React.ReactElement {
+  const deltaNum = parseFloat(delta.replace(/[^0-9.-]/g, ''))
+  const deltaGood = lowerIsBetter ? deltaNum < 0 : deltaNum > 0
+  const deltaBad = lowerIsBetter ? deltaNum > 0 : deltaNum < 0
   let deltaColor = 'text-muted-foreground'
   if (deltaGood) deltaColor = 'text-green-600 dark:text-green-400'
   else if (deltaBad) deltaColor = 'text-red-600 dark:text-red-400'
-
-  return (
-    <div className="rounded-md border bg-card px-4 py-3 h-full flex flex-col justify-between gap-3">
-      <div>
-        <p className="text-xs text-muted-foreground mb-1">{label}</p>
-        <p className="text-xl font-semibold tabular-nums">{value}</p>
-      </div>
-      {delta !== null && (
-        <p className={cn('text-xs tabular-nums', deltaColor)}>
-          {delta}{deltaLabel ? ` ${deltaLabel}` : ''}
-        </p>
-      )}
-    </div>
-  )
+  return <span className={cn('tabular-nums', deltaColor)}>{delta} vs prev run</span>
 }
 
 // ---------------------------------------------------------------------------
@@ -234,10 +204,7 @@ function DashboardSkeleton(): React.ReactElement {
         <div className="flex flex-col gap-4 min-w-0 flex-1">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Skeleton className="sm:col-span-2 min-h-40 rounded-md" />
-            <div className="grid grid-cols-2 sm:grid-cols-1 gap-4">
-              <Skeleton className="h-24 rounded-md" />
-              <Skeleton className="h-24 rounded-md" />
-            </div>
+            <Skeleton className="min-h-24 rounded-lg" />
           </div>
           <Skeleton className="flex-1 min-h-72 rounded-md" />
         </div>
@@ -387,21 +354,21 @@ export function DashboardPage(): React.ReactElement {
                 />
               </div>
             )}
-            <div className="grid grid-cols-2 sm:grid-cols-1 gap-4">
-              <MetricCard
-                label="Accuracy"
-                value={accuracyValue}
-                delta={accuracyDelta}
-                deltaLabel="vs prev run"
-              />
-              <MetricCard
-                label="Avg solve time"
-                value={solveTimeValue}
-                delta={solveTimeDelta}
-                deltaLabel="vs prev run"
-                lowerIsBetter
-              />
-            </div>
+            <StatGroup
+              className="sm:grid-cols-1"
+              stats={[
+                {
+                  label: 'Accuracy',
+                  value: accuracyValue,
+                  detail: accuracyDelta === null ? undefined : <MetricDelta delta={accuracyDelta} />,
+                },
+                {
+                  label: 'Avg solve time',
+                  value: solveTimeValue,
+                  detail: solveTimeDelta === null ? undefined : <MetricDelta delta={solveTimeDelta} lowerIsBetter />,
+                },
+              ]}
+            />
           </div>
 
           {/* Training progress card */}
