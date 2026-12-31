@@ -69,6 +69,7 @@ import {
 } from "../components/schedules/DurationInput";
 import { formatDate, formatNumber } from "../lib/utils";
 import { ConceptIcon } from "../components/ConceptIcon";
+import { StatGroup } from "../components/StatGroup";
 import { useMyTrainingForSchedule } from "../hooks/useMyTrainingForSchedule";
 
 const MAX_RUNS = 20;
@@ -797,24 +798,14 @@ export function SchedulePage(): React.ReactElement | null {
               <CollapsibleContent>
                 <div className="flex flex-col gap-4 pt-4">
                   {runs.length > 0 && puzzleCount > 0 && (
-                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                      <div className="flex flex-col gap-0.5 rounded-md border p-3">
-                        <p className="text-xs text-muted-foreground">Total attempts</p>
-                        <p className="text-lg font-semibold tabular-nums">{formatNumber(totalAttempts)}</p>
-                      </div>
-                      <div className="flex flex-col gap-0.5 rounded-md border p-3">
-                        <p className="text-xs text-muted-foreground">Total duration</p>
-                        <p className="text-lg font-semibold tabular-nums">{formatDuration(totalHours)}</p>
-                      </div>
-                      <div className="flex flex-col gap-0.5 rounded-md border p-3">
-                        <p className="text-xs text-muted-foreground">Active days</p>
-                        <p className="text-lg font-semibold tabular-nums">{formatNumber(totalActiveDays)} days</p>
-                      </div>
-                      <div className="flex flex-col gap-0.5 rounded-md border p-3">
-                        <p className="text-xs text-muted-foreground">Peak daily demand</p>
-                        <p className="text-lg font-semibold tabular-nums">{formatNumber(peakPuzzlesPerDay)} / day</p>
-                      </div>
-                    </div>
+                    <StatGroup
+                      stats={[
+                        { label: 'Total attempts', value: formatNumber(totalAttempts) },
+                        { label: 'Total duration', value: formatDuration(totalHours) },
+                        { label: 'Active days', value: `${formatNumber(totalActiveDays)} days` },
+                        { label: 'Peak daily demand', value: formatNumber(peakPuzzlesPerDay), detail: 'puzzles a day' },
+                      ]}
+                    />
                   )}
                   {insightsLoading && (
                     <p className="text-sm text-muted-foreground">Loading…</p>

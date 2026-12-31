@@ -4,9 +4,8 @@ import { ComposedChart, Line, XAxis, YAxis, CartesianGrid, ReferenceLine, Refere
 import type { DotProps } from 'recharts'
 import { CheckSquare, Square, Plus, X, Trash2 } from 'lucide-react'
 import { ChartContainer, ChartTooltip, type ChartConfig } from '../../components/ui/chart'
-import { DeltaBadge } from './DeltaBadge'
-import { formatSolveTimeMs } from '../../lib/utils'
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../components/ui/tooltip'
+import { averageStats } from './OverviewStatsSection'
+import { StatGroup } from '../../components/StatGroup'
 import { DefaultAvatar } from '../../components/DefaultAvatar'
 import { parseAvatarValue, AVATAR_COLOR_VALUES, resolveAvatarDefaults } from '../../lib/avatar'
 import { UserAvatar } from '../../components/UserAvatar'
@@ -743,51 +742,7 @@ export function AccuracyChartCard({
         />
       )}
 
-      <div className="flex flex-row justify-between border-t pt-3">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <div className="flex cursor-default flex-col gap-1.5">
-              <span className="text-xs font-medium text-muted-foreground">Accuracy (%)</span>
-              <div className="flex items-baseline gap-2">
-                <span className="tabular-nums text-2xl font-semibold">
-                  {accuracy.valuePct !== null ? accuracy.valuePct.toFixed(2) : '—'}
-                </span>
-                <DeltaBadge delta={accuracy.deltaPct} goodWhenPositive format={(n) => n.toFixed(2)} />
-              </div>
-            </div>
-          </TooltipTrigger>
-          <TooltipContent>
-            {accuracy.resolvedCount > 0
-              ? `${accuracy.solvedCount} of ${accuracy.resolvedCount} resolved`
-              : null}
-          </TooltipContent>
-        </Tooltip>
-        <div className="flex cursor-default flex-col gap-1.5">
-          <span className="text-xs font-medium text-muted-foreground">Solve time (mm:ss)</span>
-          <div className="flex items-baseline gap-2">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span className="tabular-nums text-2xl font-semibold">
-                  {averageSolveTime.valueMs !== null ? formatSolveTimeMs(averageSolveTime.valueMs) : '—'}
-                </span>
-              </TooltipTrigger>
-              <TooltipContent>
-                {averageSolveTime.timeCount > 0
-                  ? `across ${averageSolveTime.timeCount} solved puzzle${averageSolveTime.timeCount !== 1 ? 's' : ''}`
-                  : null}
-              </TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span>
-                  <DeltaBadge delta={averageSolveTime.deltaMs} goodWhenPositive={false} format={formatSolveTimeMs} />
-                </span>
-              </TooltipTrigger>
-              <TooltipContent>Solve time compared to your average for this run</TooltipContent>
-            </Tooltip>
-          </div>
-        </div>
-      </div>
+      <StatGroup stats={averageStats({ accuracy, averageSolveTime })} />
 
       {canCompare && (
         <ComparisonPickerDialog

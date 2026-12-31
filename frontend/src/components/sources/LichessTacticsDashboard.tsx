@@ -11,34 +11,11 @@ import { formatNumber } from '../../lib/utils'
 import type { LichessTacticsSourceRunMetadata } from '../../lib/api'
 import { fadedBarShape } from '../ui/chart-shapes'
 import { useChartsReady } from '../../hooks/useChartsReady'
+import { StatGroup } from '../StatGroup'
 
 const THEME_BAR_LABEL_MAX_CHARS = 8
 const CHART_COLOR = 'hsl(var(--chart-1))'
 const CHART_CONFIG: ChartConfig = { count: { label: 'Tactics', color: CHART_COLOR } }
-
-interface StatCardProps {
-  label: string
-  value: string
-  secondary?: string
-  tag?: string
-}
-
-function StatCard({ label, value, secondary, tag }: StatCardProps): React.ReactElement {
-  return (
-    <div className="flex flex-col gap-0.5 rounded-md border p-3">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <div className="flex items-baseline gap-2">
-        <p className="text-lg font-semibold tabular-nums">{value}</p>
-        {tag && (
-          <span className="rounded-full bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
-            {tag}
-          </span>
-        )}
-      </div>
-      {secondary && <p className="text-xs text-muted-foreground">{secondary}</p>}
-    </div>
-  )
-}
 
 interface Props {
   metadata: LichessTacticsSourceRunMetadata
@@ -73,17 +50,16 @@ export function LichessTacticsDashboard({ metadata }: Props): React.ReactElement
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-2 gap-4">
-        <StatCard
-          label="Total tactics"
-          value={formatNumber(metadata.totalTacticsAfterRun)}
-        />
-        <StatCard
-          label="With openings"
-          value={formatNumber(metadata.tacticsWithOpeningsCount)}
-          tag={metadata.totalTacticsAfterRun > 0 ? `${withOpeningsPct}%` : undefined}
-        />
-      </div>
+      <StatGroup
+        stats={[
+          { label: 'Total tactics', value: formatNumber(metadata.totalTacticsAfterRun) },
+          {
+            label: 'With openings',
+            value: formatNumber(metadata.tacticsWithOpeningsCount),
+            detail: metadata.totalTacticsAfterRun > 0 ? `${withOpeningsPct}% of all tactics` : undefined,
+          },
+        ]}
+      />
 
       {chartsReady && (
         <div className="rounded-md border p-4">

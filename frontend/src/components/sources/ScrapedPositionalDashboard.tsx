@@ -9,24 +9,11 @@ import { formatNumber } from '../../lib/utils'
 import type { ScrapedPositionalSourceRunMetadata } from '../../lib/api'
 import { fadedBarShape } from '../ui/chart-shapes'
 import { useChartsReady } from '../../hooks/useChartsReady'
+import { StatGroup } from '../StatGroup'
 
 const THEME_BAR_LABEL_MAX_CHARS = 8
 const CHART_COLOR = 'hsl(var(--chart-1))'
 const CHART_CONFIG: ChartConfig = { count: { label: 'Puzzles', color: CHART_COLOR } }
-
-interface StatCardProps {
-  label: string
-  value: string
-}
-
-function StatCard({ label, value }: StatCardProps): React.ReactElement {
-  return (
-    <div className="flex flex-col gap-0.5 rounded-md border p-3">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="text-lg font-semibold tabular-nums">{value}</p>
-    </div>
-  )
-}
 
 interface Props {
   metadata: ScrapedPositionalSourceRunMetadata
@@ -45,10 +32,12 @@ export function ScrapedPositionalDashboard({ metadata }: Props): React.ReactElem
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-2 gap-4">
-        <StatCard label="Total puzzles" value={formatNumber(metadata.totalPositionalAfterRun)} />
-        <StatCard label="Difficulty tiers" value={String(metadata.difficultyCounts.length)} />
-      </div>
+      <StatGroup
+        stats={[
+          { label: 'Total puzzles', value: formatNumber(metadata.totalPositionalAfterRun) },
+          { label: 'Difficulty tiers', value: String(metadata.difficultyCounts.length) },
+        ]}
+      />
 
       {chartsReady && metadata.difficultyCounts.length > 0 && (
         <div className="rounded-md border p-4">

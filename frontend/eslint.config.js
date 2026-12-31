@@ -9,6 +9,7 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import { defineConfig, globalIgnores } from 'eslint/config'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
+import woodpecker from './eslint-rules/woodpecker.js'
 
 const asErrors = (configs) =>
   Object.fromEntries(
@@ -58,28 +59,6 @@ const neverDisabled = [
   'no-debugger',
 ]
 
-const noStyleProp = {
-  meta: {
-    type: 'problem',
-    docs: { description: 'Disallow the style prop in favour of Tailwind classes' },
-    schema: [],
-    messages: {
-      noStyle:
-        'Style with Tailwind classes, combined with cn(). Only a value computed at runtime may use style, with `// eslint-disable-next-line woodpecker/no-style-prop -- <why it is only known at runtime>`.',
-    },
-  },
-  create(context) {
-    return {
-      JSXAttribute(node) {
-        if (node.name.type === 'JSXIdentifier' && node.name.name === 'style') {
-          context.report({ node, messageId: 'noStyle' })
-        }
-      },
-    }
-  },
-}
-
-const woodpecker = { meta: { name: 'woodpecker' }, rules: { 'no-style-prop': noStyleProp } }
 
 export default defineConfig([
   globalIgnores(['dist/', 'coverage/', 'node_modules/']),
@@ -117,6 +96,7 @@ export default defineConfig([
       '@eslint-react/no-implicit-key': 'error',
       '@eslint-react/no-missing-context-display-name': 'error',
       'woodpecker/no-style-prop': 'error',
+      'woodpecker/use-stat-group': 'error',
       '@stylistic/jsx-self-closing-comp': 'error',
       '@stylistic/jsx-shorthand-boolean': 'error',
       '@stylistic/jsx-shorthand-fragment': 'error',
@@ -148,14 +128,18 @@ export default defineConfig([
     },
   },
   {
+    files: ['src/components/StatGroup.tsx'],
+    rules: { 'woodpecker/use-stat-group': 'off' },
+  },
+  {
     files: ['package.json'],
     language: 'json/json',
     plugins: { e18e, json },
     rules: { 'e18e/ban-dependencies': 'error' },
   },
   {
-    files: ['eslint.config.js'],
+    files: ['eslint.config.js', 'eslint-rules/**/*.js'],
     extends: [js.configs.recommended],
-    languageOptions: { globals: { ...globals.node } },
+    languageOptions: { globals: { ...globals.node, ...globals.vitest } },
   },
 ])

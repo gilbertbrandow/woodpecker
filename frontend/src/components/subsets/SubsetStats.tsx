@@ -27,6 +27,7 @@ import type {
 import { formatNumber, cn } from '../../lib/utils'
 import { coloredSectorShape, fadedBarShape } from '../ui/chart-shapes'
 import { useChartsReady } from '../../hooks/useChartsReady'
+import { StatGroup } from '../StatGroup'
 
 const THEME_LABEL_MAX_CHARS = 17
 const THEME_BAR_LABEL_MAX_CHARS = 8
@@ -47,15 +48,6 @@ const NO_OPENING_COLOR = 'hsl(var(--chart-1) / 0.2)'
 interface SubsetStatsProps {
   stats: SubsetStatsType
   collapsible?: boolean
-}
-
-function StatCard({ label, value }: { label: string; value: string }): React.ReactElement {
-  return (
-    <div className="flex flex-col gap-0.5 rounded-md border p-3">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="text-lg font-semibold tabular-nums">{value}</p>
-    </div>
-  )
 }
 
 function ThemeBarChart({
@@ -270,12 +262,14 @@ function LichessTacticStatsSection({
 }): React.ReactElement {
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <StatCard label="Puzzles" value={String(stats.count)} />
-        <StatCard label="Avg rating" value={String(stats.avgRating)} />
-        <StatCard label="Avg popularity" value={formatNumber(stats.avgPopularity)} />
-        <StatCard label="Avg plays" value={formatNumber(stats.avgNbPlays)} />
-      </div>
+      <StatGroup
+        stats={[
+          { label: 'Puzzles', value: String(stats.count) },
+          { label: 'Avg rating', value: String(stats.avgRating) },
+          { label: 'Avg popularity', value: formatNumber(stats.avgPopularity) },
+          { label: 'Avg plays', value: formatNumber(stats.avgNbPlays) },
+        ]}
+      />
 
       {chartsReady && (
         <div className="rounded-md border p-4">
@@ -355,9 +349,7 @@ function ScrapedPositionalStatsSection({
 }): React.ReactElement {
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <StatCard label="Puzzles" value={String(stats.count)} />
-      </div>
+      <StatGroup stats={[{ label: 'Puzzles', value: String(stats.count) }]} />
 
       {chartsReady && stats.difficultyDistribution.length > 0 && (
         <div className="rounded-md border p-4">
@@ -414,9 +406,7 @@ function ScrapedPositionalStatsSection({
 function DecoyStatsSection({ stats }: { stats: DecoyStats }): React.ReactElement {
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <StatCard label="Puzzles" value={String(stats.count)} />
-      </div>
+      <StatGroup stats={[{ label: 'Puzzles', value: String(stats.count) }]} />
       {stats.openings.length > 0 && (
         <OpeningCharts openings={stats.openings} />
       )}
@@ -439,9 +429,7 @@ export function SubsetStats({ stats, collapsible = true }: SubsetStatsProps): Re
 
   const inner = (
     <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <StatCard label="Active puzzles" value={String(stats.totalActive)} />
-      </div>
+      <StatGroup stats={[{ label: 'Active puzzles', value: String(stats.totalActive) }]} />
 
       {lichessStats && (
         <div className="flex flex-col gap-4">
