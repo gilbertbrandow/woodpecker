@@ -19,6 +19,7 @@ export function TimerCard({ timerText, elapsedTenths, targetMinSolveTenths, targ
   return (
     <div className="rounded-md px-3 py-3">
       <div className="flex items-center gap-2">
+        {/* eslint-disable-next-line woodpecker/use-stat-group -- the live solve timer is not a stat box */}
         <span className={`tabular-nums text-3xl font-semibold leading-none ${muted ? 'text-muted-foreground' : 'text-foreground'}`}>
           {timerText}
         </span>

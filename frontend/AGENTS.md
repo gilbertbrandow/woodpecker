@@ -18,6 +18,7 @@ The config is deliberately strict and any warning fails the build:
 - Every `react-hooks` rule, including the React Compiler rules. `@eslint-react`'s copies of those rules are off so each problem is reported once, under `react-hooks/*`.
 - `jsx-a11y-x` strict.
 - `woodpecker/no-style-prop`: no `style` prop on any element or component.
+- `woodpecker/use-stat-group`: no hand-styled headline number. A `className` that combines `tabular-nums`, `font-semibold` and `text-lg` or larger is reported anywhere but `src/components/StatGroup.tsx`. See "Stat boxes" below.
 
 Writing React 19 code:
 
@@ -32,6 +33,7 @@ Suppressions are rare and enforced by `@eslint-community/eslint-comments`:
 - Only `// eslint-disable-next-line <rule> -- <reason>` on the line directly above the reported line. File-wide and block disables are errors, and so is a missing reason or an unused directive.
 - Some rules can never be disabled: `no-explicit-any`, `ban-ts-comment`, the `no-unsafe-*` and promise rules, `switch-exhaustiveness-check`, `react-hooks/rules-of-hooks`, `react-hooks/exhaustive-deps`, leaked rendering and leaked web API rules, `eqeqeq`, `no-console` and `no-debugger` (see `neverDisabled` in `eslint.config.js`).
 - Inline `style` is only allowed for values computed at runtime (board size, progress widths, chart colours), as `// eslint-disable-next-line woodpecker/no-style-prop -- <why>`.
+- A big tabular number that is not a stat (the live solve timer) may disable `woodpecker/use-stat-group` with its reason.
 
 ### Claude Code hooks
 
@@ -65,6 +67,24 @@ Tailwind CSS v4 is configured in CSS, not JavaScript. `src/index.css` holds the 
 - `tw-animate-css` for the enter/exit utilities (`animate-in`, `fade-in-0`, `zoom-in-95`, `slide-in-from-*`). Unlike the old `tailwindcss-animate`, `duration-*` only changes an animation's length on elements that use these utilities, so it no longer overrides `animate-pulse` or arbitrary `animate-[...]` values.
 
 Tailwind runs through the `@tailwindcss/vite` plugin; there is no PostCSS config. To add a theme colour, add its HSL variable to `:root` and `.dark` and a `--color-<name>: hsl(var(--<name>))` line to `@theme inline`.
+
+## Stat boxes
+
+Every headline figure (a count, an average, a total) goes through `StatGroup` in `src/components/StatGroup.tsx`. It draws the stats side by side in one bordered box with a divider between each, and picks its columns from the number of stats (two side by side, four as 2×2 on mobile and one row from `sm`, one stat as a narrow box):
+
+```tsx
+<StatGroup
+  stats={[
+    { label: 'Puzzles', value: formatNumber(count) },
+    { label: 'Avg rating', value: avgRating, detail: `${min}–${max}` },
+  ]}
+/>
+```
+
+- `label` is a short noun phrase. `value` is the figure alone; put units, ranges, percentages and deltas in `detail` so the value never wraps.
+- `value` and `detail` take any `ReactNode`, so tooltips and `DeltaBadge` go inside them (see `averageStats` in `src/features/board/OverviewStatsSection.tsx`).
+- `className` only changes the layout, for example `sm:grid-cols-1` to stack the stats beside a card on the Dashboard. Never restyle the box or the figures.
+- Do not write a local `StatCard` or style a large tabular number by hand; `woodpecker/use-stat-group` fails the lint.
 
 ## Error handling and toasts
 
