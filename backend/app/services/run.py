@@ -26,6 +26,7 @@ from app.services.attempt_state import (
 from app.services.chess_board import build_pgn, compute_attempt_board
 from app.services.schedule_config import ScheduleConfig
 from app.services.solve_contract import SolveContract
+from app.services.subset_size import training_puzzle_count
 from app.services.training_item_content import (
     get_content,
     get_content_batch,
@@ -1327,11 +1328,7 @@ def _compute_attempt_impact(
                 subset = db.session.get(Subset, schedule.subset_id)
                 if subset is not None:
                     run_count = len(ScheduleConfig.from_dict(schedule.config).runs)
-                    puzzle_count = (
-                        subset.locked_puzzle_count
-                        if subset.locked_puzzle_count is not None
-                        else subset.puzzle_count
-                    ) or 0
+                    puzzle_count = training_puzzle_count(subset)
                     total_training_puzzles = run_count * puzzle_count
                     if total_training_puzzles > 0:
                         training_progress_delta_pct = round(1.0 / total_training_puzzles * 100, 2)
@@ -1422,11 +1419,7 @@ def _compute_progress_card(
         return {"runProgress": run_progress_row, "trainingProgress": None}
 
     run_count = len(ScheduleConfig.from_dict(schedule.config).runs)
-    puzzle_count = (
-        subset.locked_puzzle_count
-        if subset.locked_puzzle_count is not None
-        else subset.puzzle_count
-    ) or 0
+    puzzle_count = training_puzzle_count(subset)
     training_total = run_count * puzzle_count
 
     if training_total == 0:

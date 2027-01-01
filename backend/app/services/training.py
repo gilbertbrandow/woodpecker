@@ -12,6 +12,7 @@ from app.models.training import Training
 from app.models.user import User
 from app.services.active_run import ensure_no_active_run_elsewhere
 from app.services.schedule_config import RunDefinition, ScheduleConfig
+from app.services.subset_size import training_puzzle_count
 from app.services.training_state import compute_training_state
 from app.services.user_ref import user_ref, user_ref_from_row
 from app.table_contract import (
@@ -63,11 +64,7 @@ def training_full_dict(training: Training) -> dict[str, object]:
     puzzle_order = schedule_cfg.puzzle_order
     total_hours = schedule_cfg.total_hours
 
-    puzzle_count = (
-        subset.locked_puzzle_count
-        if subset.locked_puzzle_count is not None
-        else subset.puzzle_count
-    ) or 0
+    puzzle_count = training_puzzle_count(subset)
 
     runs = db.session.scalars(
         sa.select(Run)
@@ -736,11 +733,7 @@ def _load_training_context(
     if subset is None:
         raise NotFoundError("Subset not found", "The requested subset does not exist.")
     schedule_cfg = ScheduleConfig.from_dict(schedule.config)
-    puzzle_count = int(
-        subset.locked_puzzle_count
-        if subset.locked_puzzle_count is not None
-        else (subset.puzzle_count or 0)
-    )
+    puzzle_count = training_puzzle_count(subset)
     return training, schedule_cfg, puzzle_count
 
 
