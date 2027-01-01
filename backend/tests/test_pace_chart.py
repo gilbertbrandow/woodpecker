@@ -613,6 +613,13 @@ class TestLabelTicks:
             label = tick["shortLabel"]
             assert ":" in label, f"Expected HH:MM format, got: {label}"
 
+    def test_long_domain_labels_are_distinct_days(self) -> None:
+        result = _call(target_hours=60 * 24, now_offset_ms=0, total_puzzles=100, tz="UTC")
+        assert result is not None
+        labels = [t["shortLabel"] for t in result["labelTicks"]]
+        assert len(labels) == len(set(labels))
+        assert all(label.split(" ")[0].isdigit() for label in labels)
+
     def test_label_ticks_are_sorted_ascending(self) -> None:
         result = _call()
         assert result is not None

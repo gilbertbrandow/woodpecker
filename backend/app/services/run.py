@@ -542,9 +542,7 @@ def _short_label(t_ms: int, kind: str, domain_len_ms: int, tz: ZoneInfo) -> str:
         return f"{dt.hour:02d}:{dt.minute:02d}"
     if domain_len_ms <= 7 * _DAY_MS:
         return dt.strftime("%a")
-    if domain_len_ms <= 30 * _DAY_MS:
-        return f"{dt.day} {dt.strftime('%b')}"
-    return dt.strftime("%b")
+    return f"{dt.day} {dt.strftime('%b')}"
 
 
 _MAX_PACE_INTRA_SAMPLES = 60
