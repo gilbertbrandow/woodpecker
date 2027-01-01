@@ -241,6 +241,7 @@ export function LichessTacticsItemsSection(): React.ReactElement {
     <div className="flex flex-col gap-4">
       <p className="text-sm font-semibold">Example tactics</p>
       <ServerDataTable
+        pinnedColumns={1}
         tableId="lichess-tactics"
         columns={COLUMNS}
         pageSize={PAGE_SIZE}

@@ -91,7 +91,7 @@ export function SubsetsTable({ selectedId, onSelect, onCountChange }: SubsetsTab
       id: 'creator',
       accessorFn: (row) => row.ownedBy.displayName,
       header: 'Creator',
-      meta: { icon: DATA_ICONS.user },
+      meta: { icon: DATA_ICONS.user, iconOnly: true },
       cell: ({ row }) => (
         <UserAvatar user={row.original.ownedBy} />
       ),
@@ -208,6 +208,7 @@ export function SubsetsTable({ selectedId, onSelect, onCountChange }: SubsetsTab
 
   return (
     <ServerDataTable
+      pinnedColumns={pickerMode ? 3 : 2}
       tableId={pickerMode ? false : undefined}
       columns={columns}
       pageSize={pickerMode ? 10 : PAGE_SIZE}

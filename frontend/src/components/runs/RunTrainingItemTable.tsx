@@ -161,7 +161,7 @@ export function RunTrainingItemTable({ runId, runIdStr, isActive }: Props): Reac
     serverActionCol({
       id: 'actions',
       header: '',
-      meta: { className: 'sticky right-0 bg-background w-0' },
+      meta: { className: 'w-0', pinEnd: true },
       cell: ({ row }) => {
         const item = row.original
         return (
@@ -212,6 +212,7 @@ export function RunTrainingItemTable({ runId, runIdStr, isActive }: Props): Reac
 
   return (
     <ServerDataTable
+      pinnedColumns={1}
       columns={actionColumns}
       source={source}
       instanceKey={runId}

@@ -96,7 +96,7 @@ export function SchedulesTable({
       id: "creator",
       accessorFn: (row) => row.createdBy.displayName,
       header: "Creator",
-      meta: { icon: DATA_ICONS.user },
+      meta: { icon: DATA_ICONS.user, iconOnly: true },
       cell: ({ row }) => (
         <UserAvatar user={row.original.createdBy} />
       ),
@@ -233,6 +233,7 @@ export function SchedulesTable({
 
   return (
     <ServerDataTable
+      pinnedColumns={pickerMode ? 3 : 2}
       tableId={pickerMode ? false : tableId}
       columns={columns}
       pageSize={pickerMode ? 10 : PAGE_SIZE}

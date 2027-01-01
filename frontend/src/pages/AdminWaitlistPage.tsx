@@ -170,6 +170,7 @@ export function AdminWaitlistPage(): React.ReactElement {
       <h1 className="text-base font-semibold">Waitlist</h1>
       <AdminUserCapBanner />
       <ServerDataTable
+        pinnedColumns={1}
         source={SOURCE}
         columns={columns}
         pageSize={PAGE_SIZE}

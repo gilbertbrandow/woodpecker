@@ -101,6 +101,7 @@ export function DecoyItemsSection(): React.ReactElement {
     <div className="flex flex-col gap-4">
       <p className="text-sm font-semibold">Example puzzles</p>
       <ServerDataTable
+        pinnedColumns={2}
         tableId="decoy"
         columns={columns}
         pageSize={PAGE_SIZE}

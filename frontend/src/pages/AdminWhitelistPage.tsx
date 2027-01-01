@@ -153,6 +153,8 @@ export function AdminWhitelistPage(): React.ReactElement {
       <AdminUserCapBanner />
 
       <ServerDataTable
+
+        pinnedColumns={1}
         source={SOURCE}
         columns={columns}
         pageSize={PAGE_SIZE}

@@ -48,7 +48,7 @@ import { Button } from '../components/ui/button'
 import { UserAvatar } from '../components/UserAvatar'
 import { StatusBadge, runStatusToStatusValue, trainingStateToStatusValue } from '../components/StatusBadge'
 import { ProgressBar } from '../components/ProgressBar'
-import { col, actionCol, DataTable } from '../components/DataTable'
+import { col, DataTable } from '../components/DataTable'
 import { formatDuration } from '../components/schedules/DurationInput'
 import { formatDate, formatStartedAt, cn } from '../lib/utils'
 import { TrainingProgressCard } from '../components/TrainingProgressCard'
@@ -286,11 +286,12 @@ export function TrainingPage(): React.ReactElement | null {
           </span>
         ),
       }),
-      actionCol<RunSlot>({
+      {
         id: 'actions',
         header: '',
         enableSorting: false,
-        meta: { className: 'sticky right-0 bg-background w-0' },
+        enableHiding: false,
+        meta: { className: 'w-0', pinEnd: true },
         cell: ({ row }) => {
           const slot = row.original
           if (slot.status === 'active' && slot.id !== null) {
@@ -326,7 +327,7 @@ export function TrainingPage(): React.ReactElement | null {
           }
           return null
         },
-      }),
+      },
     ]
   }, [training, user, navigate, runs, startingIndex, handleStartRun])
 
@@ -444,6 +445,7 @@ export function TrainingPage(): React.ReactElement | null {
             <CollapsibleContent>
               <div className="mt-6">
                 <DataTable
+                  pinnedColumns={1}
                   tableId={false}
                   columns={runColumns}
                   data={runs}

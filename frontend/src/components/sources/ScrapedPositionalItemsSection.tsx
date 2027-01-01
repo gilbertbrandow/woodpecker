@@ -252,6 +252,7 @@ export function ScrapedPositionalItemsSection({ difficulties }: Props): React.Re
     <div className="flex flex-col gap-4">
       <p className="text-sm font-semibold">Example puzzles</p>
       <ServerDataTable
+        pinnedColumns={1}
         tableId="scraped-positional"
         columns={COLUMNS}
         pageSize={PAGE_SIZE}

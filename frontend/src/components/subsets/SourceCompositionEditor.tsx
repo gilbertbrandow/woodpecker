@@ -462,7 +462,7 @@ function ExcludedSubsetsTable({
       {
         id: "creator",
         header: "Creator",
-        meta: { icon: DATA_ICONS.user, className: "hidden sm:table-cell" },
+        meta: { icon: DATA_ICONS.user, iconOnly: true, className: "hidden sm:table-cell" },
         enableSorting: false,
         cell: ({ row }) => (
           <UserAvatar user={row.original.ownedBy} />
@@ -525,6 +525,7 @@ function ExcludedSubsetsTable({
   const table = (
     <div>
       <DataTable
+        pinnedColumns={2}
         tableId="excluded-subsets"
         columns={columns}
         data={excluded}

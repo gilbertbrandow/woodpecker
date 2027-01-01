@@ -58,7 +58,7 @@ export function TrainingTable({
         id: "user",
         accessorFn: (row) => row.user.displayName,
         header: "User",
-        meta: { icon: DATA_ICONS.user },
+        meta: { icon: DATA_ICONS.user, iconOnly: true },
         cell: ({ row }) => (
           <UserAvatar user={row.original.user} />
         ),
@@ -164,6 +164,7 @@ export function TrainingTable({
 
   return (
     <ServerDataTable
+      pinnedColumns={1}
       tableId={tableId}
       columns={columns}
       pageSize={PAGE_SIZE}

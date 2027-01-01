@@ -116,6 +116,7 @@ export function DashboardLeaderboard({ trainingId, runIndex, initialRows }: Prop
 
   return (
     <ServerDataTable
+      pinnedColumns={2}
       columns={columns}
       source={source}
       initialData={initialData}

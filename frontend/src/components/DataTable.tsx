@@ -23,6 +23,10 @@ import {
   TableRow,
   TableHead,
   TableCell,
+  pinEndAt,
+  pinnedCell,
+  pinOffsetVars,
+  type PinnedColumnCount,
 } from './ui/table'
 import {
   Select,
@@ -57,6 +61,7 @@ declare module '@tanstack/react-table' {
     icon?: React.ComponentType<{ className?: string }>
     iconOnly?: boolean
     defaultHidden?: boolean
+    pinEnd?: boolean
   }
 }
 
@@ -65,10 +70,6 @@ export function col<T extends RowData>(
   def: ColumnDef<StockFeatures, T> & { meta: { icon: React.ComponentType<{ className?: string }> } },
 ): ColumnDef<StockFeatures, T> {
   return def
-}
-
-export function actionCol<T extends RowData>(def: ColumnDef<StockFeatures, T>): ColumnDef<StockFeatures, T> {
-  return { ...def, enableHiding: false }
 }
 
 // Row model factories must be explicitly provided in v9 — stockFeatures only
@@ -145,6 +146,7 @@ interface DataTableProps<T extends RowData> {
   onFooterRowClick?: () => void
   filtersRight?: boolean
   rowOffset?: number
+  pinnedColumns: PinnedColumnCount
 }
 
 export function DataTable<T extends RowData>({
@@ -169,17 +171,33 @@ export function DataTable<T extends RowData>({
   onFooterRowClick,
   filtersRight = false,
   rowOffset = 0,
+  pinnedColumns,
 }: DataTableProps<T>): React.ReactElement {
   const { getParam, getMultiParam, setParams } = useTableUrlSync(tableId)
   const [theadHeight, setTheadHeight] = useState(0)
+  const [pinnedWidths, setPinnedWidths] = useState<number[]>([])
   const measureThead = React.useCallback((el: HTMLTableSectionElement | null) => {
     if (!el) return undefined
-    const update = (): void => { setTheadHeight(el.offsetHeight) }
-    update()
+    const update = (): void => {
+      setTheadHeight(el.offsetHeight)
+      const widths = [...(el.rows.item(0)?.cells ?? [])].slice(0, pinnedColumns - 1).map((cell) => cell.offsetWidth)
+      setPinnedWidths((prev) => (prev.length === widths.length && prev.every((w, i) => w === widths[i]) ? prev : widths))
+    }
     const observer = new ResizeObserver(update)
-    observer.observe(el)
-    return () => { observer.disconnect() }
-  }, [])
+    const observeCells = (): void => {
+      observer.disconnect()
+      observer.observe(el)
+      for (const cell of el.rows.item(0)?.cells ?? []) observer.observe(cell)
+      update()
+    }
+    observeCells()
+    const cellChanges = new MutationObserver(observeCells)
+    cellChanges.observe(el, { childList: true, subtree: true })
+    return () => {
+      cellChanges.disconnect()
+      observer.disconnect()
+    }
+  }, [pinnedColumns])
 
   const [internalSorting, setInternalSorting] = useState<SortingState>(() => {
     if (serverSorting) return initialSorting
@@ -387,12 +405,17 @@ export function DataTable<T extends RowData>({
           No columns selected
         </div>
       ) : null}
-      <div className={table.getVisibleLeafColumns().length === 0 ? 'hidden' : 'relative overflow-x-auto rounded-md border'}>
-        <Table className="min-w-max">
+      <div className={table.getVisibleLeafColumns().length === 0 ? 'hidden' : 'relative overflow-hidden rounded-md border'}>
+        <Table
+          className="min-w-max"
+          // eslint-disable-next-line woodpecker/no-style-prop -- the pinned columns' offsets come from their measured widths
+          style={pinOffsetVars(pinnedWidths)}
+        >
           <TableHeader ref={measureThead}>
             {table.getHeaderGroups().map((hg) => (
               <TableRow key={hg.id}>
-                {hg.headers.map((h) => {
+                {hg.headers.map((h, headerIndex) => {
+                  const pin = pinnedCell(headerIndex, pinnedColumns, pinEndAt(hg.headers.map((header) => header.column), headerIndex))
                   const canSort = h.column.getCanSort()
                   const sorted = h.column.getIsSorted()
                   const colMeta = h.column.columnDef.meta
@@ -417,7 +440,7 @@ export function DataTable<T extends RowData>({
                     )
                   }
                   return (
-                    <TableHead key={h.id} className={cn('whitespace-nowrap', colMeta?.className)}>
+                    <TableHead key={h.id} {...pin} className={cn('whitespace-nowrap', pin.className, colMeta?.className)}>
                       {!h.isPlaceholder && canSort && (
                         <button
                           type="button"
@@ -464,11 +487,14 @@ export function DataTable<T extends RowData>({
                 ].filter(Boolean).join(' ') || undefined}
                 onClick={onRowClick ? () => { onRowClick(row.original); } : undefined}
               >
-                {row.getVisibleCells().map((cell) => (
-                  <TableCell key={cell.id} className={cn('whitespace-nowrap', (cell.column.columnDef.meta)?.className)}>
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                  </TableCell>
-                ))}
+                {row.getVisibleCells().map((cell, cellIndex, cells) => {
+                  const pin = pinnedCell(cellIndex, pinnedColumns, pinEndAt(cells.map((c) => c.column), cellIndex))
+                  return (
+                    <TableCell key={cell.id} {...pin} className={cn('whitespace-nowrap', pin.className, (cell.column.columnDef.meta)?.className)}>
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </TableCell>
+                  )
+                })}
               </TableRow>
             ))}
             {!loading && rendersContent(footerRow) && (

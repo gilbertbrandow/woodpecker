@@ -184,6 +184,8 @@ export function SourcesListPage(): React.ReactElement | null {
       />
 
       <DataTable
+
+        pinnedColumns={1}
         columns={columns}
         data={filteredSources}
         loading={loading}
