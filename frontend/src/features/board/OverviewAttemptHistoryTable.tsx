@@ -219,6 +219,7 @@ export function OverviewAttemptHistoryTable({
 
   return (
     <ServerDataTable
+      pinnedColumns={2}
       tableId={tableId}
       columns={columns}
       filters={filters}

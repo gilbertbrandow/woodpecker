@@ -188,7 +188,7 @@ const FILTERS: FiltersOf<typeof SOURCE> = [
   } },
 ]
 
-<ServerDataTable source={SOURCE} columns={columns} filters={FILTERS} pageSize={20} />
+<ServerDataTable source={SOURCE} columns={columns} filters={FILTERS} pageSize={20} pinnedColumns={2} />
 ```
 
 - Columns are built with `serverCol` / `serverActionCol`. A column is sortable when its `id` or `accessorKey` is a sort in the contract; `enableSorting` is a type error.
@@ -201,12 +201,22 @@ const FILTERS: FiltersOf<typeof SOURCE> = [
 | Prop | Purpose |
 | ---- | ------- |
 | `source` | The contract-carrying fetcher from `src/lib/api.ts` |
+| `pinnedColumns` | Required. How many leading columns stay in place when the table scrolls sideways (1–3) |
 | `tableId` | Namespaces URL params when multiple tables share a page — e.g. `"run"` → `?run_userId=…` |
 | `initialData` | Pre-seeds data to skip the first fetch; the component only re-fetches when filters/page change |
 | `refreshKey` | Increment to imperatively trigger a re-fetch (e.g. after a delete) |
 | `instanceKey` | Change when the data source identity changes without unmounting (e.g. a `scheduleId` prop changes) |
 | `onDataChange` | Side-effect callback `(items, total)` — sync a count badge or parent state without lifting all data up |
 | `initialCustomValues` | Pre-seed a filter value at mount when no URL param is present (e.g. current user pre-selected) |
+
+### Sideways scrolling and pinned columns
+
+The base `Table` always scrolls inside `SideScroll` (`src/components/ui/side-scroll.tsx`): edge fades where columns are hidden, and round arrows on the edge of the pinned columns, at the gap between rows nearest the middle of the screen.
+
+- `DataTable` and `ServerDataTable` require `pinnedColumns` (1–3). Leaderboards and most tables of named things pin 2; item and admin tables pin 1; picker tables pin one more for the select column.
+- Column meta `pinEnd: true` pins row actions to the right edge. The border appears only before the first end-pinned cell. Give the column `enableHiding: false` (or `serverActionCol`) and `className: 'w-0'`.
+- Column meta `iconOnly: true` shows only the column's icon in the header, with the header text as a tooltip. Use it for columns that only hold an avatar (creator, user).
+- Pinned cells are opaque, so they repeat the row's hover and selected tint through the `--row-tint` custom property (`src/index.css`). A raw `Table` that pins cells uses `pinnedCell` and `pinEndAt` from `components/ui/table.tsx` (see `PuzzleTable`); never write `sticky` on a cell by hand.
 
 ## Sentry
 

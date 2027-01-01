@@ -10,6 +10,12 @@
   --breakpoint-3xl: 1920px;
 }
 
+@property --row-tint {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: transparent;
+}
+
 @theme inline {
   --color-status-online: hsl(var(--status-online));
   --color-background: hsl(var(--background));

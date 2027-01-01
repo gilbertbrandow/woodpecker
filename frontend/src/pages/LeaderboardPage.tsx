@@ -389,6 +389,7 @@ export function LeaderboardPage(): React.ReactElement | null {
           </span>
         </div>
         <ServerDataTable
+          pinnedColumns={2}
           tableId="weekly"
           columns={weeklyColumns}
           filters={weeklyFilters}
@@ -407,6 +408,7 @@ export function LeaderboardPage(): React.ReactElement | null {
           </span>
         </div>
         <ServerDataTable
+          pinnedColumns={2}
           tableId="run"
           columns={runColumns}
           filters={runFilters}

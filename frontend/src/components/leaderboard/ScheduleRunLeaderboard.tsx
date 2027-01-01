@@ -211,6 +211,7 @@ export function ScheduleRunLeaderboard({ scheduleId, currentUserId }: Props): Re
 
   return (
     <ServerDataTable
+      pinnedColumns={2}
       tableId="leaderboard"
       columns={columns}
       filters={FILTERS}

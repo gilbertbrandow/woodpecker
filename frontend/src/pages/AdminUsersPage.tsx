@@ -120,6 +120,7 @@ export function AdminUsersPage(): React.ReactElement {
     <PageWrapper className="flex flex-col gap-6">
       <h1 className="text-base font-semibold">Users</h1>
       <ServerDataTable
+        pinnedColumns={1}
         source={SOURCE}
         columns={COLUMNS}
         pageSize={PAGE_SIZE}

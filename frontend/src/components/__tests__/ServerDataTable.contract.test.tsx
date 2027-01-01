@@ -1,7 +1,7 @@
 import { vi, beforeEach, describe, it, expect } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import { TooltipProvider } from '../ui/tooltip'
-import { ServerDataTable, serverCol, type FiltersOf, type ServerColumn } from '../ServerDataTable'
+import { ServerDataTable, serverActionCol, serverCol, type FiltersOf, type ServerColumn } from '../ServerDataTable'
 import type { TableFetchParams, TablePage, TableSource } from '../../lib/tableContract'
 
 const urlTokens = new Map<string, string[]>()
@@ -82,6 +82,7 @@ function renderTable(source: FixtureSource, initialFilterTokens?: { status?: str
   render(
     <TooltipProvider>
       <ServerDataTable
+        pinnedColumns={1}
         source={source}
         columns={columns}
         filters={filters}
@@ -100,6 +101,29 @@ async function firstFetch(fetch: ReturnType<typeof fixtureSource>['fetch']): Pro
 function filterTokens(params: TableFetchParams, key: string): string[] {
   return Object.hasOwn(params.filters, key) ? params.filters[key] : []
 }
+
+describe('ServerDataTable pinning', () => {
+  it('pins the columns it is given and an end-pinned action column', async () => {
+    const { source, fetch } = fixtureSource()
+    render(
+      <TooltipProvider>
+        <ServerDataTable
+          pinnedColumns={1}
+          source={source}
+          columns={[...columns, serverActionCol<Row>({ id: 'actions', header: 'Actions', meta: { pinEnd: true } })]}
+          pageSize={20}
+        />
+      </TooltipProvider>,
+    )
+    await firstFetch(fetch)
+    const [name, email, actions] = screen.getAllByRole('columnheader')
+    expect(name).toHaveClass('sticky', 'left-0')
+    expect(name).toHaveAttribute('data-side-scroll-pin', 'start')
+    expect(email).not.toHaveClass('sticky')
+    expect(actions).toHaveClass('sticky', 'right-0')
+    expect(actions).toHaveAttribute('data-side-scroll-pin', 'end')
+  })
+})
 
 describe('ServerDataTable driven by a TableContract', () => {
   beforeEach(() => {

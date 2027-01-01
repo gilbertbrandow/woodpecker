@@ -379,6 +379,7 @@ function SubsetRunPickerTable({ subsetId, selectedRunIds, currentRunId, onToggle
 
   return (
     <ServerDataTable
+      pinnedColumns={2}
       tableId={false}
       columns={columns}
       filters={filters}

@@ -3,6 +3,7 @@ import { useState, useEffect, useEffectEvent, useRef, useMemo, useCallback } fro
 import type { ColumnDef, SortingState, StockFeatures, RowData } from '@tanstack/react-table'
 import { Search } from 'lucide-react'
 import { DataTable } from './DataTable'
+import type { PinnedColumnCount } from './ui/table'
 import { FilterChipBar } from './FilterChipBar'
 import { Input } from './ui/input'
 import { useTableUrlSync } from '../hooks/useTableUrlSync'
@@ -202,6 +203,7 @@ export interface ServerDataTableProps<C extends TableContract, T extends RowData
   footerRow?: React.ReactNode
   onFooterRowClick?: () => void
   title?: string
+  pinnedColumns: PinnedColumnCount
 }
 
 // ---------------------------------------------------------------------------
@@ -229,6 +231,7 @@ export function ServerDataTable<C extends TableContract, T extends RowData>({
   onFooterRowClick,
   persistFilters,
   title,
+  pinnedColumns,
 }: ServerDataTableProps<C, T>): React.ReactElement {
   const { getParam, getMultiParam, setParams } = useTableUrlSync(tableId)
   const contract: TableContract = source.contract
@@ -564,6 +567,7 @@ export function ServerDataTable<C extends TableContract, T extends RowData>({
       onFooterRowClick={onFooterRowClick}
       filtersRight={!!title}
       rowOffset={rowOffset}
+      pinnedColumns={pinnedColumns}
     />
   )
 }

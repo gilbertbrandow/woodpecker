@@ -15,6 +15,7 @@ import {
 import { ChevronUp, ChevronDown, ChevronsUpDown, Trash2, Loader2, ExternalLink } from 'lucide-react'
 import { api, type TrainingItemRow, type SortColumn, type SortOrder } from '../../lib/api'
 import { toast } from '../../lib/toast'
+import { cn } from '../../lib/utils'
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '../ui/tooltip'
 import { Button } from '../ui/button'
 import { Badge } from '../ui/badge'
@@ -27,10 +28,14 @@ import {
   TableRow,
   TableHead,
   TableCell,
+  pinEndAt,
+  pinnedCell,
 } from '../ui/table'
 import { ignoreHandledError } from '../../lib/noop'
 
 const UNDO_TOAST_DURATION_MS = 8000
+
+const PINNED_COLUMNS = 1
 
 const _features = {
   ...stockFeatures,
@@ -38,7 +43,7 @@ const _features = {
   paginatedRowModel: createPaginatedRowModel(),
 } as unknown as StockFeatures
 
-interface ColMeta { className?: string }
+interface ColMeta { className?: string; pinEnd?: boolean }
 
 const OPENING_MAX_CHARS = 18
 
@@ -249,7 +254,7 @@ export function PuzzleTable({ subsetId, locked, onTotalChange }: PuzzleTableProp
     id: 'action',
     header: '',
     enableSorting: false,
-    meta: { className: 'sticky right-0 bg-background' } satisfies ColMeta,
+    meta: { pinEnd: true } satisfies ColMeta,
     cell: ({ row }) => (
       <button
         type="button"
@@ -301,7 +306,7 @@ export function PuzzleTable({ subsetId, locked, onTotalChange }: PuzzleTableProp
       id: 'link',
       header: '',
       enableSorting: false,
-      meta: { className: locked ? 'sticky right-0 bg-background' : 'sticky right-14 bg-background' } satisfies ColMeta,
+      meta: { pinEnd: true, className: locked ? undefined : 'right-14' } satisfies ColMeta,
       cell: ({ row }) => {
         const url = row.original.analysisUrl
         if (!url) return null
@@ -373,16 +378,19 @@ export function PuzzleTable({ subsetId, locked, onTotalChange }: PuzzleTableProp
         </div>
       )}
 
-      <div className={`overflow-x-auto rounded-md border transition-opacity duration-150 ${fetching ? 'opacity-50' : ''}`}>
+      <div className={`overflow-hidden rounded-md border transition-opacity duration-150 ${fetching ? 'opacity-50' : ''}`}>
         <Table className="min-w-max">
           <TableHeader>
             {table.getHeaderGroups().map((hg) => (
               <TableRow key={hg.id}>
-                {hg.headers.map((h) => (
-                  <TableHead key={h.id} className={`whitespace-nowrap ${(h.column.columnDef.meta)?.className ?? ''}`}>
-                    {h.isPlaceholder ? null : flexRender(h.column.columnDef.header, h.getContext())}
-                  </TableHead>
-                ))}
+                {hg.headers.map((h, headerIndex) => {
+                  const pin = pinnedCell(headerIndex, PINNED_COLUMNS, pinEndAt(hg.headers.map((header) => header.column), headerIndex))
+                  return (
+                    <TableHead key={h.id} {...pin} className={cn('whitespace-nowrap', pin.className, (h.column.columnDef.meta)?.className)}>
+                      {h.isPlaceholder ? null : flexRender(h.column.columnDef.header, h.getContext())}
+                    </TableHead>
+                  )
+                })}
               </TableRow>
             ))}
           </TableHeader>
@@ -404,11 +412,14 @@ export function PuzzleTable({ subsetId, locked, onTotalChange }: PuzzleTableProp
             {!initialLoading &&
               table.getRowModel().rows.map((row) => (
                 <TableRow key={row.id} data-state={row.getIsSelected() ? 'selected' : undefined}>
-                  {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id} className={`whitespace-nowrap ${(cell.column.columnDef.meta)?.className ?? ''}`}>
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                    </TableCell>
-                  ))}
+                  {row.getVisibleCells().map((cell, cellIndex, cells) => {
+                    const pin = pinnedCell(cellIndex, PINNED_COLUMNS, pinEndAt(cells.map((c) => c.column), cellIndex))
+                    return (
+                      <TableCell key={cell.id} {...pin} className={cn('whitespace-nowrap', pin.className, (cell.column.columnDef.meta)?.className)}>
+                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      </TableCell>
+                    )
+                  })}
                 </TableRow>
               ))}
           </TableBody>
