@@ -1212,7 +1212,20 @@ def _positional_stats(training_item_ids: list[int]) -> dict[str, object]:
 
 def _decoy_stats(training_item_ids: list[int]) -> dict[str, object]:
     if not training_item_ids:
-        return {"count": 0, "openings": []}
+        return {"count": 0, "openings": [], "avgAcceptedMoves": None, "avgMoveNumber": None, "avgPlayerRating": None}
+
+    averages = db.session.execute(
+        sa.text("""
+            SELECT
+                AVG(jsonb_array_length(dp.accepted_moves)) AS accepted_moves,
+                AVG(dp.move_number) AS move_number,
+                AVG((g.white_elo + g.black_elo) / 2.0) AS player_rating
+            FROM decoy_puzzles dp
+            LEFT JOIN source_games g ON g.id = dp.game_id
+            WHERE dp.training_item_id = ANY(:ids)
+        """),
+        {"ids": training_item_ids},
+    ).one()
 
     opening_rows = db.session.execute(
         sa.text("""
@@ -1234,7 +1247,17 @@ def _decoy_stats(training_item_ids: list[int]) -> dict[str, object]:
     return {
         "count": len(training_item_ids),
         "openings": openings,
+        "avgAcceptedMoves": _rounded(averages.accepted_moves, 1),
+        "avgMoveNumber": _rounded(averages.move_number, 0),
+        "avgPlayerRating": _rounded(averages.player_rating, 0),
     }
+
+
+def _rounded(value: object, digits: int) -> float | None:
+    if value is None:
+        return None
+    rounded = round(float(str(value)), digits)
+    return int(rounded) if digits == 0 else rounded
 
 
 def get_stats(subset_id: int, user_id: int) -> dict[str, object]:

@@ -305,6 +305,9 @@ export interface ScrapedPositionalStats {
 export interface DecoyStats {
   count: number
   openings: { name: string; displayName: string; count: number }[]
+  avgAcceptedMoves: number | null
+  avgMoveNumber: number | null
+  avgPlayerRating: number | null
 }
 
 export interface SubsetStats {

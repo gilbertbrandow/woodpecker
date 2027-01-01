@@ -1779,6 +1779,30 @@ class TestGetStatsDecoy:
         assert "DECOY" in body["sources"]
         assert body["sources"]["DECOY"]["count"] == 1
 
+    def test_decoy_stats_average_moves_position_and_players(self, client: FlaskClient, db_session) -> None:
+        config = {"sources": [{"source": "DECOY", "percentage": 100, "config": {}}]}
+        user = _make_user(db_session, "gsd_decoy_avg")
+        _login(client, user.id)
+        subset = _make_subset(db_session, user, config=config)
+        from app.models.decoy_puzzle import DecoyPuzzle
+        rated_item = _make_decoy(db_session)
+        unrated_item = _make_decoy(db_session, accepted_moves=[{"uci": "e2e4", "cp": 30, "drop_cp": 20}])
+        rated = db_session.query(DecoyPuzzle).filter_by(training_item_id=rated_item.id).one()
+        unrated = db_session.query(DecoyPuzzle).filter_by(training_item_id=unrated_item.id).one()
+        rated.game.white_elo = 2600
+        rated.game.black_elo = 2400
+        rated.move_number = 12
+        unrated.move_number = 20
+        db_session.flush()
+        _add_item_to_subset(db_session, subset, rated_item)
+        _add_item_to_subset(db_session, subset, unrated_item)
+
+        decoy = client.get(f"/subsets/{subset.id}/stats").get_json()["sources"]["DECOY"]
+
+        assert decoy["avgAcceptedMoves"] == 2.0
+        assert decoy["avgMoveNumber"] == 16
+        assert decoy["avgPlayerRating"] == 2500
+
 
 # ── Route: PATCH /subsets/{id}/config — excludeSources validation ─────────────────
 
