@@ -40,7 +40,7 @@ export function TrainingNewPage(): React.ReactElement | null {
   return (
     <PageWrapper>
       <div className="mb-6">
-        <h1 className="text-xl font-semibold">New Training</h1>
+        <h1 className="text-xl font-semibold">New training</h1>
         <p className="mt-1 text-sm text-muted-foreground">Select a schedule to start training.</p>
       </div>
 

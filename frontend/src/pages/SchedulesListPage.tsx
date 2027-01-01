@@ -26,7 +26,7 @@ export function SchedulesListPage(): React.ReactElement | null {
       </div>
 
       <WhatIsThisDrawer
-        triggerLabel="What is a Schedule?"
+        triggerLabel="What is a schedule?"
         title={<><CalendarDays className="h-4 w-4" />Schedule</>}
         description="A training plan created by any user around a locked Subset. The user configures how many Runs to perform and, for each, the time limit and the suggested break before the next. Additional settings control the puzzle order across Runs and whether failed puzzles are retried within the same Run."
       />

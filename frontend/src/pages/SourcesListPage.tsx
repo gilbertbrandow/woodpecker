@@ -178,7 +178,7 @@ export function SourcesListPage(): React.ReactElement | null {
       </h1>
 
       <WhatIsThisDrawer
-        triggerLabel="What is a Source?"
+        triggerLabel="What is a source?"
         title={<><Database className="h-4 w-4" />Source</>}
         description="A named external puzzle database and the origin of all puzzles that can be included in a Subset. Each source defines its own solving conditions — what constitutes a correct solution is source-specific, not universal."
       />
