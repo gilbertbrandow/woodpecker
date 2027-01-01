@@ -89,6 +89,11 @@ def _seed_world(session, puzzle_count: int = 100):
     session.flush()
 
     session.add(SubsetTrainingItem(subset_id=subset.id, training_item_id=training_item.id, position=0))
+    for position in range(1, puzzle_count):
+        filler = TrainingItem(source_type=TrainingItemSource.LICHESS_TACTIC, source_import_run_id=source_run.id)
+        session.add(filler)
+        session.flush()
+        session.add(SubsetTrainingItem(subset_id=subset.id, training_item_id=filler.id, position=position))
     session.flush()
 
     # Two-run schedule: run0 (8h + 48h break), run1 (16h, no break).
@@ -209,3 +214,41 @@ class TestGetTrainingProgressEarlyStart:
         now_ms = result["nowMs"]
         now_point = next(p for p in result["points"] if p["timeMs"] == now_ms)
         assert now_point["updatedExpected"] == pytest.approx(101.0)
+
+
+class TestTrainingSizeFollowsHeldPuzzles:
+    def test_progress_total_counts_the_puzzles_the_subset_holds(self, db_session) -> None:
+        from app.models.subset import Subset
+
+        world = _seed_world(db_session, puzzle_count=4)
+        subset = db_session.query(Subset).filter_by(name="Progress test subset").order_by(Subset.id.desc()).first()
+        subset.locked_puzzle_count = 10
+        db_session.flush()
+
+        result = _call_at(world["training_id"], world["user_id"], now=_dt(1))
+
+        assert result["totalExpectedPuzzles"] == 2 * 4
+
+
+class TestTrainingPuzzleCount:
+    def test_locked_subset_counts_held_puzzles_not_the_locked_count(self, db_session) -> None:
+        from app.models.subset import Subset
+        from app.services.subset_size import training_puzzle_count
+
+        _seed_world(db_session, puzzle_count=3)
+        subset = db_session.query(Subset).filter_by(name="Progress test subset").order_by(Subset.id.desc()).first()
+        subset.locked_puzzle_count = 5
+        db_session.flush()
+
+        assert training_puzzle_count(subset) == 3
+
+    def test_draft_subset_counts_its_target(self, db_session) -> None:
+        from app.models.subset import Subset
+        from app.services.subset_size import training_puzzle_count
+
+        world = _seed_world(db_session, puzzle_count=1)
+        draft = Subset(user_id=world["user_id"], name="Draft", puzzle_count=40)
+        db_session.add(draft)
+        db_session.flush()
+
+        assert training_puzzle_count(draft) == 40

@@ -24,8 +24,10 @@ from app.services.attempt_state import (
     qualifying_attempt_id,
 )
 from app.services.chess_board import build_pgn, compute_attempt_board
+from app.services.run_goals import get_run_goal, seconds_to_tenths
 from app.services.schedule_config import ScheduleConfig
 from app.services.solve_contract import SolveContract
+from app.services.subset_size import training_puzzle_count
 from app.services.training_item_content import (
     get_content,
     get_content_batch,
@@ -223,12 +225,9 @@ def _run_puzzle_attempt_view_dict(run_puzzle: RunTrainingItem, tz: str = "UTC") 
         sorted_attempts, in_progress_attempt.try_number, total_queue
     )
 
-    target_min_solve_tenths: int | None = (
-        run.target_min_solve_seconds * 10 if run.target_min_solve_seconds is not None else None
-    )
-    target_max_solve_tenths: int | None = (
-        run.target_max_solve_seconds * 10 if run.target_max_solve_seconds is not None else None
-    )
+    goal = get_run_goal(run.training_id, run.run_index)
+    target_min_solve_tenths = seconds_to_tenths(goal.target_min_solve_seconds if goal is not None else None)
+    target_max_solve_tenths = seconds_to_tenths(goal.target_max_solve_seconds if goal is not None else None)
 
     run_pace, progress = _run_pace_and_progress(run, config, tz)
 
@@ -812,6 +811,7 @@ def run_dict(run: Run, tz: str = "UTC") -> dict[str, object]:
             if completed and completed[-1].time_spent_ms is not None:
                 solve_times.append(completed[-1].time_spent_ms)
 
+    goal = get_run_goal(run.training_id, run.run_index)
     total = sum(counts.values())
     return {
         "id": run.id,
@@ -829,9 +829,9 @@ def run_dict(run: Run, tz: str = "UTC") -> dict[str, object]:
         "avgSolveTimeMs": round(sum(solve_times) / len(solve_times)) if solve_times else None,
         "fastestSolveTimeMs": min(solve_times) if solve_times else None,
         "currentRunTrainingItemId": _current_run_puzzle_id(run.id, total_queue),
-        "targetAccuracy": run.target_accuracy,
-        "targetMinSolveSeconds": run.target_min_solve_seconds,
-        "targetMaxSolveSeconds": run.target_max_solve_seconds,
+        "targetAccuracy": goal.target_accuracy if goal is not None else None,
+        "targetMinSolveSeconds": goal.target_min_solve_seconds if goal is not None else None,
+        "targetMaxSolveSeconds": goal.target_max_solve_seconds if goal is not None else None,
         "paceChart": _pace_chart_data(
             run,
             len(run_puzzles),
@@ -892,9 +892,13 @@ def start_run(training_id: int, user_id: int, expected_run_index: int | None = N
         ).all()
     )
 
+    goal = get_run_goal(training_id, run_index)
     run = Run(
         training_id=training_id,
         run_index=run_index,
+        target_accuracy=goal.target_accuracy if goal is not None else None,
+        target_min_solve_seconds=goal.target_min_solve_seconds if goal is not None else None,
+        target_max_solve_seconds=goal.target_max_solve_seconds if goal is not None else None,
     )
     db.session.add(run)
     db.session.flush()
@@ -1327,11 +1331,7 @@ def _compute_attempt_impact(
                 subset = db.session.get(Subset, schedule.subset_id)
                 if subset is not None:
                     run_count = len(ScheduleConfig.from_dict(schedule.config).runs)
-                    puzzle_count = (
-                        subset.locked_puzzle_count
-                        if subset.locked_puzzle_count is not None
-                        else subset.puzzle_count
-                    ) or 0
+                    puzzle_count = training_puzzle_count(subset)
                     total_training_puzzles = run_count * puzzle_count
                     if total_training_puzzles > 0:
                         training_progress_delta_pct = round(1.0 / total_training_puzzles * 100, 2)
@@ -1422,11 +1422,7 @@ def _compute_progress_card(
         return {"runProgress": run_progress_row, "trainingProgress": None}
 
     run_count = len(ScheduleConfig.from_dict(schedule.config).runs)
-    puzzle_count = (
-        subset.locked_puzzle_count
-        if subset.locked_puzzle_count is not None
-        else subset.puzzle_count
-    ) or 0
+    puzzle_count = training_puzzle_count(subset)
     training_total = run_count * puzzle_count
 
     if training_total == 0:
@@ -1622,12 +1618,9 @@ def _build_run_puzzle_overview(
     tries_in_window = sum(1 for a in sorted_attempts if a.try_number <= total_queue)
     tries_remaining = max(0, total_queue - tries_in_window) if not position_resolved else 0
 
-    target_min_solve_tenths: int | None = (
-        run.target_min_solve_seconds * 10 if run.target_min_solve_seconds is not None else None
-    )
-    target_max_solve_tenths: int | None = (
-        run.target_max_solve_seconds * 10 if run.target_max_solve_seconds is not None else None
-    )
+    goal = get_run_goal(run.training_id, run.run_index)
+    target_min_solve_tenths = seconds_to_tenths(goal.target_min_solve_seconds if goal is not None else None)
+    target_max_solve_tenths = seconds_to_tenths(goal.target_max_solve_seconds if goal is not None else None)
 
     terminal_timestamps = _compute_terminal_timestamps_from_stats(all_run_item_stats, total_queue)
 
@@ -1664,7 +1657,9 @@ def _build_run_puzzle_overview(
         "runPace": {
             "chartData": _pace_chart_data(run, total_run_puzzles, terminal_timestamps, config, tz),
         },
-        "accuracyChart": _compute_accuracy_chart_data(all_run_item_stats, total_queue, run.target_accuracy),
+        "accuracyChart": _compute_accuracy_chart_data(
+            all_run_item_stats, total_queue, goal.target_accuracy if goal is not None else None
+        ),
         "stats": {
             "runIndex": run.run_index,
             "accuracy": stats["accuracy"],

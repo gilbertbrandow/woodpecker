@@ -50,6 +50,23 @@ class Run(Base):
     )
 
 
+class RunGoal(Base):
+    __tablename__ = "run_goals"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    training_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("trainings.id"), nullable=False
+    )
+    run_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    target_accuracy: Mapped[float | None] = mapped_column(Float, nullable=True)
+    target_min_solve_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    target_max_solve_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+    __table_args__ = (
+        UniqueConstraint("training_id", "run_index", name="uq_run_goals_training_run_index"),
+    )
+
+
 class RunTrainingItem(Base):
     __tablename__ = "run_training_items"
 

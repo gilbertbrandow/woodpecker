@@ -7,7 +7,7 @@ from app.models.lichess_tactic import (
 )
 from app.models.lichess_tactic_theme import LichessTacticTheme
 from app.models.opening import Opening
-from app.models.run import Run, RunTrainingItem, TrainingAttempt
+from app.models.run import Run, RunGoal, RunTrainingItem, TrainingAttempt
 from app.models.schedule import Schedule
 from app.models.scraped_positional_difficulty import ScrapedPositionalDifficulty
 from app.models.scraped_positional_puzzle import (
@@ -38,6 +38,7 @@ __all__ = [
     "LichessTacticsSourceRunMetadata",
     "Opening",
     "Run",
+    "RunGoal",
     "RunTrainingItem",
     "Schedule",
     "ScrapedPositionalDifficulty",

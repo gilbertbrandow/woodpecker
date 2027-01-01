@@ -5,13 +5,15 @@ from sqlalchemy.orm import aliased
 
 from app.exceptions import ConflictError, ForbiddenError, NotFoundError, ValidationError
 from app.extensions import db
-from app.models.run import Run, RunTrainingItem, TrainingAttempt
+from app.models.run import Run, RunGoal, RunTrainingItem, TrainingAttempt
 from app.models.schedule import Schedule
 from app.models.subset import Subset
 from app.models.training import Training
 from app.models.user import User
 from app.services.active_run import ensure_no_active_run_elsewhere
+from app.services.run_goals import get_run_goal, list_run_goals
 from app.services.schedule_config import RunDefinition, ScheduleConfig
+from app.services.subset_size import training_puzzle_count
 from app.services.training_state import compute_training_state
 from app.services.user_ref import user_ref, user_ref_from_row
 from app.table_contract import (
@@ -63,11 +65,7 @@ def training_full_dict(training: Training) -> dict[str, object]:
     puzzle_order = schedule_cfg.puzzle_order
     total_hours = schedule_cfg.total_hours
 
-    puzzle_count = (
-        subset.locked_puzzle_count
-        if subset.locked_puzzle_count is not None
-        else subset.puzzle_count
-    ) or 0
+    puzzle_count = training_puzzle_count(subset)
 
     runs = db.session.scalars(
         sa.select(Run)
@@ -76,13 +74,13 @@ def training_full_dict(training: Training) -> dict[str, object]:
     ).all()
     run_targets: list[dict[str, object]] = [
         {
-            "runIndex": r.run_index,
-            "targetAccuracy": r.target_accuracy,
-            "targetMinSolveSeconds": r.target_min_solve_seconds,
-            "targetMaxSolveSeconds": r.target_max_solve_seconds,
+            "runIndex": g.run_index,
+            "targetAccuracy": g.target_accuracy,
+            "targetMinSolveSeconds": g.target_min_solve_seconds,
+            "targetMaxSolveSeconds": g.target_max_solve_seconds,
         }
-        for r in runs
-        if r.target_accuracy is not None or r.target_max_solve_seconds is not None
+        for g in list_run_goals(training.id)
+        if g.target_accuracy is not None or g.target_max_solve_seconds is not None
     ]
 
     if training.aborted_at is not None:
@@ -293,8 +291,8 @@ def set_run_target(
     target_accuracy: float | None,
     target_min_solve_seconds: int | None,
     target_max_solve_seconds: int | None,
-) -> Run:
-    _get_owned_training(training_id, user_id)
+) -> RunGoal:
+    training = _get_owned_training(training_id, user_id)
 
     if target_accuracy is not None and not (0.0 <= target_accuracy <= 100.0):
         raise ValidationError("Invalid target accuracy", "The target accuracy must be between 0 and 100.")
@@ -308,19 +306,41 @@ def set_run_target(
         if target_min_solve_seconds >= target_max_solve_seconds:
             raise ValidationError("Invalid solve time", "The target minimum solve time must be less than the maximum.")
 
-    run = db.session.scalar(
-        sa.select(Run).where(
-            Run.training_id == training_id,
-            Run.run_index == run_index,
-        )
+    if training.completed_at is not None or training.aborted_at is not None:
+        raise ConflictError("Training already ended", "Goals can no longer change once a training has ended.")
+
+    schedule = db.session.get(Schedule, training.schedule_id)
+    if schedule is None or not isinstance(schedule.config, dict):
+        raise NotFoundError("Schedule not configured", "This schedule does not have a configuration set.")
+    if not 0 <= run_index < len(ScheduleConfig.from_dict(schedule.config).runs):
+        raise NotFoundError("Run not found", "This training has no run with that number.")
+
+    slot_runs = list(
+        db.session.scalars(
+            sa.select(Run)
+            .where(Run.training_id == training_id, Run.run_index == run_index)
+            .order_by(Run.id.desc())
+        ).all()
     )
-    if run is None:
-        raise NotFoundError("Run not found", "The requested run does not exist.")
-    run.target_accuracy = target_accuracy
-    run.target_min_solve_seconds = target_min_solve_seconds
-    run.target_max_solve_seconds = target_max_solve_seconds
+    if any(r.completed_at is not None for r in slot_runs):
+        raise ConflictError("Run already ended", "Goals can no longer change once a run has ended.")
+
+    goal = get_run_goal(training_id, run_index)
+    if goal is None:
+        goal = RunGoal(training_id=training_id, run_index=run_index)
+        db.session.add(goal)
+    goal.target_accuracy = target_accuracy
+    goal.target_min_solve_seconds = target_min_solve_seconds
+    goal.target_max_solve_seconds = target_max_solve_seconds
+
+    if slot_runs:
+        newest = slot_runs[0]
+        newest.target_accuracy = target_accuracy
+        newest.target_min_solve_seconds = target_min_solve_seconds
+        newest.target_max_solve_seconds = target_max_solve_seconds
+
     db.session.commit()
-    return run
+    return goal
 
 
 def abort_training(training_id: int, user_id: int) -> Training:
@@ -736,11 +756,7 @@ def _load_training_context(
     if subset is None:
         raise NotFoundError("Subset not found", "The requested subset does not exist.")
     schedule_cfg = ScheduleConfig.from_dict(schedule.config)
-    puzzle_count = int(
-        subset.locked_puzzle_count
-        if subset.locked_puzzle_count is not None
-        else (subset.puzzle_count or 0)
-    )
+    puzzle_count = training_puzzle_count(subset)
     return training, schedule_cfg, puzzle_count
 
 

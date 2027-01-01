@@ -656,6 +656,54 @@ export const tableContracts = {
     },
     "params": {}
   },
+  "subsetTrainingItems": {
+    "name": "subsetTrainingItems",
+    "path": "/subsets/:subset_id/training-items",
+    "pathParams": [
+      "subset_id"
+    ],
+    "search": false,
+    "filters": {
+      "sourceType": {
+        "kind": "multi",
+        "ops": [
+          "is",
+          "is_not"
+        ],
+        "valueType": "str",
+        "values": [
+          "LICHESS_TACTIC",
+          "SCRAPED_POSITIONAL",
+          "DECOY"
+        ]
+      },
+      "rating": {
+        "kind": "range",
+        "ops": [
+          "is",
+          "is_not",
+          "gt",
+          "gte",
+          "lt",
+          "lte",
+          "between",
+          "not_between"
+        ],
+        "valueType": "str"
+      }
+    },
+    "sorts": [
+      "position",
+      "rating",
+      "popularity",
+      "nbPlays"
+    ],
+    "defaultSort": {
+      "key": "position",
+      "dir": "asc"
+    },
+    "params": {}
+  },
   "subsets": {
     "name": "subsets",
     "path": "/subsets",

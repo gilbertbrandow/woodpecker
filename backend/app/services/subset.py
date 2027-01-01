@@ -12,7 +12,11 @@ from app.models.schedule import Schedule
 from app.models.subset import Subset, SubsetTrainingItem
 from app.models.training_item import TRAINING_ITEM_SOURCE_VALUES, TrainingItem
 from app.models.user import User
-from app.services.training_item_content import _ply_from_fen, lichess_analysis_url
+from app.services.training_item_content import (
+    _ply_from_fen,
+    get_content_batch,
+    lichess_analysis_url,
+)
 from app.services.user_ref import user_ref, user_ref_from_row
 from app.table_contract import (
     SqlQuery,
@@ -746,6 +750,67 @@ def lock_subset(subset_id: int, user_id: int) -> Subset:
     return subset
 
 
+SUBSET_TRAINING_ITEMS_TABLE: TableContract[SqlQuery] = TableContract(
+    name="subsetTrainingItems",
+    path="/subsets/<int:subset_id>/training-items",
+    filters={
+        "sourceType": multi(list(TRAINING_ITEM_SOURCE_VALUES), apply=sql_column("source_type")),
+        "rating": range_filter(apply=sql_column("rating", as_int=True)),
+    },
+    sorts={
+        "position": sql_sort("position"),
+        "rating": sql_sort("rating"),
+        "popularity": sql_sort("popularity"),
+        "nbPlays": sql_sort("nb_plays"),
+    },
+    default_sort=("position", "asc"),
+)
+
+
+def list_subset_training_items(subset_id: int, user_id: int, tq: TableQuery[SqlQuery]) -> dict[str, object]:
+    _get_viewable_subset(subset_id, user_id)
+    base_sql = """
+        WITH base AS (
+            SELECT
+                sti.training_item_id,
+                sti.position,
+                ti.source_type::text AS source_type,
+                COALESCE(lt.rating, spd.min_rating) AS rating,
+                lt.popularity,
+                lt.nb_plays
+            FROM subset_training_items sti
+            JOIN training_items ti ON ti.id = sti.training_item_id
+            LEFT JOIN lichess_tactics lt ON lt.training_item_id = sti.training_item_id
+            LEFT JOIN scraped_positional_puzzles spp ON spp.training_item_id = sti.training_item_id
+            LEFT JOIN scraped_positional_difficulties spd ON spd.id = spp.difficulty_id
+            WHERE sti.subset_id = :subset_id
+        )
+    """
+    query = tq.apply(SqlQuery(params={"subset_id": subset_id}))
+    rows = db.session.execute(
+        sa.text(
+            f"{base_sql} SELECT *, COUNT(*) OVER() AS total_count FROM base {query.where} "
+            f"ORDER BY {query.order_by}, training_item_id LIMIT :page_limit OFFSET :page_offset"
+        ),
+        {**query.params, **tq.paginator.params},
+    ).all()
+    total = int(rows[0].total_count) if rows else 0
+    payloads = get_content_batch([row.training_item_id for row in rows])
+    items: list[dict[str, object]] = [
+        {
+            "trainingItemId": row.training_item_id,
+            "position": row.position,
+            "source": payloads[row.training_item_id].metadata.to_api_dict(),
+            "ratingDisplay": payloads[row.training_item_id].rating_display,
+            "popularity": row.popularity,
+            "nbPlays": row.nb_plays,
+            "analysisUrl": payloads[row.training_item_id].analysis_url,
+        }
+        for row in rows
+    ]
+    return {"items": items, "total": total}
+
+
 def list_active_puzzles(
     subset_id: int,
     user_id: int,
@@ -1147,7 +1212,20 @@ def _positional_stats(training_item_ids: list[int]) -> dict[str, object]:
 
 def _decoy_stats(training_item_ids: list[int]) -> dict[str, object]:
     if not training_item_ids:
-        return {"count": 0, "openings": []}
+        return {"count": 0, "openings": [], "avgAcceptedMoves": None, "avgMoveNumber": None, "avgPlayerRating": None}
+
+    averages = db.session.execute(
+        sa.text("""
+            SELECT
+                AVG(jsonb_array_length(dp.accepted_moves)) AS accepted_moves,
+                AVG(dp.move_number) AS move_number,
+                AVG((g.white_elo + g.black_elo) / 2.0) AS player_rating
+            FROM decoy_puzzles dp
+            LEFT JOIN source_games g ON g.id = dp.game_id
+            WHERE dp.training_item_id = ANY(:ids)
+        """),
+        {"ids": training_item_ids},
+    ).one()
 
     opening_rows = db.session.execute(
         sa.text("""
@@ -1169,7 +1247,17 @@ def _decoy_stats(training_item_ids: list[int]) -> dict[str, object]:
     return {
         "count": len(training_item_ids),
         "openings": openings,
+        "avgAcceptedMoves": _rounded(averages.accepted_moves, 1),
+        "avgMoveNumber": _rounded(averages.move_number, 0),
+        "avgPlayerRating": _rounded(averages.player_rating, 0),
     }
+
+
+def _rounded(value: object, digits: int) -> float | None:
+    if value is None:
+        return None
+    rounded = round(float(str(value)), digits)
+    return int(rounded) if digits == 0 else rounded
 
 
 def get_stats(subset_id: int, user_id: int) -> dict[str, object]:
