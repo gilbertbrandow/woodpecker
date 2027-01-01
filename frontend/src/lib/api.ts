@@ -765,6 +765,16 @@ export interface RunTrainingItemListItem {
   ratingDisplay: string | null
 }
 
+export interface SubsetTrainingItemListItem {
+  trainingItemId: number
+  position: number
+  source: SourceMetadata
+  ratingDisplay: string | null
+  popularity: number | null
+  nbPlays: number | null
+  analysisUrl: string
+}
+
 export interface RunTrainingItemList {
   maxTriesPerItem: number
   items: RunTrainingItemListItem[]
@@ -1211,6 +1221,8 @@ export const api = {
     restoreTrainingItem: (id: number, trainingItemId: number): Promise<void> =>
       request(`/subsets/${id}/puzzles/${trainingItemId}`, { method: 'PUT' }),
     getStats: (id: number): Promise<SubsetStats> => request(`/subsets/${id}/stats`),
+    listTrainingItems: (subsetId: number) =>
+      tableSource<SubsetTrainingItemListItem>()(tableContracts.subsetTrainingItems, { path: { subset_id: subsetId } }),
   },
   schedules: {
     list: (options?: { locked?: boolean; subsetId?: number }) =>

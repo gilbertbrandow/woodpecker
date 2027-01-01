@@ -2111,3 +2111,50 @@ class TestGetSubsetsByIdsAccess:
         result = get_subsets_by_ids(me.id, [mine_draft.id, others_locked.id, others_draft.id])
 
         assert {s["id"] for s in result} == {mine_draft.id, others_locked.id}
+
+
+class TestListSubsetTrainingItems:
+    def _subset_with_mix(self, client: FlaskClient, db_session, username: str):  # type: ignore[misc]
+        user = _make_user(db_session, username)
+        _login(client, user.id)
+        subset = _make_subset(db_session, user)
+        tactics = [_make_tactic(db_session, f"{username}_{n}", rating=1400 + n * 100) for n in range(3)]
+        decoy = _make_decoy(db_session)
+        from app.models.decoy_puzzle import DecoyPuzzle
+        puzzle = db_session.query(DecoyPuzzle).filter_by(training_item_id=decoy.id).one()
+        puzzle.move_number = 2
+        puzzle.game.moves = "e2e4 e7e5"
+        db_session.flush()
+        for position, item in enumerate([*tactics, decoy]):
+            _add_item_to_subset(db_session, subset, item, position=position)
+        return subset, tactics, decoy
+
+    def test_pages_in_position_order_with_total(self, client: FlaskClient, db_session) -> None:
+        subset, tactics, decoy = self._subset_with_mix(client, db_session, "lsti_page")
+
+        first = client.get(f"/subsets/{subset.id}/training-items?pageSize=3").get_json()
+        second = client.get(f"/subsets/{subset.id}/training-items?pageSize=3&page=2").get_json()
+
+        assert first["total"] == 4
+        assert [i["trainingItemId"] for i in first["items"]] == [t.id for t in tactics]
+        assert [i["trainingItemId"] for i in second["items"]] == [decoy.id]
+        assert second["items"][0]["position"] == 3
+
+    def test_filters_by_source_type_and_sorts_by_rating(self, client: FlaskClient, db_session) -> None:
+        subset, tactics, _ = self._subset_with_mix(client, db_session, "lsti_filter")
+
+        body = client.get(
+            f"/subsets/{subset.id}/training-items?sourceType=is&sourceType=LICHESS_TACTIC&sort=rating:desc"
+        ).get_json()
+
+        assert body["total"] == 3
+        assert [i["trainingItemId"] for i in body["items"]] == [t.id for t in reversed(tactics)]
+        assert body["items"][0]["source"]["sourceType"] == "LICHESS_TACTIC"
+
+    def test_other_users_draft_is_not_viewable(self, client: FlaskClient, db_session) -> None:
+        owner = _make_user(db_session, "lsti_owner")
+        other = _make_user(db_session, "lsti_other")
+        subset = _make_subset(db_session, owner)
+        _login(client, other.id)
+
+        assert client.get(f"/subsets/{subset.id}/training-items").status_code in (403, 404)

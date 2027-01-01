@@ -12,7 +12,11 @@ from app.models.schedule import Schedule
 from app.models.subset import Subset, SubsetTrainingItem
 from app.models.training_item import TRAINING_ITEM_SOURCE_VALUES, TrainingItem
 from app.models.user import User
-from app.services.training_item_content import _ply_from_fen, lichess_analysis_url
+from app.services.training_item_content import (
+    _ply_from_fen,
+    get_content_batch,
+    lichess_analysis_url,
+)
 from app.services.user_ref import user_ref, user_ref_from_row
 from app.table_contract import (
     SqlQuery,
@@ -744,6 +748,67 @@ def lock_subset(subset_id: int, user_id: int) -> Subset:
     subset.locked_puzzle_count = active_count
     db.session.commit()
     return subset
+
+
+SUBSET_TRAINING_ITEMS_TABLE: TableContract[SqlQuery] = TableContract(
+    name="subsetTrainingItems",
+    path="/subsets/<int:subset_id>/training-items",
+    filters={
+        "sourceType": multi(list(TRAINING_ITEM_SOURCE_VALUES), apply=sql_column("source_type")),
+        "rating": range_filter(apply=sql_column("rating", as_int=True)),
+    },
+    sorts={
+        "position": sql_sort("position"),
+        "rating": sql_sort("rating"),
+        "popularity": sql_sort("popularity"),
+        "nbPlays": sql_sort("nb_plays"),
+    },
+    default_sort=("position", "asc"),
+)
+
+
+def list_subset_training_items(subset_id: int, user_id: int, tq: TableQuery[SqlQuery]) -> dict[str, object]:
+    _get_viewable_subset(subset_id, user_id)
+    base_sql = """
+        WITH base AS (
+            SELECT
+                sti.training_item_id,
+                sti.position,
+                ti.source_type::text AS source_type,
+                COALESCE(lt.rating, spd.min_rating) AS rating,
+                lt.popularity,
+                lt.nb_plays
+            FROM subset_training_items sti
+            JOIN training_items ti ON ti.id = sti.training_item_id
+            LEFT JOIN lichess_tactics lt ON lt.training_item_id = sti.training_item_id
+            LEFT JOIN scraped_positional_puzzles spp ON spp.training_item_id = sti.training_item_id
+            LEFT JOIN scraped_positional_difficulties spd ON spd.id = spp.difficulty_id
+            WHERE sti.subset_id = :subset_id
+        )
+    """
+    query = tq.apply(SqlQuery(params={"subset_id": subset_id}))
+    rows = db.session.execute(
+        sa.text(
+            f"{base_sql} SELECT *, COUNT(*) OVER() AS total_count FROM base {query.where} "
+            f"ORDER BY {query.order_by}, training_item_id LIMIT :page_limit OFFSET :page_offset"
+        ),
+        {**query.params, **tq.paginator.params},
+    ).all()
+    total = int(rows[0].total_count) if rows else 0
+    payloads = get_content_batch([row.training_item_id for row in rows])
+    items: list[dict[str, object]] = [
+        {
+            "trainingItemId": row.training_item_id,
+            "position": row.position,
+            "source": payloads[row.training_item_id].metadata.to_api_dict(),
+            "ratingDisplay": payloads[row.training_item_id].rating_display,
+            "popularity": row.popularity,
+            "nbPlays": row.nb_plays,
+            "analysisUrl": payloads[row.training_item_id].analysis_url,
+        }
+        for row in rows
+    ]
+    return {"items": items, "total": total}
 
 
 def list_active_puzzles(

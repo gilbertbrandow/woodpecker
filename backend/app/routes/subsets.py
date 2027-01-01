@@ -85,6 +85,13 @@ def clear_puzzles(subset_id: int) -> tuple[Response, int]:
 VALID_SORT_PARAMS = {"rating", "popularity", "nb_plays"}
 
 
+@subsets_bp.get("/<int:subset_id>/training-items")
+@login_required
+def list_training_items(subset_id: int) -> Response:
+    tq = TableQuery(request, subset_svc.SUBSET_TRAINING_ITEMS_TABLE)
+    return jsonify(subset_svc.list_subset_training_items(subset_id, session["user_id"], tq))
+
+
 @subsets_bp.get("/<int:subset_id>/puzzles")
 @login_required
 def get_puzzles(subset_id: int) -> tuple[Response, int] | Response:
