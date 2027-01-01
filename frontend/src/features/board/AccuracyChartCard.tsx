@@ -19,6 +19,8 @@ import type { AccuracyChartData, RunAccuracySeries, SubsetRunRow, RunTrainingIte
 import { cn } from '../../lib/utils'
 import { ignoreHandledError } from '../../lib/noop'
 import { useChartsReady } from '../../hooks/useChartsReady'
+import { PROGRESS_TITLE, runName } from '../../lib/progressCopy'
+import { formatPercent, formatSignedPercent } from '../../lib/format'
 
 interface AccuracyChartCardProps {
   runId: number
@@ -86,7 +88,7 @@ function TargetFooter({ status }: { status: TargetStatus }): React.ReactElement 
   let subtext: string
   if (status.kind === 'exceeding') {
     heading = 'Exceeding target'
-    subtext = `+${status.deltaPct.toFixed(1)}% above target`
+    subtext = `${formatSignedPercent(status.deltaPct)} above target`
   } else if (status.kind === 'meeting') {
     heading = 'Meeting target'
     subtext = 'Right at target'
@@ -95,7 +97,7 @@ function TargetFooter({ status }: { status: TargetStatus }): React.ReactElement 
     subtext = `Solve ${status.streak} in a row to meet target`
   } else {
     heading = 'Target not reachable'
-    subtext = `Best possible finish: ${status.bestPct.toFixed(1)}%`
+    subtext = `Best possible finish: ${formatPercent(status.bestPct)}`
   }
   return (
     <div className="flex w-full items-start gap-2 border-t pt-3 text-sm">
@@ -325,7 +327,7 @@ function SubsetRunPickerTable({ subsetId, selectedRunIds, currentRunId, onToggle
     serverCol({
       id: 'run',
       header: 'Run',
-      cell: ({ row }) => `Run ${row.original.runIndex + 1}`,
+      cell: ({ row }) => runName(row.original.runIndex),
       meta: { className: 'px-2 py-1', icon: CONCEPT_ICONS.Run },
     }),
     serverCol({
@@ -342,12 +344,12 @@ function SubsetRunPickerTable({ subsetId, selectedRunIds, currentRunId, onToggle
       id: 'accuracy',
       header: 'Accuracy',
       cell: ({ row }) =>
-        row.original.accuracyPct !== null ? `${row.original.accuracyPct.toFixed(1)}%` : '—',
+        row.original.accuracyPct !== null ? formatPercent(row.original.accuracyPct) : '—',
       meta: { className: 'px-2 py-1 tabular-nums', icon: DATA_ICONS.accuracy },
     }),
     serverCol({
       id: 'progress',
-      header: 'Progress',
+      header: PROGRESS_TITLE,
       cell: ({ row }) =>
         row.original.totalItems > 0
           ? `${row.original.resolvedCount} / ${row.original.totalItems}`
@@ -656,7 +658,7 @@ export function AccuracyChartCard({
                           <span>
                             {label}:{' '}
                             <span className="tabular-nums text-foreground">
-                              {(p.value as number).toFixed(1)}%
+                              {formatPercent(p.value as number)}
                             </span>
                           </span>
                         </div>
@@ -664,7 +666,7 @@ export function AccuracyChartCard({
                     })}
                     {targetAccuracy !== null && (
                       <p className="mt-1 text-muted-foreground">
-                        Target: <span className="tabular-nums text-foreground">{targetAccuracy}%</span>
+                        Target: <span className="tabular-nums text-foreground">{formatPercent(targetAccuracy)}</span>
                       </p>
                     )}
                   </div>

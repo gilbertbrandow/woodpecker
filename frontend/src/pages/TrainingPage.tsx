@@ -57,6 +57,8 @@ import { ConceptIcon } from '../components/ConceptIcon'
 import { CONCEPT_ICONS, DATA_ICONS } from '../lib/icons'
 import { ignoreHandledError } from '../lib/noop'
 import { useChartsReady } from '../hooks/useChartsReady'
+import { PROGRESS_TITLE, resolvedOf, runName, trainingName } from '../lib/progressCopy'
+import { formatClock, formatPercent } from '../lib/format'
 
 const ACCURACY_CONFIG: ChartConfig = {
   bar: { label: 'Accuracy %', color: 'hsl(var(--chart-1))' },
@@ -73,16 +75,16 @@ interface RunStatPoint { label: string; value: number; trend: number | null; com
 function buildAccuracyData(runs: RunSlot[], runCount: number): RunStatPoint[] {
   return Array.from({ length: runCount }, (_, i) => {
     const run = runs.find((r) => r.runIndex === i && r.status !== 'aborted' && r.status !== 'not_started') ?? null
-    if (run === null) return { label: `Run ${i + 1}`, value: 0, trend: null, completed: false, inProgress: false }
+    if (run === null) return { label: runName(i), value: 0, trend: null, completed: false, inProgress: false }
     const solved = run.solvedCount ?? 0
     const solvedWithRetries = run.solvedWithRetriesCount ?? 0
     const failed = run.failedCount ?? 0
     const resolved = solved + solvedWithRetries + failed
     const acc = resolved > 0 ? Math.round((solved / resolved) * 1000) / 10 : 0
     if (run.status === 'active') {
-      return { label: `Run ${i + 1}`, value: acc, trend: null, completed: false, inProgress: true }
+      return { label: runName(i), value: acc, trend: null, completed: false, inProgress: true }
     }
-    return { label: `Run ${i + 1}`, value: acc, trend: acc, completed: true, inProgress: false }
+    return { label: runName(i), value: acc, trend: acc, completed: true, inProgress: false }
   })
 }
 
@@ -91,13 +93,13 @@ function buildSolveTimeData(insights: TrainingInsights | null, runs: RunSlot[], 
     const entry = insights?.runs.find((r) => r.runIndex === i)
     const isActive = runs.some((r) => r.runIndex === i && r.status === 'active')
     if (entry === undefined || entry.avgSolveTimeMs === null) {
-      return { label: `Run ${i + 1}`, value: 0, trend: null, completed: false, inProgress: isActive }
+      return { label: runName(i), value: 0, trend: null, completed: false, inProgress: isActive }
     }
     const secs = Math.round(entry.avgSolveTimeMs / 1000)
     if (isActive) {
-      return { label: `Run ${i + 1}`, value: secs, trend: null, completed: false, inProgress: true }
+      return { label: runName(i), value: secs, trend: null, completed: false, inProgress: true }
     }
-    return { label: `Run ${i + 1}`, value: secs, trend: secs, completed: true, inProgress: false }
+    return { label: runName(i), value: secs, trend: secs, completed: true, inProgress: false }
   })
 }
 
@@ -107,11 +109,6 @@ function startRunLabel(isStarting: boolean, scheduledStartAt: string | null): st
   return 'Start run'
 }
 
-function formatSolveSeconds(secs: number): string {
-  const m = Math.floor(secs / 60)
-  const s = secs % 60
-  return `${m}:${String(s).padStart(2, '0')}`
-}
 
 
 export function TrainingPage(): React.ReactElement | null {
@@ -136,7 +133,7 @@ export function TrainingPage(): React.ReactElement | null {
   const [detailStatus, setDetailStatus] = useState<TrainingDetailStatus | null>(null)
   const chartsReady = useChartsReady()
 
-  useSetBreadcrumbTitle(training?.schedule.name, undefined, 'Training')
+  useSetBreadcrumbTitle(training ? trainingName(training) : undefined, undefined, 'Training')
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -232,7 +229,7 @@ export function TrainingPage(): React.ReactElement | null {
         meta: { icon: CONCEPT_ICONS.Run },
         enableSorting: false,
         cell: ({ row }) => (
-          <span className="tabular-nums text-sm text-muted-foreground">Run {row.original.runIndex + 1}</span>
+          <span className="tabular-nums text-sm text-muted-foreground">{runName(row.original.runIndex)}</span>
         ),
       }),
       col({
@@ -247,7 +244,7 @@ export function TrainingPage(): React.ReactElement | null {
       }),
       col({
         id: 'progress',
-        header: 'Progress',
+        header: PROGRESS_TITLE,
         meta: { icon: DATA_ICONS.progress },
         enableSorting: false,
         cell: ({ row }) => {
@@ -255,7 +252,7 @@ export function TrainingPage(): React.ReactElement | null {
           if (totalItems === null) return <span className="text-sm text-muted-foreground/40">—</span>
           const resolved = (solvedCount ?? 0) + (solvedWithRetriesCount ?? 0) + (failedCount ?? 0)
           const progressValue = totalItems > 0 ? (resolved / totalItems) * 100 : 0
-          const tooltipLabel = `${resolved} / ${totalItems} puzzles completed`
+          const tooltipLabel = resolvedOf(resolved, totalItems)
           return <ProgressBar value={progressValue} tooltipLabel={tooltipLabel} className="w-28" />
         },
       }),
@@ -545,7 +542,7 @@ export function TrainingPage(): React.ReactElement | null {
                                 return (
                                   <div className="rounded-md border bg-background px-3 py-2 text-xs shadow-md">
                                     <p className="font-medium">{point.label}{point.inProgress ? ' (in progress)' : ''}</p>
-                                    <p className="text-muted-foreground">{point.value}%</p>
+                                    <p className="text-muted-foreground">{formatPercent(point.value)}</p>
                                   </div>
                                 )
                               }}
@@ -611,7 +608,7 @@ export function TrainingPage(): React.ReactElement | null {
                                     <div className="rounded-md border bg-background px-3 py-2 text-xs shadow-md">
                                       <p className="font-medium">{point.label}{point.inProgress ? ' (in progress)' : ''}</p>
                                       <p className="text-muted-foreground">
-                                        {point.value > 0 ? formatSolveSeconds(point.value) : '—'}
+                                        {point.value > 0 ? formatClock(point.value) : '—'}
                                       </p>
                                     </div>
                                   )

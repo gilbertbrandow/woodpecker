@@ -5,6 +5,7 @@ import type { DecoyGame, DecoySourceMetadata, LichessTacticSourceMetadata, Scrap
 import type { PlySelection } from './boardPage.helpers'
 import { TrainingItemTypeBadge } from '../../components/TrainingItemTypeBadge'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../components/ui/tooltip'
+import { formatSignedDecimal } from '../../lib/format'
 
 interface DisplayMoveMin {
   san: string
@@ -131,7 +132,7 @@ function formatEval(pvs: { cp?: number; mate?: number }[]): string {
   if (!pv) return '0.00'
   if (pv.mate !== undefined) return pv.mate > 0 ? `M${pv.mate}` : `-M${Math.abs(pv.mate)}`
   const p = (pv.cp ?? 0) / 100
-  return p >= 0 ? `+${p.toFixed(2)}` : p.toFixed(2)
+  return formatSignedDecimal(p, 2)
 }
 
 function DecoyEvalSection({

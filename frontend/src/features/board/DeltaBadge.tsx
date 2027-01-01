@@ -8,7 +8,7 @@ interface DeltaBadgeProps {
 }
 
 export function DeltaBadge({ delta, goodWhenPositive, format }: DeltaBadgeProps): React.ReactElement | null {
-  if (delta === null || delta === 0) return null
+  if (delta === null || format(Math.abs(delta)) === format(0)) return null
   const isGood = goodWhenPositive ? delta > 0 : delta < 0
   const arrow = delta > 0 ? '▲' : '▼'
   const sign = delta > 0 ? '+' : '−'

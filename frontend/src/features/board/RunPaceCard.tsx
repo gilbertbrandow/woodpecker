@@ -8,6 +8,8 @@ import { DeltaBadge } from './DeltaBadge'
 import type { PaceChartData, PaceChartTickKind, RunTrainingItemOverview } from '../../lib/api'
 import { useChartsReady } from '../../hooks/useChartsReady'
 import { cn } from '../../lib/utils'
+import { formatPercent } from '../../lib/format'
+import { RESOLVED_AGAINST_SCHEDULE } from '../../lib/progressCopy'
 
 type ProgressRowData = Omit<RunTrainingItemOverview['progress']['runProgress'], never>
 
@@ -35,10 +37,10 @@ const KIND_LABELS: Partial<Record<PaceChartTickKind, string>> = {
 }
 
 function formatAbsoluteTime(ms: number): string {
-  const d = new Date(ms)
-  const day = d.toLocaleDateString('en-GB', { weekday: 'short' })
-  const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-  return `${day} ${time}`
+  return new Date(ms).toLocaleString('en-GB', {
+    weekday: 'short', day: 'numeric', month: 'short',
+    hour: '2-digit', minute: '2-digit',
+  })
 }
 
 function formatDurationCompact(absMs: number): string {
@@ -165,7 +167,7 @@ function ProgressRow({
           <Icon className="h-3.5 w-3.5 shrink-0" />
           <span>{label}</span>
         </div>
-        <DeltaBadge delta={delta} goodWhenPositive format={(n) => `${n.toFixed(2)}%`} />
+        <DeltaBadge delta={delta} goodWhenPositive format={(n) => formatPercent(n, 2)} />
       </div>
       <ProgressBar value={value} tooltipLabel={tooltipLabel} className="w-full" />
     </div>
@@ -191,7 +193,7 @@ export function RunPaceCard({ chartData, runProgress, trainingProgress = null, s
       {!slim && (
         <div>
           <span className="font-medium">Pace</span>
-          <p className="text-xs text-muted-foreground">Actual & scheduled progress</p>
+          <p className="text-xs text-muted-foreground">{RESOLVED_AGAINST_SCHEDULE}</p>
         </div>
       )}
 
@@ -226,11 +228,7 @@ export function RunPaceCard({ chartData, runProgress, trainingProgress = null, s
                 const point = series.find((p) => p.timeMs === timeMs)
                 const kind = point?.kind
                 const kindLabel = kind ? KIND_LABELS[kind] : undefined
-                const d = new Date(timeMs)
-                const dateStr = d.toLocaleString('en-GB', {
-                  weekday: 'short', day: 'numeric', month: 'short',
-                  hour: '2-digit', minute: '2-digit',
-                })
+                const dateStr = formatAbsoluteTime(timeMs)
                 const title = kindLabel ? `${kindLabel} · ${dateStr}` : dateStr
 
                 const actualRaw = payload.find((p) => p.dataKey === 'actual')?.value

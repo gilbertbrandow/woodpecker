@@ -10,7 +10,7 @@ import type {
 import { OpeningSelector, type OpeningValue } from './OpeningSelector'
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from '../ui/collapsible'
 import { ignoreHandledError } from '../../lib/noop'
-import { cn } from '../../lib/utils'
+import { cn, formatNumber } from '../../lib/utils'
 
 interface Props {
   value: ScrapedPositionalSourceConfig
@@ -112,7 +112,7 @@ export function ScrapedPositionalConfig({
                     }`}
                   >
                     {d.label}
-                    <span className="ml-1.5 text-xs opacity-60">{d.count.toLocaleString()}</span>
+                    <span className="ml-1.5 text-xs opacity-60">{formatNumber(d.count)}</span>
                   </button>
                 )
               })}
@@ -156,7 +156,7 @@ export function ScrapedPositionalConfig({
                     }`}
                   >
                     {t.displayName}
-                    <span className="ml-1.5 text-xs opacity-60">{t.count.toLocaleString()}</span>
+                    <span className="ml-1.5 text-xs opacity-60">{formatNumber(t.count)}</span>
                   </button>
                 )
               })}

@@ -10,7 +10,7 @@ import {
   type Run,
   type Training,
 } from '../lib/api'
-import { formatNumber, formatSolveTime, formatSolveTimeMs, formatStartedAt, cn } from '../lib/utils'
+import { formatNumber, formatStartedAt, cn } from '../lib/utils'
 import { useSetBreadcrumbTitle } from '../hooks/useSetBreadcrumbTitle'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs'
 import {
@@ -34,6 +34,8 @@ import { ConceptIcon } from '../components/ConceptIcon'
 import { StatGroup } from '../components/StatGroup'
 import { ignoreHandledError } from '../lib/noop'
 import { solveTimeRange } from '../lib/solveTimeRange'
+import { runName, trainingName } from '../lib/progressCopy'
+import { formatClock, formatClockMs, formatPercent } from '../lib/format'
 
 function InsightsTab({ run }: { run: Run }): React.ReactElement {
   const [breakdownOpen, setBreakdownOpen] = useState(true)
@@ -41,9 +43,9 @@ function InsightsTab({ run }: { run: Run }): React.ReactElement {
 
   const resolvedCount = run.solvedCount + run.solvedWithRetriesCount + run.failedCount
   const accuracyPct =
-    resolvedCount > 0 ? ((run.solvedCount / resolvedCount) * 100).toFixed(1) : null
+    resolvedCount > 0 ? (run.solvedCount / resolvedCount) * 100 : null
   const completionPct =
-    run.totalItems > 0 ? ((resolvedCount / run.totalItems) * 100).toFixed(1) : null
+    run.totalItems > 0 ? (resolvedCount / run.totalItems) * 100 : null
 
   const avgMs = run.avgSolveTimeMs
   const fastestMs = run.fastestSolveTimeMs
@@ -101,10 +103,10 @@ function InsightsTab({ run }: { run: Run }): React.ReactElement {
 
       <StatGroup
         stats={[
-          { label: 'Accuracy', value: accuracyPct !== null ? `${accuracyPct}%` : '—' },
-          { label: 'Completion', value: completionPct !== null ? `${completionPct}%` : '—' },
-          { label: 'Avg solve time', value: avgMs !== null ? formatSolveTimeMs(avgMs) : '—' },
-          { label: 'Fastest', value: fastestMs !== null ? formatSolveTimeMs(fastestMs) : '—' },
+          { label: 'Accuracy', value: accuracyPct !== null ? formatPercent(accuracyPct) : '—' },
+          { label: 'Completion', value: completionPct !== null ? formatPercent(completionPct) : '—' },
+          { label: 'Avg solve time', value: avgMs !== null ? formatClockMs(avgMs) : '—' },
+          { label: 'Fastest', value: fastestMs !== null ? formatClockMs(fastestMs) : '—' },
         ]}
       />
 
@@ -184,8 +186,8 @@ function ConfigureTab({
 
   const solveTimeLabel = (() => {
     if (maxSolveSeconds === null || maxSolveSeconds === 0) return '—'
-    if (minSolveSeconds === null || minSolveSeconds === 0) return `${formatSolveTime(maxSolveSeconds)} m:s`
-    return `${formatSolveTime(minSolveSeconds)} – ${formatSolveTime(maxSolveSeconds)} m:s`
+    if (minSolveSeconds === null || minSolveSeconds === 0) return `${formatClock(maxSolveSeconds)} m:s`
+    return `${formatClock(minSolveSeconds)} – ${formatClock(maxSolveSeconds)} m:s`
   })()
 
   const handleSolveTimeChange = (values: (number | undefined)[]) => {
@@ -210,7 +212,7 @@ function ConfigureTab({
             </span>
           </div>
           <span className="shrink-0 tabular-nums text-sm font-medium">
-            {accuracy !== null ? `${accuracy} %` : '—'}
+            {accuracy !== null ? formatPercent(accuracy) : '—'}
           </span>
         </div>
         <Slider
@@ -280,11 +282,11 @@ export function RunPage(): React.ReactElement | null {
   const breadcrumbParents = useMemo(
     () =>
       participation && runTrainingId !== undefined
-        ? [{ label: participation.schedule.name, to: `/app/training/${runTrainingId}` }]
+        ? [{ label: trainingName(participation), to: `/app/training/${runTrainingId}` }]
         : undefined,
     [participation, runTrainingId],
   )
-  useSetBreadcrumbTitle(run ? `Run ${run.runIndex + 1}` : undefined, breadcrumbParents, 'Run')
+  useSetBreadcrumbTitle(run ? runName(run.runIndex) : undefined, breadcrumbParents, 'Run')
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -333,7 +335,7 @@ export function RunPage(): React.ReactElement | null {
 <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h1 className="flex items-center gap-2 text-xl font-semibold"><ConceptIcon concept="Run" />Run {run.runIndex + 1}</h1>
+            <h1 className="flex items-center gap-2 text-xl font-semibold"><ConceptIcon concept="Run" />{runName(run.runIndex)}</h1>
             <Badge variant="outline">{RUN_STATUS_LABELS[run.status]}</Badge>
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-muted-foreground">

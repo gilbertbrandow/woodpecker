@@ -8,7 +8,7 @@ import { TrainingItemTypeBadge, ScarecrowIcon } from '../TrainingItemTypeBadge'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip'
 import { ServerDataTable, serverCol, serverActionCol, type ServerColumn, type FiltersOf } from '../ServerDataTable'
 import { api, type RunTrainingItemListItem } from '../../lib/api'
-import { formatSolveTimeMs } from '../../lib/utils'
+import { formatClockMs } from '../../lib/format'
 
 const PAGE_SIZE = 25
 
@@ -130,7 +130,7 @@ const columns: ServerColumn<RunTrainingItemListItem>[] = [
     meta: { className: 'min-w-28', icon: DATA_ICONS.time },
     cell: ({ row }) => (
       <span className="tabular-nums">
-        {row.original.timeMs !== null ? formatSolveTimeMs(row.original.timeMs) : '—'}
+        {row.original.timeMs !== null ? formatClockMs(row.original.timeMs) : '—'}
       </span>
     ),
   }),

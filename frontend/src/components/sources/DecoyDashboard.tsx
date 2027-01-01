@@ -1,7 +1,7 @@
 import type * as React from 'react'
 import { BarChart, Bar, XAxis, YAxis } from 'recharts'
 import { ChartContainer, ChartTooltip, type ChartConfig } from '../ui/chart'
-import { formatNumber } from '../../lib/utils'
+import { formatDate, formatNumber } from '../../lib/utils'
 import type { DecoySourceRunMetadata } from '../../lib/api'
 import { fadedBarShape } from '../ui/chart-shapes'
 import { useChartsReady } from '../../hooks/useChartsReady'
@@ -29,7 +29,7 @@ export function DecoyDashboard({ metadata }: Props): React.ReactElement {
       <StatGroup
         stats={[
           { label: 'Total decoys', value: formatNumber(metadata.totalDecoysAfterRun) },
-          { label: 'Last import', value: new Date(metadata.generatedAt).toLocaleDateString() },
+          { label: 'Last import', value: formatDate(metadata.generatedAt) },
         ]}
       />
 

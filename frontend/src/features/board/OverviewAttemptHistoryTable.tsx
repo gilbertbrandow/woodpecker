@@ -1,7 +1,6 @@
 import * as React from 'react'
 import { Check, X, CircleOff, CheckCheck } from 'lucide-react'
 import { Link } from '@tanstack/react-router'
-import { formatSolveTimeMs } from '../../lib/utils'
 import { api } from '../../lib/api'
 import { UserAvatar } from '../../components/UserAvatar'
 import { CONCEPT_ICONS, DATA_ICONS } from '../../lib/icons'
@@ -12,6 +11,8 @@ import { useScheduleFilterSpec } from '../../hooks/useScheduleFilterSpec'
 import { useSubsetFilterSpec } from '../../hooks/useSubsetFilterSpec'
 import { UserSelector } from '../../components/UserSelector'
 import type { SelectableUser, UserRef } from '../../lib/api'
+import { runName } from '../../lib/progressCopy'
+import { formatClockMs } from '../../lib/format'
 
 export interface OverviewAttemptHistoryRow {
   attemptId: number
@@ -94,7 +95,7 @@ const columns: ServerColumn<OverviewAttemptHistoryRow>[] = [
     header: 'Time',
     sortUndefined: 'last',
     cell: ({ row }) =>
-      row.original.timeSpentMs !== null ? formatSolveTimeMs(row.original.timeSpentMs) : '—',
+      row.original.timeSpentMs !== null ? formatClockMs(row.original.timeSpentMs) : '—',
     meta: { className: 'px-2 py-1', icon: DATA_ICONS.time },
   }),
   serverCol({
@@ -178,7 +179,7 @@ export function OverviewAttemptHistoryTable({
         ),
       },
       { type: 'multi' as const, key: 'result', label: 'Result', icon: CheckCheck, options: RESULT_OPTIONS },
-      { type: 'range' as const, key: 'runNumber', label: 'Run', icon: CONCEPT_ICONS.Run, min: 1, max: 20, formatValue: (v: number) => `Run ${v}` },
+      { type: 'range' as const, key: 'runNumber', label: 'Run', icon: CONCEPT_ICONS.Run, min: 1, max: 20, formatValue: (v: number) => runName(v - 1) },
       { type: 'range' as const, key: 'tryNumber', label: 'Try', icon: DATA_ICONS.tries, min: 1, max: 10 },
       { type: 'duration' as const, key: 'timeSpentMs', label: 'Time', icon: DATA_ICONS.time, min: 0, max: 600000, step: 5000 },
       scheduleFilterSpec,
@@ -194,7 +195,7 @@ export function OverviewAttemptHistoryTable({
       api.trainingItems.attemptHistory(trainingItemId, (a): OverviewAttemptHistoryRow => ({
         attemptId: a.attemptId,
         runId: a.runId,
-        runLabel: `Run ${a.runIndex + 1}`,
+        runLabel: runName(a.runIndex),
         runOrder: a.runIndex,
         runTrainingItemId: a.runTrainingItemId,
         tryNumber: a.tryNumber,

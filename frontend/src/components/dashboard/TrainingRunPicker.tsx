@@ -8,6 +8,7 @@ import { api, type DashboardTrainingItem, type DashboardRunSlot, type RunStatus 
 import { cn } from '../../lib/utils'
 import { useIsMobile } from '../../hooks/use-mobile'
 import { buildRunSlots } from './runSlots'
+import { runName } from '../../lib/progressCopy'
 
 function trainingStatusBadge(status: DashboardTrainingItem['status']) {
   if (status === 'in_progress') return 'in_progress' as const
@@ -128,7 +129,7 @@ export function TrainingRunPicker({
       {selectedRunIndex !== null && (
         <span className="flex shrink-0 items-center gap-2">
           <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
-          <span>Run {selectedRunIndex + 1}</span>
+          <span>{runName(selectedRunIndex)}</span>
         </span>
       )}
       <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0 ml-0.5" />
@@ -187,7 +188,7 @@ export function TrainingRunPicker({
                 'bg-accent text-accent-foreground font-medium',
             )}
           >
-            <span>Run {slot.runIndex + 1}</span>
+            <span>{runName(slot.runIndex)}</span>
             <StatusBadge
               status={slot.status ? runStatusBadge(slot.status) : 'not_started'}
               className="shrink-0"

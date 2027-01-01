@@ -2,6 +2,7 @@ import type * as React from 'react'
 import type { PuzzleTypeShare, RatingRange, TrainingItemSource } from '../../lib/api'
 import { cn } from '../../lib/utils'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip'
+import { formatPercent } from '../../lib/format'
 
 interface PuzzleTypeStyle {
   label: string
@@ -21,7 +22,7 @@ export function formatRatingRange(range: RatingRange | null | undefined): string
 }
 
 export function describePuzzleTypeMix(mix: PuzzleTypeShare[]): string {
-  return mix.map((share) => `${PUZZLE_TYPE_STYLES[share.source].label} ${share.percent}%`).join(', ')
+  return mix.map((share) => `${PUZZLE_TYPE_STYLES[share.source].label} ${formatPercent(share.percent, 0)}`).join(', ')
 }
 
 interface PuzzleTypeBarProps {
@@ -61,7 +62,7 @@ export function PuzzleTypeBar({ mix, className }: PuzzleTypeBarProps): React.Rea
             <li key={share.source} className="flex items-center gap-2">
               <span className={cn('h-2 w-2 shrink-0 rounded-full', PUZZLE_TYPE_STYLES[share.source].swatchClass)} />
               <span className="flex-1">{PUZZLE_TYPE_STYLES[share.source].label}</span>
-              <span className="tabular-nums text-muted-foreground">{share.percent}%</span>
+              <span className="tabular-nums text-muted-foreground">{formatPercent(share.percent, 0)}</span>
             </li>
           ))}
         </ul>

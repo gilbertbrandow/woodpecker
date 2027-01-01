@@ -1,4 +1,4 @@
-import { formatNumber, formatSolveTime } from '../utils'
+import { formatNumber } from '../utils'
 
 describe('formatNumber', () => {
   it('formats integers below 1000 without separator', () => {
@@ -19,19 +19,5 @@ describe('formatNumber', () => {
 
   it('formats zero', () => {
     expect(formatNumber(0)).toBe('0')
-  })
-})
-
-describe('formatSolveTime', () => {
-  it('formats seconds under a minute', () => {
-    expect(formatSolveTime(45)).toBe('0:45')
-  })
-
-  it('pads seconds with a leading zero', () => {
-    expect(formatSolveTime(65)).toBe('1:05')
-  })
-
-  it('formats exact minutes', () => {
-    expect(formatSolveTime(120)).toBe('2:00')
   })
 })

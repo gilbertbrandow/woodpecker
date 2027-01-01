@@ -23,7 +23,7 @@ import type { OverviewAttemptHistoryRow } from '../features/board/OverviewAttemp
 import { MobileActionsBar } from '../features/board/MobileActionsBar'
 import { useOverviewAttemptSelection } from '../features/board/useOverviewAttemptSelection'
 import { usePgnNavigation } from '../features/board/usePgnNavigation'
-import { resolveDisplayBoard, formatTimer, formatTargetSolveTime, buildOverviewPgnDisplay } from '../features/board/boardPage.helpers'
+import { resolveDisplayBoard, formatTargetSolveTime, buildOverviewPgnDisplay } from '../features/board/boardPage.helpers'
 import type { PlySelection } from '../features/board/boardPage.helpers'
 import type { BoardState, Mode } from '../features/board/useBoardPageController'
 import { api } from '../lib/api'
@@ -35,6 +35,7 @@ import { useIsDesktop } from '../hooks/use-mobile'
 import { useHeldValue } from '../hooks/useHeldValue'
 import { ignoreHandledError } from '../lib/noop'
 import { TIME_TARGET_BADGES, type TimeTargetState } from '../features/board/timeTargetBadges'
+import { formatTimer } from '../lib/format'
 
 
 function timerBarHue(leftPct: number): number {

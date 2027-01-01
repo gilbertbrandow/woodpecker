@@ -1,4 +1,5 @@
 import type * as React from 'react'
+import { formatIsoDay } from '../../lib/format'
 
 // ---------------------------------------------------------------------------
 // Filter spec types
@@ -196,10 +197,7 @@ export function isoToDate(iso: string | undefined): Date | undefined {
 }
 
 export function dateToIso(d: Date): string {
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${y}-${m}-${day}`
+  return formatIsoDay(d)
 }
 
 export function fmtDate(iso: string): string {

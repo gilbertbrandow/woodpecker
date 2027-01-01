@@ -12,12 +12,14 @@ import { useScheduleSetFilterSpec } from '../hooks/useScheduleSetFilterSpec'
 import { DATA_ICONS, CONCEPT_ICONS } from '../lib/icons'
 import { UserAvatar } from '../components/UserAvatar'
 import { StatusBadge, runStatusToStatusValue } from '../components/StatusBadge'
-import { formatDate, formatNumber, formatSolveTimeMs } from '../lib/utils'
+import { formatDate, formatNumber } from '../lib/utils'
 import { ScarecrowIcon } from '../components/TrainingItemTypeBadge'
 import { PositionBadge, getGlobalPosition } from '../components/leaderboard/PositionBadge'
 import { api } from '../lib/api'
 import type { LeaderboardRun, WeeklyLeaderboardRow } from '../lib/api'
 import { formatDelta } from '../components/leaderboard/formatDelta'
+import { formatClockMs, formatPercent } from '../lib/format'
+import { runName } from '../lib/progressCopy'
 
 const PAGE_SIZE = 50
 const WEEKLY_PAGE_SIZE = 10
@@ -150,7 +152,7 @@ export function LeaderboardPage(): React.ReactElement | null {
       header: 'Run',
       meta: { icon: CONCEPT_ICONS.Run },
       cell: ({ row }) => (
-        <span className="tabular-nums">#{row.original.runIndex + 1}</span>
+        <span className="tabular-nums">{runName(row.original.runIndex)}</span>
       ),
     }),
     serverCol({
@@ -178,7 +180,7 @@ export function LeaderboardPage(): React.ReactElement | null {
       meta: { icon: DATA_ICONS.accuracy },
       cell: ({ row }) =>
         row.original.accuracyPct !== null ? (
-          <span className="tabular-nums">{row.original.accuracyPct.toFixed(1)}%</span>
+          <span className="tabular-nums">{formatPercent(row.original.accuracyPct)}</span>
         ) : (
           <span className="text-muted-foreground">—</span>
         ),
@@ -209,7 +211,7 @@ export function LeaderboardPage(): React.ReactElement | null {
       meta: { rankDesc: false, icon: DATA_ICONS.time },
       cell: ({ row }) =>
         row.original.avgSolveTimeMs !== null ? (
-          <span className="tabular-nums">{formatSolveTimeMs(row.original.avgSolveTimeMs)}</span>
+          <span className="tabular-nums">{formatClockMs(row.original.avgSolveTimeMs)}</span>
         ) : (
           <span className="text-muted-foreground">—</span>
         ),
@@ -221,7 +223,7 @@ export function LeaderboardPage(): React.ReactElement | null {
       meta: { rankDesc: false, icon: DATA_ICONS.time, defaultHidden: true },
       cell: ({ row }) =>
         row.original.avgTimeSolvedMs !== null ? (
-          <span className="tabular-nums">{formatSolveTimeMs(row.original.avgTimeSolvedMs)}</span>
+          <span className="tabular-nums">{formatClockMs(row.original.avgTimeSolvedMs)}</span>
         ) : (
           <span className="text-muted-foreground">—</span>
         ),
@@ -233,7 +235,7 @@ export function LeaderboardPage(): React.ReactElement | null {
       meta: { rankDesc: false, icon: DATA_ICONS.time, defaultHidden: true },
       cell: ({ row }) =>
         row.original.avgTimeFailedMs !== null ? (
-          <span className="tabular-nums">{formatSolveTimeMs(row.original.avgTimeFailedMs)}</span>
+          <span className="tabular-nums">{formatClockMs(row.original.avgTimeFailedMs)}</span>
         ) : (
           <span className="text-muted-foreground">—</span>
         ),
@@ -308,7 +310,7 @@ export function LeaderboardPage(): React.ReactElement | null {
       meta: { icon: DATA_ICONS.tactical },
       cell: ({ row }) =>
         row.original.lichessTacticPct !== null ? (
-          <span className="tabular-nums">{Math.round(row.original.lichessTacticPct)}%</span>
+          <span className="tabular-nums">{formatPercent(row.original.lichessTacticPct, 0)}</span>
         ) : (
           <span className="text-muted-foreground">—</span>
         ),
@@ -320,7 +322,7 @@ export function LeaderboardPage(): React.ReactElement | null {
       meta: { icon: DATA_ICONS.positional },
       cell: ({ row }) =>
         row.original.scrapedPositionalPct !== null ? (
-          <span className="tabular-nums">{Math.round(row.original.scrapedPositionalPct)}%</span>
+          <span className="tabular-nums">{formatPercent(row.original.scrapedPositionalPct, 0)}</span>
         ) : (
           <span className="text-muted-foreground">—</span>
         ),
@@ -332,7 +334,7 @@ export function LeaderboardPage(): React.ReactElement | null {
       meta: { icon: ScarecrowIcon },
       cell: ({ row }) =>
         row.original.decoyPct !== null ? (
-          <span className="tabular-nums">{Math.round(row.original.decoyPct)}%</span>
+          <span className="tabular-nums">{formatPercent(row.original.decoyPct, 0)}</span>
         ) : (
           <span className="text-muted-foreground">—</span>
         ),
@@ -356,7 +358,7 @@ export function LeaderboardPage(): React.ReactElement | null {
       meta: { icon: DATA_ICONS.accuracy },
       cell: ({ row }) =>
         row.original.avgAccuracyPct !== null ? (
-          <span className="tabular-nums">{row.original.avgAccuracyPct.toFixed(1)}%</span>
+          <span className="tabular-nums">{formatPercent(row.original.avgAccuracyPct)}</span>
         ) : (
           <span className="text-muted-foreground">—</span>
         ),
@@ -368,7 +370,7 @@ export function LeaderboardPage(): React.ReactElement | null {
       meta: { rankDesc: false, icon: DATA_ICONS.time },
       cell: ({ row }) =>
         row.original.avgSolveTimeMs !== null ? (
-          <span className="tabular-nums">{formatSolveTimeMs(row.original.avgSolveTimeMs)}</span>
+          <span className="tabular-nums">{formatClockMs(row.original.avgSolveTimeMs)}</span>
         ) : (
           <span className="text-muted-foreground">—</span>
         ),

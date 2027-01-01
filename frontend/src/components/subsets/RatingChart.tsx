@@ -9,6 +9,7 @@ import {
 } from "recharts";
 import { Slider } from "../ui/slider";
 import { SimpleSlider } from "./SimpleSlider";
+import { formatDecimal } from '../../lib/format'
 
 export interface RatingValue {
   min: number;
@@ -125,7 +126,7 @@ export function RatingChart({
                       <p className="text-muted-foreground">Rating {rating}</p>
                       <p>
                         Weight{" "}
-                        {typeof weight === "number" ? weight.toFixed(3) : weight}
+                        {typeof weight === "number" ? formatDecimal(weight, 3) : weight}
                       </p>
                     </div>
                   );

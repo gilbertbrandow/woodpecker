@@ -71,6 +71,7 @@ import { formatDate, formatNumber } from "../lib/utils";
 import { ConceptIcon } from "../components/ConceptIcon";
 import { StatGroup } from "../components/StatGroup";
 import { useMyTrainingForSchedule } from "../hooks/useMyTrainingForSchedule";
+import { runName } from '../lib/progressCopy'
 
 const MAX_RUNS = 20;
 
@@ -457,7 +458,7 @@ export function SchedulePage(): React.ReactElement | null {
         <div className="mb-6 rounded-lg border bg-card">
           <div className="border-b px-4 py-2.5">
             <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-              My Training
+              My training
             </span>
           </div>
 
@@ -540,7 +541,7 @@ export function SchedulePage(): React.ReactElement | null {
                           // eslint-disable-next-line @eslint-react/no-array-index-key -- runs have no identity beyond their position in the schedule
                           <TableRow key={i}>
                             <TableCell className="whitespace-nowrap text-sm text-muted-foreground tabular-nums">
-                              Run {i + 1}
+                              {runName(i)}
                             </TableCell>
                             <TableCell className="whitespace-nowrap">
                               <DurationInput

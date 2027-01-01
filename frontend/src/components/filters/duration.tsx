@@ -3,18 +3,12 @@ import { Slider } from '../ui/slider'
 import { Input } from '../ui/input'
 import type { DurationFilterSpec, FilterHandler, RangeVal } from './types'
 import { withNullable } from './null-ops'
+import { formatClockMs } from '../../lib/format'
 
 const RANGE_OPS = ['is', 'is_not', 'gt', 'gte', 'lt', 'lte', 'between', 'not_between'] as const
 
 function clamp(v: number, lo: number, hi: number) {
   return Math.min(Math.max(v, lo), hi)
-}
-
-function fmtMs(ms: number): string {
-  const totalSecs = Math.round(ms / 1000)
-  const m = Math.floor(totalSecs / 60)
-  const s = totalSecs % 60
-  return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`
 }
 
 function parseMs(text: string): number | null {
@@ -38,14 +32,14 @@ interface DurationInputProps {
 }
 
 function DurationInput({ valueMs, min, max, onChange }: DurationInputProps) {
-  const [text, setText] = useDraftState(valueMs, fmtMs)
+  const [text, setText] = useDraftState(valueMs, formatClockMs)
 
   const commit = () => {
     const ms = parseMs(text)
     if (ms !== null) {
       onChange(clamp(ms, min, max))
     } else {
-      setText(fmtMs(valueMs))
+      setText(formatClockMs(valueMs))
     }
   }
 
@@ -67,9 +61,9 @@ function DurationInput({ valueMs, min, max, onChange }: DurationInputProps) {
 function durationChipText(value: RangeVal | null): string | null {
   if (value?.from === undefined) return null
   if (value.op === 'between' || value.op === 'not_between') {
-    return value.to !== undefined ? `${fmtMs(value.from)} – ${fmtMs(value.to)}` : null
+    return value.to !== undefined ? `${formatClockMs(value.from)} – ${formatClockMs(value.to)}` : null
   }
-  return fmtMs(value.from)
+  return formatClockMs(value.from)
 }
 
 const baseDurationHandler: FilterHandler<RangeVal | null, DurationFilterSpec> = {
