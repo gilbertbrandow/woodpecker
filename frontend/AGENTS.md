@@ -19,6 +19,9 @@ The config is deliberately strict and any warning fails the build:
 - `jsx-a11y-x` strict.
 - `woodpecker/no-style-prop`: no `style` prop on any element or component.
 - `woodpecker/use-stat-group`: no hand-styled headline number. A `className` that combines `tabular-nums`, `font-semibold` and `text-lg` or larger is reported anywhere but `src/components/StatGroup.tsx`. See "Stat boxes" below.
+- `woodpecker/use-formatters`: no `toFixed`, `padStart`, `%` written after a value, or `toLocaleString()` / `toLocaleDateString()` / `toLocaleTimeString()` without a locale. Numbers, percentages and times go through `src/lib/format.ts`, the only file the rule skips. See "Numbers and times" below.
+- `woodpecker/use-progress-copy`: no hand-written run number or off-vocabulary progress words. Text like `Run #`, `` `Run ${i + 1}` ``, `Start run {n}`, "on track" or "puzzles completed" is reported anywhere but `src/lib/progressCopy.ts`. See "Progress copy" below.
+- `woodpecker/sentence-case`: labels like "New Subset", "Create Schedule" or "My Training" are reported; write "New subset", "Create schedule", "My training". Headings, buttons, tabs and breadcrumbs are all sentence case; a proper name (a source such as "Lichess Tactics", "The Woodpecker Method") keeps its capitals.
 
 Writing React 19 code:
 
@@ -85,6 +88,45 @@ Every headline figure (a count, an average, a total) goes through `StatGroup` in
 - `value` and `detail` take any `ReactNode`, so tooltips and `DeltaBadge` go inside them (see `averageStats` in `src/features/board/OverviewStatsSection.tsx`).
 - `className` only changes the layout, for example `sm:grid-cols-1` to stack the stats beside a card on the Dashboard. Never restyle the box or the figures.
 - Do not write a local `StatCard` or style a large tabular number by hand; `woodpecker/use-stat-group` fails the lint.
+
+## Numbers and times
+
+`src/lib/format.ts` is the only place that formats numbers for display:
+
+| Value | Helper | Example |
+| ----- | ------ | ------- |
+| Count | `formatNumber(n)` from `lib/utils` | 1 905 |
+| Percentage | `formatPercent(value, digits = 1)`, `formatSignedPercent` | 66.7%, 50%, +2.5% |
+| Decimal | `formatDecimal(value, digits = 1)`, `formatSignedDecimal` | 2.5, +0.35 |
+| Solve time | `formatClock(seconds)`, `formatClockMs(ms)`, `formatSignedClockMs` | 0:26, +1:05 |
+| Live timer | `formatTimer(tenths, showTenths)` | 0:26.3 |
+| ISO day | `formatIsoDay(date)` | 2027-01-05 |
+| Puzzles held against a target | `puzzleTally(held, target)` | 193 / 200 |
+
+- Counts are grouped the Swedish way ("1 905") whatever the reader's browser locale. Ratings are not counts: show them as the plain number ("2183").
+- A percentage has no space before the sign, and trailing zeros are dropped ("50%", not "50.0 %").
+- Solve times are m:ss with no leading zero on the minutes ("0:26", not "00:26" or "26.4s").
+- A signed value that rounds to zero loses its sign ("0%", "0:00", never "+0%" or "-0:00"), and negative times round like positive ones (-1.5 s is "-0:02", like +1.5 s is "+0:02"). `DeltaBadge` hides itself when its value rounds to zero.
+- Chart date ticks show day and month ("29 Jan") on both sides: `buildCalendarTicks` in `src/lib/chartUtils.ts` and `_short_label` in `backend/app/services/run.py`.
+- `woodpecker/use-formatters` fails the lint on hand-rolled formatting. CSS values built from a percentage (`` width: `${pct}%` ``, a chart's `x`, `y` or `width`) are fine. A new kind of value gets a helper and a test in `format.ts` first.
+
+## Progress copy
+
+Words that say where a user stands come from `src/lib/progressCopy.ts`, so every page, card and the dashboard say it the same way:
+
+| Idea | Word | From |
+| ---- | ---- | ---- |
+| How far you are (a column or heading) | Progress | `PROGRESS_TITLE` |
+| A run | "Run 1", or "Run 1 of 5" when the total helps | `runName(runIndex)`, `runOfTotal(runIndex, runCount)` |
+| Finished puzzles | resolved: "2 / 100 puzzles resolved" | `resolvedOf(resolved, total)` |
+| A chart of progress against the plan | "Puzzles resolved against the schedule" | `RESOLVED_AGAINST_SCHEDULE` |
+| A training | its schedule's name | `trainingName(training)` |
+| Standing against the schedule | pace: Ahead, On schedule, Behind, Overdue | `StatusBadge` |
+
+- Take a run's name from `runName` or `runOfTotal`; never write `Run #`, `Run {i + 1}` or `run ${n}` by hand. `runIndex` is zero-based; the helpers add one.
+- Say "on schedule", never "on track"; say "resolved", never "completed", for puzzles.
+- Longer sentences (the dashboard status card) may be friendlier, but use these words inside them.
+- `woodpecker/use-progress-copy` fails the lint on the old phrasing. A new idea goes into `progressCopy.ts` and this table first.
 
 ## Error handling and toasts
 

@@ -167,7 +167,7 @@ const subsetsListRoute = createRoute({
 const subsetNewRoute = createRoute({
   getParentRoute: () => appShellRoute,
   path: '/subsets/new',
-  staticData: { crumb: { group: 'Setup', parents: [{ label: 'Subsets', to: '/app/subsets' }], leaf: 'New Subset' } },
+  staticData: { crumb: { group: 'Setup', parents: [{ label: 'Subsets', to: '/app/subsets' }], leaf: 'New subset' } },
   component: SubsetNewPage,
 })
 
@@ -190,7 +190,7 @@ const schedulesListRoute = createRoute({
 const scheduleNewRoute = createRoute({
   getParentRoute: () => appShellRoute,
   path: '/schedules/new',
-  staticData: { crumb: { group: 'Setup', parents: [{ label: 'Schedules', to: '/app/schedules' }], leaf: 'New Schedule' } },
+  staticData: { crumb: { group: 'Setup', parents: [{ label: 'Schedules', to: '/app/schedules' }], leaf: 'New schedule' } },
   validateSearch: validateScheduleNewSearch,
   component: ScheduleNewPage,
 })
@@ -214,7 +214,7 @@ const trainingListRoute = createRoute({
 const trainingNewRoute = createRoute({
   getParentRoute: () => appShellRoute,
   path: '/training/new',
-  staticData: { crumb: { group: 'Activity', parents: [{ label: 'Training', to: '/app/training' }], leaf: 'New Training' } },
+  staticData: { crumb: { group: 'Activity', parents: [{ label: 'Training', to: '/app/training' }], leaf: 'New training' } },
   component: TrainingNewPage,
 })
 

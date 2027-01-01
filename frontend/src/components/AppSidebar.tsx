@@ -32,6 +32,7 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from './ui/sidebar'
+import { runName } from '../lib/progressCopy'
 
 interface NavItem {
   label: string
@@ -161,7 +162,7 @@ export function AppSidebar({ activeRun, collapsible = 'icon' }: AppSidebarProps)
               <SidebarMenuItem>
                 <SidebarMenuButton
                   asChild
-                  tooltip={`Continue — Run ${activeRun.runIndex + 1}`}
+                  tooltip={`Continue — ${runName(activeRun.runIndex)}`}
                   className="bg-foreground text-background hover:bg-foreground/90 hover:text-background"
                 >
                   <Link
@@ -170,7 +171,7 @@ export function AppSidebar({ activeRun, collapsible = 'icon' }: AppSidebarProps)
                     onClick={closeMobile}
                   >
                     <Play className="h-4 w-4" />
-                    <span>Continue — Run {activeRun.runIndex + 1}</span>
+                    <span>Continue — {runName(activeRun.runIndex)}</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>

@@ -5,9 +5,10 @@ import { ServerDataTable, serverCol, serverActionCol, type ServerColumn } from '
 import { api, type LeaderboardRun } from '../../lib/api'
 import { DATA_ICONS } from '../../lib/icons'
 import { UserAvatar } from '../UserAvatar'
-import { formatSolveTimeMs, formatNumber } from '../../lib/utils'
+import { formatNumber } from '../../lib/utils'
 import { PositionBadge, getGlobalPosition } from '../leaderboard/PositionBadge'
 import { formatDelta } from '../leaderboard/formatDelta'
+import { formatClockMs, formatPercent } from '../../lib/format'
 
 const PAGE_SIZE = 10
 
@@ -64,7 +65,7 @@ export function DashboardLeaderboard({ trainingId, runIndex, initialRows }: Prop
         meta: { icon: DATA_ICONS.accuracy },
         cell: ({ row }) =>
           row.original.accuracyPct !== null ? (
-            <span className="tabular-nums">{row.original.accuracyPct.toFixed(1)}%</span>
+            <span className="tabular-nums">{formatPercent(row.original.accuracyPct)}</span>
           ) : (
             <span className="text-muted-foreground">—</span>
           ),
@@ -95,7 +96,7 @@ export function DashboardLeaderboard({ trainingId, runIndex, initialRows }: Prop
         meta: { rankDesc: false, icon: DATA_ICONS.time },
         cell: ({ row }) =>
           row.original.avgSolveTimeMs !== null ? (
-            <span className="tabular-nums">{formatSolveTimeMs(row.original.avgSolveTimeMs)}</span>
+            <span className="tabular-nums">{formatClockMs(row.original.avgSolveTimeMs)}</span>
           ) : (
             <span className="text-muted-foreground">—</span>
           ),

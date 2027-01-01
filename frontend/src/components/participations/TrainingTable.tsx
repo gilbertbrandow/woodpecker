@@ -21,6 +21,7 @@ import { useUserFilterSpec } from "../../hooks/useUserFilterSpec";
 import { useSubsetFilterSpec } from "../../hooks/useSubsetFilterSpec";
 import { useScheduleFilterSpec } from "../../hooks/useScheduleFilterSpec";
 import { CONCEPT_ICONS, DATA_ICONS } from "../../lib/icons";
+import { PROGRESS_TITLE, resolvedOf } from '../../lib/progressCopy'
 
 const PAGE_SIZE = 20;
 
@@ -79,7 +80,7 @@ export function TrainingTable({
         id: "progress",
         accessorFn: (row) =>
           row.totalPuzzles > 0 ? row.completedPuzzles / row.totalPuzzles : 0,
-        header: "Progress",
+        header: PROGRESS_TITLE,
         meta: { icon: DATA_ICONS.progress },
         cell: ({ row }) => {
           const pct =
@@ -91,7 +92,7 @@ export function TrainingTable({
           return (
             <ProgressBar
               value={pct}
-              tooltipLabel={`${row.original.completedPuzzles}/${row.original.totalPuzzles} puzzles`}
+              tooltipLabel={resolvedOf(row.original.completedPuzzles, row.original.totalPuzzles)}
               className="w-28"
             />
           );

@@ -3,6 +3,8 @@ import { useMemo } from 'react'
 import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid } from 'recharts'
 import type { DashboardRunAccuracy } from '../../lib/api'
 import { ChartContainer, ChartTooltip, type ChartConfig } from '../ui/chart'
+import { runName } from '../../lib/progressCopy'
+import { formatPercent } from '../../lib/format'
 
 const ACCURACY_CONFIG: ChartConfig = {
   value: { label: 'Accuracy %', color: 'hsl(var(--chart-1))' },
@@ -13,7 +15,7 @@ interface AccuracyPoint { label: string; value: number; trend: number | null; co
 
 function buildAccuracyPoints(runsAccuracy: DashboardRunAccuracy[]): AccuracyPoint[] {
   return runsAccuracy.map((r) => {
-    const label = `Run ${r.runIndex + 1}`
+    const label = runName(r.runIndex)
     if (r.accuracyPct === null) return { label, value: 0, trend: null, completed: false, inProgress: false }
     if (r.inProgress) return { label, value: r.accuracyPct, trend: null, completed: false, inProgress: true }
     return { label, value: r.accuracyPct, trend: r.accuracyPct, completed: true, inProgress: false }
@@ -43,7 +45,7 @@ export function AccuracyChart({ runsAccuracy }: { runsAccuracy: DashboardRunAccu
               return (
                 <div className="rounded-md border bg-background px-3 py-2 text-xs shadow-md">
                   <p className="font-medium">{point.label}{point.inProgress ? ' (in progress)' : ''}</p>
-                  <p className="text-muted-foreground">{point.value.toFixed(1)}%</p>
+                  <p className="text-muted-foreground">{formatPercent(point.value)}</p>
                 </div>
               )
             }}

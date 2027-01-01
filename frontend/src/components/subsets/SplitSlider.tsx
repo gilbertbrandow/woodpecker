@@ -2,6 +2,7 @@ import type * as React from 'react'
 import { useRef, useEffect, useCallback } from 'react'
 import { cn } from '../../lib/utils'
 import { rendersContent } from '../../lib/reactNode'
+import { formatPercent } from '../../lib/format'
 
 export interface SliderSegment {
   key: string
@@ -158,7 +159,7 @@ export function SplitSlider({
           )}
           {seg.percentage > 0 && (
             <span className="absolute bottom-0.5 left-1.5 text-[9px] font-semibold tabular-nums text-foreground/60 dark:text-white dark:drop-shadow-[0_1px_1px_rgba(0,0,0,0.35)]">
-              {seg.percentage}%
+              {formatPercent(seg.percentage, 0)}
             </span>
           )}
         </div>

@@ -25,6 +25,7 @@ import { toast } from '../../lib/toast'
 import { useUserFilterSpec } from '../../hooks/useUserFilterSpec'
 import { DATA_ICONS } from '../../lib/icons'
 import { PuzzleTypeBar, RatingRangeText, formatRatingRange } from './SubsetComposition'
+import { puzzleTally } from '../../lib/format'
 
 const PAGE_SIZE = 20
 
@@ -117,9 +118,15 @@ export function SubsetsTable({ selectedId, onSelect, onCountChange }: SubsetsTab
       accessorKey: 'puzzleCount',
       header: 'Puzzles',
       meta: { icon: DATA_ICONS.puzzles },
-      cell: ({ row }) => (
-        <span className="tabular-nums text-muted-foreground">{row.original.puzzleCount}</span>
-      ),
+      cell: ({ row }) => {
+        const tally = puzzleTally(row.original.activeCount ?? row.original.puzzleCount, row.original.puzzleCount)
+        return (
+          <span className="tabular-nums text-muted-foreground">
+            {tally.held}
+            {tally.target !== null && <span className="text-muted-foreground/60"> {tally.target}</span>}
+          </span>
+        )
+      },
     }))
 
     cols.push(serverCol({

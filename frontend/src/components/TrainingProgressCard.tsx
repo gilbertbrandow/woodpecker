@@ -10,6 +10,7 @@ import {
 import type { TrainingProgressData, TrainingProgressPoint } from '../lib/api'
 import { ChartContainer, ChartTooltip, type ChartConfig } from './ui/chart'
 import { buildCalendarTicks } from '../lib/chartUtils'
+import { RESOLVED_AGAINST_SCHEDULE } from '../lib/progressCopy'
 
 const PROGRESS_CONFIG: ChartConfig = {
   actual: { label: 'Actual', color: 'hsl(var(--chart-1))' },
@@ -47,7 +48,7 @@ export function TrainingProgressCard({
       <div className="mb-4">
         <p className="text-sm font-semibold">Training progress</p>
         <p className="mt-1 text-xs text-muted-foreground">
-          Cumulative puzzles completed vs schedule targets
+          {RESOLVED_AGAINST_SCHEDULE}
         </p>
       </div>
       <ChartContainer config={PROGRESS_CONFIG} className={grow ? 'flex-1 min-h-0 min-w-0 w-full' : 'h-64 min-w-0 w-full'}>

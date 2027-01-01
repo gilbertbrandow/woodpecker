@@ -5,6 +5,7 @@ import { Input } from '../ui/input'
 import { cn } from '../../lib/utils'
 import { ThemeSlider } from './ThemeSlider'
 import { ignoreHandledError } from '../../lib/noop'
+import { formatDecimal } from '../../lib/format'
 
 export const THEME_WEIGHT_EXCLUDED = 0
 export const THEME_WEIGHT_REQUIRED = 4
@@ -34,7 +35,7 @@ export function summarizeThemeWeights(weights: Record<string, number>): string {
 function weightLabel(weight: number): string {
   if (isExcludedWeight(weight)) return 'Excluded'
   if (isRequiredWeight(weight)) return 'Required'
-  return weight.toFixed(1)
+  return formatDecimal(weight)
 }
 
 interface ThemeWeightsProps {

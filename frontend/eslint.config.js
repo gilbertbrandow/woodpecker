@@ -97,6 +97,9 @@ export default defineConfig([
       '@eslint-react/no-missing-context-display-name': 'error',
       'woodpecker/no-style-prop': 'error',
       'woodpecker/use-stat-group': 'error',
+      'woodpecker/use-progress-copy': 'error',
+      'woodpecker/use-formatters': 'error',
+      'woodpecker/sentence-case': 'error',
       '@stylistic/jsx-self-closing-comp': 'error',
       '@stylistic/jsx-shorthand-boolean': 'error',
       '@stylistic/jsx-shorthand-fragment': 'error',
@@ -130,6 +133,14 @@ export default defineConfig([
   {
     files: ['src/components/StatGroup.tsx'],
     rules: { 'woodpecker/use-stat-group': 'off' },
+  },
+  {
+    files: ['src/lib/format.ts'],
+    rules: { 'woodpecker/use-formatters': 'off' },
+  },
+  {
+    files: ['src/lib/progressCopy.ts'],
+    rules: { 'woodpecker/use-progress-copy': 'off' },
   },
   {
     files: ['package.json'],

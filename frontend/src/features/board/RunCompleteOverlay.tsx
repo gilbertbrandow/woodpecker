@@ -4,6 +4,7 @@ import { X } from 'lucide-react'
 import { useNavigate } from '@tanstack/react-router'
 import { Button } from '../../components/ui/button'
 import type { RunTrainingItemOverview } from '../../lib/api'
+import { runName } from '../../lib/progressCopy'
 
 interface RunCompleteOverlayProps {
   overlayData: NonNullable<RunTrainingItemOverview['runCompleteOverlay']>
@@ -35,7 +36,7 @@ export function RunCompleteOverlay({
 
   const title = overlayData.isTrainingComplete
     ? 'Training complete!'
-    : `Run ${overlayData.runIndex + 1} complete!`
+    : `${runName(overlayData.runIndex)} complete!`
 
   let body = 'Ready to head back?'
   if (overlayData.isTrainingComplete) {

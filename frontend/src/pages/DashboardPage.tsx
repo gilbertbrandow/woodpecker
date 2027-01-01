@@ -11,9 +11,11 @@ import { TrainingRunPicker } from '../components/dashboard/TrainingRunPicker'
 import { StatusBadge, trainingStateToStatusValue } from '../components/StatusBadge'
 import { Button } from '../components/ui/button'
 import { Skeleton } from '../components/ui/skeleton'
-import { cn, formatSolveTimeMs } from '../lib/utils'
+import { cn } from '../lib/utils'
 import { ignoreHandledError } from '../lib/noop'
 import { StatGroup } from '../components/StatGroup'
+import { runName, runOfTotal } from '../lib/progressCopy'
+import { formatClockMs, formatPercent, formatSignedClockMs, formatSignedPercent } from '../lib/format'
 
 const AccuracyChart = React.lazy(() =>
   import('../components/dashboard/AccuracyChart').then((m) => ({ default: m.AccuracyChart })),
@@ -37,17 +39,6 @@ function formatMs(ms: number): string {
   return `${totalSeconds % 60}s`
 }
 
-function formatSolveTimeDelta(ms: number): string {
-  let sign = ''
-  if (ms > 0) sign = '+'
-  else if (ms < 0) sign = '-'
-  const abs = Math.abs(ms)
-  const totalSecs = Math.floor(abs / 1000)
-  const m = Math.floor(totalSecs / 60)
-  const s = totalSecs % 60
-  return `${sign}${m}:${String(s).padStart(2, '0')}`
-}
-
 // ---------------------------------------------------------------------------
 // Status card copy
 // ---------------------------------------------------------------------------
@@ -56,44 +47,44 @@ function statusCardTitle(card: DashboardStatusCard): string {
   switch (card.state) {
     case 'training_completed':          return 'Training completed'
     case 'training_aborted':            return 'Training aborted'
-    case 'run_completed':               return `Run #${(card.runIndex ?? 0) + 1}`
+    case 'run_completed':               return runName(card.runIndex ?? 0)
     case 'not_started':                 return 'Ready to start'
     case 'active_run_ahead':
     case 'active_run_on_track':
     case 'active_run_behind':
-    case 'active_run_overdue':          return `Run #${(card.runIndex ?? 0) + 1}`
+    case 'active_run_overdue':          return runName(card.runIndex ?? 0)
     case 'scheduled_break':             return 'On a break'
-    case 'overdue_to_start_next_run':   return `Ready for Run #${(card.nextRunIndex ?? 0) + 1}`
+    case 'overdue_to_start_next_run':   return `Ready for ${runName(card.nextRunIndex ?? 0)}`
   }
 }
 
 function statusCardBody(card: DashboardStatusCard): string {
-  const runNum = (card.runIndex ?? 0) + 1
+  const runIndex = card.runIndex ?? 0
   const totalRuns = card.totalRuns ?? 0
   const resolved = card.resolvedCount ?? 0
   const total = card.totalItems ?? 0
   const before = card.puzzlesToSolveBeforeTomorrow ?? 0
-  const nextRunNum = (card.nextRunIndex ?? 0) + 1
+  const nextRunIndex = card.nextRunIndex ?? 0
 
   switch (card.state) {
     case 'not_started':
       return `You haven't started yet. Work your way through all the puzzles in each of the ${totalRuns} run${totalRuns !== 1 ? 's' : ''} to complete your training.`
     case 'active_run_ahead':
-      return `You're on Run ${runNum} of ${totalRuns}. You've resolved ${resolved} of ${total} puzzles and you're ahead of pace — great work.`
+      return `You're on ${runOfTotal(runIndex, totalRuns)}. You've resolved ${resolved} of ${total} puzzles and you're ahead of schedule — great work.`
     case 'active_run_on_track':
-      return `You're on Run ${runNum} of ${totalRuns}. You've resolved ${resolved} of ${total} puzzles and you're right on schedule.`
+      return `You're on ${runOfTotal(runIndex, totalRuns)}. You've resolved ${resolved} of ${total} puzzles and you're on schedule.`
     case 'active_run_behind':
-      return `You're on Run ${runNum} of ${totalRuns}. You've resolved ${resolved} of ${total} puzzles. You're a little behind — try to get ${before} more done today to stay on track.`
+      return `You're on ${runOfTotal(runIndex, totalRuns)}. You've resolved ${resolved} of ${total} puzzles. You're a little behind — resolve ${before} more today to get back on schedule.`
     case 'active_run_overdue':
-      return `You're on Run ${runNum} of ${totalRuns}. You've resolved ${resolved} of ${total} puzzles. This run is overdue — keep pushing to finish.`
+      return `You're on ${runOfTotal(runIndex, totalRuns)}. You've resolved ${resolved} of ${total} puzzles. This run is overdue — keep pushing to finish.`
     case 'scheduled_break': {
-      const completedRunNum = card.nextRunIndex ?? 1
-      return `Run ${completedRunNum} of ${totalRuns} is done. You're on a scheduled break before Run ${nextRunNum}. Rest up — you have ${formatMs(card.breakRemainingMs ?? 0)} remaining.`
+      const completedRunIndex = (card.nextRunIndex ?? 1) - 1
+      return `${runOfTotal(completedRunIndex, totalRuns)} is done. You're on a scheduled break before ${runName(nextRunIndex)}. Rest up — you have ${formatMs(card.breakRemainingMs ?? 0)} remaining.`
     }
     case 'overdue_to_start_next_run':
-      return `Your break ended ${formatMs(card.elapsedSinceBreakEndMs ?? 0)} ago. Run ${nextRunNum} of ${totalRuns} is ready — jump back in whenever you're ready.`
+      return `Your break ended ${formatMs(card.elapsedSinceBreakEndMs ?? 0)} ago. ${runOfTotal(nextRunIndex, totalRuns)} is ready — jump back in whenever you're ready.`
     case 'run_completed':
-      return `Run ${runNum} of ${totalRuns} is complete. Well done — start your next run after your scheduled break.`
+      return `${runOfTotal(runIndex, totalRuns)} is complete. Well done — start your next run after your scheduled break.`
     case 'training_completed':
       return `You've finished all ${totalRuns} run${totalRuns !== 1 ? 's' : ''}. Your training is complete — great job seeing it through.`
     case 'training_aborted':
@@ -111,10 +102,10 @@ function metricCardDisplay(
   const valueMs = cards?.avgSolveTime.valueMs ?? null
   const deltaMs = cards?.avgSolveTime.deltaMs ?? null
   return {
-    accuracyValue: valuePct !== null ? `${valuePct.toFixed(1)}%` : '0%',
-    accuracyDelta: deltaPct !== null ? `${deltaPct >= 0 ? '+' : ''}${deltaPct.toFixed(1)}%` : null,
-    solveTimeValue: valueMs !== null ? formatSolveTimeMs(valueMs) : '0:00',
-    solveTimeDelta: deltaMs !== null ? formatSolveTimeDelta(deltaMs) : null,
+    accuracyValue: formatPercent(valuePct ?? 0),
+    accuracyDelta: deltaPct !== null ? formatSignedPercent(deltaPct) : null,
+    solveTimeValue: formatClockMs(valueMs ?? 0),
+    solveTimeDelta: deltaMs !== null ? formatSignedClockMs(deltaMs) : null,
   }
 }
 
@@ -126,7 +117,7 @@ function statusCardBadge(state: DashboardStatusCard['state']) {
 
 function primaryActionLabel(action: DashboardPrimaryAction): string {
   if (action.type === 'continue_run') return 'Continue run'
-  return `Start Run ${action.runIndex + 1}`
+  return `Start ${runName(action.runIndex)}`
 }
 
 // ---------------------------------------------------------------------------

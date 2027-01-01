@@ -2,8 +2,8 @@ import type * as React from 'react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../components/ui/tooltip'
 import { StatGroup, type StatItem } from '../../components/StatGroup'
 import { DeltaBadge } from './DeltaBadge'
-import { formatSolveTimeMs } from '../../lib/utils'
 import type { RunTrainingItemOverview } from '../../lib/api'
+import { formatClockMs, formatDecimal } from '../../lib/format'
 
 interface OverviewStatsSectionProps {
   accuracy: RunTrainingItemOverview['stats']['accuracy']
@@ -19,7 +19,7 @@ export function averageStats({ accuracy, averageSolveTime }: OverviewStatsSectio
           <Tooltip>
             <TooltipTrigger asChild>
               <span className="cursor-default">
-                {accuracy.valuePct !== null ? accuracy.valuePct.toFixed(2) : '—'}
+                {accuracy.valuePct !== null ? formatDecimal(accuracy.valuePct, 2) : '—'}
               </span>
             </TooltipTrigger>
             <TooltipContent>
@@ -28,7 +28,7 @@ export function averageStats({ accuracy, averageSolveTime }: OverviewStatsSectio
                 : null}
             </TooltipContent>
           </Tooltip>
-          <DeltaBadge delta={accuracy.deltaPct} goodWhenPositive format={(n) => n.toFixed(2)} />
+          <DeltaBadge delta={accuracy.deltaPct} goodWhenPositive format={(n) => formatDecimal(n, 2)} />
         </span>
       ),
     },
@@ -39,7 +39,7 @@ export function averageStats({ accuracy, averageSolveTime }: OverviewStatsSectio
           <Tooltip>
             <TooltipTrigger asChild>
               <span className="cursor-default">
-                {averageSolveTime.valueMs !== null ? formatSolveTimeMs(averageSolveTime.valueMs) : '—'}
+                {averageSolveTime.valueMs !== null ? formatClockMs(averageSolveTime.valueMs) : '—'}
               </span>
             </TooltipTrigger>
             <TooltipContent>
@@ -51,7 +51,7 @@ export function averageStats({ accuracy, averageSolveTime }: OverviewStatsSectio
           <Tooltip>
             <TooltipTrigger asChild>
               <span>
-                <DeltaBadge delta={averageSolveTime.deltaMs} goodWhenPositive={false} format={formatSolveTimeMs} />
+                <DeltaBadge delta={averageSolveTime.deltaMs} goodWhenPositive={false} format={formatClockMs} />
               </span>
             </TooltipTrigger>
             <TooltipContent>Solve time compared to your average for this run</TooltipContent>

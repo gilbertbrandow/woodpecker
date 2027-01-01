@@ -14,19 +14,6 @@ export function formatNumber(n: number): string {
   return n.toLocaleString('sv-SE').replace(',', '.')
 }
 
-export function formatSolveTime(seconds: number): string {
-  const m = Math.floor(seconds / 60)
-  const s = seconds % 60
-  return `${m}:${s.toString().padStart(2, '0')}`
-}
-
-export function formatSolveTimeMs(ms: number): string {
-  const totalSeconds = Math.round(ms / 1000)
-  const m = Math.floor(totalSeconds / 60)
-  const s = totalSeconds % 60
-  return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`
-}
-
 export function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, {
     year: 'numeric',

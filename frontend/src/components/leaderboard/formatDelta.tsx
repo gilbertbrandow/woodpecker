@@ -1,4 +1,5 @@
 import type * as React from 'react'
+import { formatSignedPercent } from '../../lib/format'
 
 function deltaColorClass(delta: number): string {
   if (delta > 0) return 'text-green-600 dark:text-green-400'
@@ -8,10 +9,9 @@ function deltaColorClass(delta: number): string {
 
 export function formatDelta(delta: number | null): React.ReactElement {
   if (delta === null) return <span className="text-muted-foreground">—</span>
-  const sign = delta > 0 ? '+' : ''
   return (
     <span className={`tabular-nums text-xs ${deltaColorClass(delta)}`}>
-      {sign}{delta.toFixed(1)}%
+      {formatSignedPercent(delta)}
     </span>
   )
 }

@@ -1,6 +1,7 @@
 import type * as React from 'react'
 import type { TrainingDetailStatus } from '../lib/api'
 import { StatusBadge } from './StatusBadge'
+import { resolvedOf, runName } from '../lib/progressCopy'
 
 function formatMs(ms: number): string {
   const totalSeconds = Math.floor(ms / 1000)
@@ -47,7 +48,7 @@ export function CurrentTrainingStatus({
           <div>
             <p className="font-medium text-foreground">Scheduled break</p>
             <p className="mt-0.5 text-muted-foreground">
-              {formatMs(status.breakRemainingMs ?? 0)} remaining before you should start run #{(status.nextRunIndex ?? 0) + 1}
+              {formatMs(status.breakRemainingMs ?? 0)} remaining before you should start {runName(status.nextRunIndex ?? 0)}
             </p>
           </div>
           <StatusBadge status="scheduled_break" />
@@ -61,7 +62,7 @@ export function CurrentTrainingStatus({
       <div className="mb-6 rounded-md border bg-muted/30 px-4 py-3 text-sm">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <div>
-            <p className="font-medium text-foreground">Ready for Run #{(status.nextRunIndex ?? 0) + 1}</p>
+            <p className="font-medium text-foreground">Ready for {runName(status.nextRunIndex ?? 0)}</p>
             <p className="mt-0.5 text-muted-foreground">
               Break ended {formatMs(status.elapsedSinceBreakEndMs ?? 0)} ago
             </p>
@@ -81,7 +82,7 @@ export function CurrentTrainingStatus({
       <div className="mb-6 rounded-md border px-4 py-3 text-sm">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div>
-            <p className="font-medium text-foreground">Run #{(status.runIndex ?? 0) + 1} overdue</p>
+            <p className="font-medium text-foreground">{runName(status.runIndex ?? 0)} overdue</p>
             {deadline && (
               <p className="mt-0.5 text-muted-foreground">Should have been completed {deadline}</p>
             )}
@@ -105,9 +106,9 @@ export function CurrentTrainingStatus({
     <div className="mb-6 rounded-md border px-4 py-3 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div>
-          <p className="font-medium text-foreground">Run #{(status.runIndex ?? 0) + 1}</p>
+          <p className="font-medium text-foreground">{runName(status.runIndex ?? 0)}</p>
           <p className="mt-0.5 text-muted-foreground">
-            {resolved} / {total} puzzles resolved
+            {resolvedOf(resolved, total)}
             {puzzlesBefore > 0 && `, expect ${puzzlesBefore} more before tomorrow`}
           </p>
         </div>

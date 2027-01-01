@@ -8,6 +8,7 @@ import { Slider } from '../ui/slider'
 import { ignoreHandledError } from '../../lib/noop'
 import { useDebounce } from '../../hooks/useDebounce'
 import { useQueryResults } from '../../hooks/useQueryResults'
+import { formatPercent } from '../../lib/format'
 
 export interface OpeningValue {
   items: string[]
@@ -78,7 +79,7 @@ export function OpeningSelector({ value, onChange, disabled = false, hideWarning
   const strengthLabel = (): string => {
     if (value.strength === 0) return 'Off'
     if (value.strength === 1) return 'Hard filter'
-    return `${Math.round(value.strength * 100)}%`
+    return formatPercent(value.strength * 100, 0)
   }
 
   return (

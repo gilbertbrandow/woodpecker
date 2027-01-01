@@ -27,7 +27,7 @@ export function TrainingListPage(): React.ReactElement | null {
       </div>
 
       <WhatIsThisDrawer
-        triggerLabel="What is a Training?"
+        triggerLabel="What is a training?"
         title={<><CONCEPT_ICONS.Training className="h-4 w-4" />Training</>}
         description="A user's active instance of working through a Schedule. Any user can create a Training from any existing Schedule, whether their own or another user's. It is through a Training that the user actually solves puzzles, by working through the Runs defined by the Schedule."
       />

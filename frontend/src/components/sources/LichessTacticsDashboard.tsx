@@ -12,6 +12,7 @@ import type { LichessTacticsSourceRunMetadata } from '../../lib/api'
 import { fadedBarShape } from '../ui/chart-shapes'
 import { useChartsReady } from '../../hooks/useChartsReady'
 import { StatGroup } from '../StatGroup'
+import { formatPercent } from '../../lib/format'
 
 const THEME_BAR_LABEL_MAX_CHARS = 8
 const CHART_COLOR = 'hsl(var(--chart-1))'
@@ -56,7 +57,7 @@ export function LichessTacticsDashboard({ metadata }: Props): React.ReactElement
           {
             label: 'With openings',
             value: formatNumber(metadata.tacticsWithOpeningsCount),
-            detail: metadata.totalTacticsAfterRun > 0 ? `${withOpeningsPct}% of all tactics` : undefined,
+            detail: metadata.totalTacticsAfterRun > 0 ? `${formatPercent(withOpeningsPct)} of all tactics` : undefined,
           },
         ]}
       />
