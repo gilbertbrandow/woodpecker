@@ -53,7 +53,7 @@ const SETUP_ITEMS: NavItem[] = [
   { label: 'Schedules', to: '/app/schedules', icon: CONCEPT_ICONS.Schedule },
 ]
 
-const FOOTER_ITEMS: NavItem[] = [
+const RESOURCE_ITEMS: NavItem[] = [
   { label: 'About the method', to: '/app/about', icon: ScrollText },
   { label: 'How does it work?', to: '/app/guide', icon: BookOpenText },
 ]
@@ -203,28 +203,14 @@ export function AppSidebar({ activeRun, collapsible = 'icon' }: AppSidebarProps)
             <NavGroup items={ADMIN_ITEMS} pathname={pathname} onNavigate={closeMobile} />
           </SidebarGroup>
         )}
+
+        <SidebarGroup className="group-data-[collapsible=icon]:py-0">
+          <SidebarGroupLabel>Resources</SidebarGroupLabel>
+          <NavGroup items={RESOURCE_ITEMS} pathname={pathname} onNavigate={closeMobile} />
+        </SidebarGroup>
       </SidebarContent>
       {user && (
         <SidebarFooter>
-          <div className="flex flex-col gap-1 mb-2">
-            {FOOTER_ITEMS.map(({ label, to, icon: Icon }) => {
-              const isActive = pathname.startsWith(to)
-              return (
-                <SidebarMenuButton
-                  key={to}
-                  asChild
-                  isActive={isActive}
-                  tooltip={label}
-                  className="text-foreground/30 hover:text-foreground/60 hover:bg-transparent active:bg-transparent"
-                >
-                  <Link to={to} onClick={closeMobile}>
-                    <Icon className="h-4 w-4" />
-                    <span>{label}</span>
-                  </Link>
-                </SidebarMenuButton>
-              )
-            })}
-          </div>
           <SidebarMenu>
             <SidebarMenuItem>
               <DropdownMenu>

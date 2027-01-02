@@ -4,10 +4,12 @@ import { Outlet, useNavigate, useMatches, Link } from '@tanstack/react-router'
 import { SidebarProvider, SidebarInset, SidebarTrigger, useSidebar } from './ui/sidebar'
 import { Separator } from './ui/separator'
 import { AppSidebar } from './AppSidebar'
-import { Footer } from './Footer'
+import { Footer, GITHUB_URL, BOOK_URL } from './Footer'
+import { buttonVariants } from './ui/button'
+import { cn } from '../lib/utils'
 import { ThemeToggle } from './ThemeToggle'
 import { useAuth } from '../context/auth'
-import { Menu } from 'lucide-react'
+import { BookMarked, Menu } from 'lucide-react'
 import { CONCEPT_ICONS } from '../lib/icons'
 import { AppLogo } from './AppLogo'
 import { useActiveRun } from '../hooks/useActiveRun'
@@ -65,6 +67,8 @@ function AppBreadcrumb(): React.ReactElement | null {
   )
 }
 
+const HEADER_LINK = cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'h-8 gap-1.5 px-2.5 text-xs text-muted-foreground hover:text-foreground')
+
 function AppShellHeader(): React.ReactElement {
   const { toggleSidebar } = useSidebar()
   return (
@@ -84,13 +88,23 @@ function AppShellHeader(): React.ReactElement {
           </button>
         </div>
       </div>
-      {/* Desktop: sidebar trigger left, breadcrumb center, continue button far right */}
+      {/* Desktop: sidebar trigger left, breadcrumb center, GitHub and book links far right */}
       <div className="hidden w-full sm:flex sm:items-center sm:gap-2">
         <SidebarTrigger />
         <Separator orientation="vertical" className="h-4" />
         <ThemeToggle />
         <Separator orientation="vertical" className="h-4 mr-1" />
         <AppBreadcrumb />
+        <div className="ml-auto flex shrink-0 items-center gap-1">
+          <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" aria-label="Star on GitHub" className={HEADER_LINK}>
+            <img src="/github.svg" alt="" className="h-3.5 w-3.5 dark:invert" />
+            <span className="hidden lg:inline">Star on GitHub</span>
+          </a>
+          <a href={BOOK_URL} target="_blank" rel="noopener noreferrer" aria-label="Get the book" className={HEADER_LINK}>
+            <BookMarked className="h-3.5 w-3.5" />
+            <span className="hidden lg:inline">Get the book</span>
+          </a>
+        </div>
       </div>
     </header>
   )
