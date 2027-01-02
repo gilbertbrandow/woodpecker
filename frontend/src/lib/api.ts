@@ -235,48 +235,8 @@ export interface LichessTactic {
   opening: TrainingItemOpening | null
 }
 
-export type LichessTacticRow = LichessTactic & { sourceType: 'LICHESS_TACTIC' }
-
-export interface ScrapedPositionalRow {
-  trainingItemId: number
-  sourceType: 'SCRAPED_POSITIONAL'
-  internalId: number
-  analysisUrl: string
-  trainingUrl: string | null
-  ratingDisplay: string | null
-  difficulty: number
-  difficultyLabel: string
-  difficultyMinRating: number | null
-  difficultyMaxRating: number | null
-  themes: { name: string; displayName: string }[]
-  opening: TrainingItemOpening | null
-}
-
-export interface DecoyRow {
-  trainingItemId: number
-  sourceType: 'DECOY'
-  bestCp: number
-  analysisUrl: string
-  trainingUrl: string | null
-  ratingDisplay: string | null
-  opening: TrainingItemOpening | null
-}
-
-export type TrainingItemRow = LichessTacticRow | ScrapedPositionalRow | DecoyRow
-
-export type SortColumn = 'rating' | 'popularity' | 'nb_plays'
-export type SortOrder = 'asc' | 'desc'
-
 export interface LichessTacticPage {
   puzzles: LichessTactic[]
-  page: number
-  pageSize: number
-  totalPages: number
-  total: number
-}
-
-export interface TrainingItemPage {
-  puzzles: TrainingItemRow[]
   page: number
   pageSize: number
   totalPages: number
@@ -370,11 +330,6 @@ export interface ScheduleSummary {
   puzzleOrder: PuzzleOrder | null
   createdAt: string
   lockedAt: string | null
-}
-
-export interface ScheduleInsightPoint {
-  date: string
-  puzzlesPerDay: number
 }
 
 export interface RunTarget {
@@ -1206,19 +1161,6 @@ export const api = {
     lock: (id: number): Promise<Subset> => request(`/subsets/${id}/lock`, { method: 'POST' }),
     listRuns: (subsetId: number) =>
       tableSource<SubsetRunRow>()(tableContracts.subsetRuns, { path: { subset_id: subsetId } }),
-    getTrainingItems: (
-      id: number,
-      page?: number,
-      sort?: SortColumn,
-      order?: SortOrder,
-    ): Promise<TrainingItemPage> => {
-      const params = new URLSearchParams()
-      if (page !== undefined) params.set('page', String(page))
-      if (sort) params.set('sort', sort)
-      if (order) params.set('order', order)
-      const qs = params.toString()
-      return request(`/subsets/${id}/puzzles${qs ? `?${qs}` : ''}`)
-    },
     discardTrainingItem: (id: number, trainingItemId: number): Promise<void> =>
       request(`/subsets/${id}/puzzles/${trainingItemId}`, { method: 'DELETE' }),
     restoreTrainingItem: (id: number, trainingItemId: number): Promise<void> =>
@@ -1252,8 +1194,6 @@ export const api = {
     lock: (id: number): Promise<Schedule> =>
       request(`/schedules/${id}/lock`, { method: 'POST' }),
     delete: (id: number): Promise<void> => request(`/schedules/${id}`, { method: 'DELETE' }),
-    insights: (id: number): Promise<ScheduleInsightPoint[]> =>
-      request<{ data: ScheduleInsightPoint[] }>(`/schedules/${id}/insights`).then((r) => r.data),
     getMyTraining: (scheduleId: number): Promise<MyScheduleTraining | null> =>
       request<{ training: MyScheduleTraining | null }>(`/schedules/${scheduleId}/training/me`)
         .then((r) => r.training),

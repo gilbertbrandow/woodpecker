@@ -1,12 +1,9 @@
 import { PageWrapper } from '../components/PageWrapper'
 import { ignoreHandledError } from '../lib/noop'
-import { cn } from '../lib/utils'
-import { useChartsReady } from '../hooks/useChartsReady'
 import type * as React from "react";
 import { useState, useEffect } from "react";
-import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import { useNavigate, useParams } from "@tanstack/react-router";
 import { toast } from "../lib/toast";
-import { ChevronDown, Lock, Plus, Trash2 } from "lucide-react";
 import { useAuth } from "../context/auth";
 import {
   api,
@@ -16,73 +13,23 @@ import {
   type ScheduleRunDef,
   type PuzzleOrder,
   type Subset,
-  type ScheduleInsightPoint,
 } from "../lib/api";
 import { ScheduleRunLeaderboard } from "../components/leaderboard/ScheduleRunLeaderboard";
-import { AreaChart, Area, XAxis, YAxis } from "recharts";
-import {
-  ChartContainer,
-  ChartTooltip,
-  type ChartConfig,
-} from "../components/ui/chart";
-import {
-  Tabs,
-  TabsList,
-  TabsTrigger,
-  TabsContent,
-} from "../components/ui/tabs";
-import { UserAvatar } from "../components/UserAvatar";
-import { ProgressBar } from "../components/ProgressBar";
-import { StatusBadge } from "../components/StatusBadge";
+import { ScheduleCalendar } from "../components/schedules/ScheduleCalendar";
+import { schedulePlan } from "../lib/schedulePlan";
 import { TrainingTable } from "../components/participations/TrainingTable";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "../components/ui/table";
-import { Button } from "../components/ui/button";
-import { Input } from "../components/ui/input";
-import {
-  AlertDialog,
-  AlertDialogTrigger,
-  AlertDialogContent,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogCancel,
-  AlertDialogAction,
-} from "../components/ui/alert-dialog";
+import { useActiveRun } from "../hooks/useActiveRun";
 import { useSetBreadcrumbTitle } from "../hooks/useSetBreadcrumbTitle";
-import {
-  Collapsible,
-  CollapsibleTrigger,
-  CollapsibleContent,
-} from "../components/ui/collapsible";
-import { RadioGroup, RadioGroupItem } from "../components/ui/radio-group";
-import {
-  DurationInput,
-  formatDuration,
-} from "../components/schedules/DurationInput";
-import { formatDate, formatNumber } from "../lib/utils";
-import { ConceptIcon } from "../components/ConceptIcon";
+import { formatDuration } from "../components/schedules/DurationInput";
+import { formatNumber } from "../lib/utils";
+import { RunsEditor } from "../components/schedules/RunsEditor";
+import { FailedPuzzlesField, PuzzleOrderField } from "../components/schedules/ScheduleOptions";
 import { StatGroup } from "../components/StatGroup";
 import { useMyTrainingForSchedule } from "../hooks/useMyTrainingForSchedule";
-import { runName } from '../lib/progressCopy'
+import { ScheduleTabs } from "./ScheduleTabs";
+import { ConfigSection } from "../components/entity/EntityPage";
 
 const MAX_RUNS = 20;
-
-const INSIGHTS_CONFIG: ChartConfig = {
-  puzzlesPerDay: { label: "Puzzles / day", color: "hsl(var(--chart-1))" },
-};
-
-function formatTickDate(v: string): string {
-  const d = new Date(v + "T12:00:00");
-  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
-}
 
 function buildConfig(
   runs: ScheduleRunDef[],
@@ -100,35 +47,6 @@ function buildConfig(
   };
 }
 
-
-function SectionTrigger({
-  title,
-  description,
-  open,
-  ...rest
-}: {
-  title: string;
-  description: string;
-  open: boolean;
-} & React.ComponentPropsWithoutRef<"button">): React.ReactElement {
-  return (
-    <button
-      type="button"
-      className="flex h-8 w-full items-center justify-between border-b text-left"
-      {...rest}
-    >
-      <span className="flex items-center gap-2 text-sm font-medium">
-        <ChevronDown
-          className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200', open && 'rotate-180')}
-        />
-        {title}
-      </span>
-      <span className="hidden text-xs text-muted-foreground sm:block">
-        {description}
-      </span>
-    </button>
-  );
-}
 
 export function SchedulePage(): React.ReactElement | null {
   const { user, loading: authLoading } = useAuth();
@@ -148,21 +66,14 @@ export function SchedulePage(): React.ReactElement | null {
 
   const [isSaving, setIsSaving] = useState(false);
 
-  const [runsOpen, setRunsOpen] = useState(true);
-  const [orderOpen, setOrderOpen] = useState(true);
-  const [repetitionOpen, setRepetitionOpen] = useState(true);
 
   const [enrolling, setEnrolling] = useState(false)
 
-  const [activeTab, setActiveTab] = useState("configuration");
-  const [insightsData, setInsightsData] = useState<ScheduleInsightPoint[] | null>(null);
-  const [insightsLoading, setInsightsLoading] = useState(false);
-  const chartsReady = useChartsReady();
-  const [statsOpen, setStatsOpen] = useState(true);
-  const [usedByOpen, setUsedByOpen] = useState(true);
-  const [leaderboardOpen, setLeaderboardOpen] = useState(true);
+  const [planStart] = useState(() => new Date());
+
 
   useSetBreadcrumbTitle(schedule?.name, undefined, 'Schedule')
+  const { data: activeRun } = useActiveRun()
   const { myTraining, reload: reloadMyTraining } = useMyTrainingForSchedule(id, schedule?.status === "locked")
 
   useEffect(() => {
@@ -184,18 +95,6 @@ export function SchedulePage(): React.ReactElement | null {
           setMaxRepeats(s.config.failed_repetition.max_repeats ?? 2);
         }
         setIsDirty(false);
-        if (s.status === "locked") {
-          setRunsOpen(false);
-          setOrderOpen(false);
-          setRepetitionOpen(false);
-          setActiveTab("insights");
-          setInsightsLoading(true);
-          api.schedules
-            .insights(s.id)
-            .then((data) => { setInsightsData(data); })
-            .catch(ignoreHandledError)
-            .finally(() => { setInsightsLoading(false); });
-        }
         return api.subsets.get(s.subsetId);
       })
       .then((sub) => { setSubset(sub); })
@@ -203,20 +102,6 @@ export function SchedulePage(): React.ReactElement | null {
       .finally(() => { setPageLoading(false); });
   }, [id, user]);
 
-  const loadInsights = (): void => {
-    if (insightsData !== null || insightsLoading) return;
-    setInsightsLoading(true);
-    api.schedules
-      .insights(id)
-      .then((data) => { setInsightsData(data); })
-      .catch(ignoreHandledError)
-      .finally(() => { setInsightsLoading(false); });
-  };
-
-  const changeTab = (tab: string): void => {
-    setActiveTab(tab);
-    if (tab === "insights") loadInsights();
-  };
 
   if (authLoading || !user) return null;
 
@@ -238,22 +123,13 @@ export function SchedulePage(): React.ReactElement | null {
 
   const locked = schedule.status === "locked";
   const isOwn = schedule.createdBy.id === user.id;
-  const showActions = isOwn && !locked;
 
-  const totalHours = runs.reduce(
-    (sum, r) => sum + r.target_hours + r.break_after_hours,
-    0,
-  );
   const canLock = runs.length > 0;
 
   const puzzleCount = subset?.puzzleCount ?? 0;
-  const runDays = runs.map((r) => Math.max(1, Math.round(r.target_hours / 24)));
-  const totalActiveDays = runDays.reduce((s, d) => s + d, 0);
-  const totalAttempts = puzzleCount * runs.length;
-  const peakPuzzlesPerDay =
-    puzzleCount > 0 && runDays.length > 0
-      ? Math.round(puzzleCount / Math.min(...runDays))
-      : 0;
+  const savedRuns = schedule.config?.runs ?? [];
+  const savedHours = savedRuns.reduce((sum, r) => sum + r.target_hours + r.break_after_hours, 0);
+  const savedDays = schedulePlan(savedRuns, puzzleCount, planStart);
 
   const markDirty = (): void => { setIsDirty(true); };
 
@@ -277,33 +153,32 @@ export function SchedulePage(): React.ReactElement | null {
     }
   };
 
-  const handleDelete = async (): Promise<void> => {
+  const handleDelete = async (): Promise<boolean> => {
     try {
       await api.schedules.delete(id);
-      toast.success("Schedule deleted", {
-        description: "The schedule has been removed.",
-      });
-      void navigate({ to: "/app" });
-    } catch { }
+      void navigate({ to: "/app/schedules" });
+      return true;
+    } catch {
+      return false;
+    }
   };
 
-  const handleSave = async (): Promise<void> => {
+  const handleSave = async (): Promise<boolean> => {
     setIsSaving(true);
     try {
       const config = buildConfig(runs, puzzleOrder, failedMode, maxRepeats);
       const updated = await api.schedules.update(id, { config });
       setSchedule(updated);
       setIsDirty(false);
-      toast.success("Configuration saved", {
-        description: "Your settings have been saved.",
-      });
+      return true;
     } catch {
+      return false;
     } finally {
       setIsSaving(false);
     }
   };
 
-  const handleLock = async (): Promise<void> => {
+  const handleLock = async (): Promise<boolean> => {
     try {
       if (isDirty) {
         setIsSaving(true);
@@ -314,630 +189,84 @@ export function SchedulePage(): React.ReactElement | null {
       }
       const updated = await api.schedules.lock(id);
       setSchedule(updated);
-      setRunsOpen(false);
-      setOrderOpen(false);
-      setRepetitionOpen(false);
-      toast.success("Schedule locked", {
-        description: "This schedule is now ready for use.",
-      });
+      return true;
     } catch {
       setIsSaving(false);
+      return false;
     }
   };
 
-  const updateRun = (
-    index: number,
-    field: keyof ScheduleRunDef,
-    hours: number,
-  ): void => {
-    setRuns((prev) =>
-      prev.map((r, i) => (i === index ? { ...r, [field]: hours } : r)),
-    );
-    markDirty();
-  };
+  const configSections = (
+          <div className="flex flex-col gap-8">
+        <ConfigSection title="Runs and breaks" description="Each run is one pass through every puzzle in the subset. Set how long each run lasts, and how long to rest before the next one.">
+            <RunsEditor
+              runs={runs}
+              onChange={(next) => { setRuns(next); markDirty(); }}
+              puzzleCount={puzzleCount}
+              maxRuns={MAX_RUNS}
+              editable={!locked}
+              disabled={isSaving}
+            />
+          </ConfigSection>
 
-  const addRun = (): void => {
-    setRuns((prev) => [...prev, { target_hours: 168, break_after_hours: 0 }]);
-    markDirty();
-  };
+        <ConfigSection title="Puzzle order" description="Controls the order puzzles are presented within each run.">
+            <PuzzleOrderField
+              value={puzzleOrder}
+              onChange={(v) => { setPuzzleOrder(v); markDirty(); }}
+              disabled={locked || isSaving}
+            />
+          </ConfigSection>
 
-  const removeRun = (index: number): void => {
-    setRuns((prev) => prev.filter((_, i) => i !== index));
-    markDirty();
-  };
+        <ConfigSection title="Failed puzzles" description="What happens when you fail a puzzle within a run.">
+            <FailedPuzzlesField
+              mode={failedMode}
+              repeats={maxRepeats}
+              onModeChange={(m) => { setFailedMode(m); markDirty(); }}
+              onRepeatsChange={(n) => { setMaxRepeats(n); markDirty(); }}
+              disabled={locked || isSaving}
+            />
+          </ConfigSection>
+          </div>
+  );
+
+  const planStats = !savedDays.some((d) => d.puzzles > 0) ? (
+    <p className="text-sm text-muted-foreground">No plan yet. Save at least one run, and fill the subset with puzzles.</p>
+  ) : (
+    <div className="flex flex-col gap-4">
+      <StatGroup
+        stats={[
+          { label: 'Total attempts', value: formatNumber(puzzleCount * savedRuns.length) },
+          { label: 'Total duration', value: formatDuration(savedHours) },
+          { label: 'Active days', value: `${formatNumber(savedDays.filter((d) => d.puzzles > 0).length)} days` },
+          { label: 'Peak daily demand', value: formatNumber(Math.round(Math.max(...savedDays.map((d) => d.puzzles)))), detail: 'puzzles a day' },
+        ]}
+      />
+      <ScheduleCalendar runs={savedRuns} puzzleCount={puzzleCount} start={planStart} />
+    </div>
+  );
 
   return (
-    <PageWrapper>
-<div className="mb-6 flex flex-col items-start gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h1 className="flex items-center gap-2 text-xl font-semibold"><ConceptIcon concept="Schedule" />{schedule.name}</h1>
-            <StatusBadge status={schedule.status} />
-            <span className="text-sm text-muted-foreground">
-              {formatDuration(schedule.totalHours)}
-            </span>
-          </div>
-        </div>
-
-        {showActions && (
-          <div className="flex items-center gap-2">
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button size="sm" variant="outline" disabled={isSaving}>
-                  <Trash2 className="mr-1.5 h-3.5 w-3.5" />
-                  Delete
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Delete this schedule?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    &quot;{schedule.name}&quot; will be permanently removed. This cannot
-                    be undone.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction onClick={() => void handleDelete()}>
-                    Delete
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => void handleSave()}
-              disabled={!isDirty || isSaving}
-            >
-              {isSaving ? "Saving…" : "Save configuration"}
-            </Button>
-
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button size="sm" disabled={!canLock || isSaving}>
-                  <Lock className="mr-1.5 h-3.5 w-3.5" />
-                  Lock in
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Lock this schedule?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    Locking is permanent. The schedule configuration cannot be
-                    changed after this.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction onClick={() => void handleLock()}>
-                    Lock
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-          </div>
-        )}
-      </div>
-
-      {subset && (
-        <div className="mb-6 rounded-lg border bg-card">
-          <div className="border-b px-4 py-2.5">
-            <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-              Subset
-            </span>
-          </div>
-          <Link
-            to="/app/subsets/$subsetId"
-            params={{ subsetId: String(subset.id) }}
-            className="flex cursor-pointer items-center gap-4 px-4 py-3 transition-colors hover:bg-muted/50"
-          >
-            <span className="flex min-w-0 flex-1 items-center gap-2">
-              <ConceptIcon concept="Subset" className="h-4 w-4 shrink-0 text-muted-foreground" />
-              <span className="truncate font-medium">{subset.name}</span>
-            </span>
-            <StatusBadge status={subset.status} />
-            <span className="shrink-0 whitespace-nowrap text-sm tabular-nums text-muted-foreground">
-              {subset.puzzleCount} puzzles
-            </span>
-            {subset.lockedAt && (
-              <span className="hidden shrink-0 whitespace-nowrap text-sm text-muted-foreground sm:block">
-                {new Date(subset.lockedAt).toLocaleDateString(undefined, {
-                  year: "numeric",
-                  month: "short",
-                  day: "numeric",
-                })}
-              </span>
-            )}
-          </Link>
-        </div>
-      )}
-
-      {locked && (
-        <div className="mb-6 rounded-lg border bg-card">
-          <div className="border-b px-4 py-2.5">
-            <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-              My training
-            </span>
-          </div>
-
-          {myTraining === undefined && (
-            <div className="px-4 py-3">
-              <p className="text-sm text-muted-foreground">Loading…</p>
-            </div>
-          )}
-          {myTraining === null && (
-            <div className="flex items-center gap-3 px-4 py-3">
-              <p className="flex-1 text-sm text-muted-foreground">
-                You are not training this schedule.
-              </p>
-              <Button size="sm" onClick={() => void handleEnroll()} disabled={enrolling}>
-                {enrolling ? "Starting…" : "Start training"}
-              </Button>
-            </div>
-          )}
-          {myTraining && (
-            <Link
-              to="/app/training/$trainingId"
-              params={{ trainingId: String(myTraining.id) }}
-              className="flex cursor-pointer items-center gap-6 px-4 py-3 transition-colors hover:bg-muted/50"
-            >
-              <UserAvatar user={{ displayName: user.displayName, avatarUrl: user.avatarUrl, isPresent: user.isPresent, countryCode: user.countryCode }} className="h-7 w-7" />
-              <ProgressBar
-                value={myTraining.totalPuzzles > 0 ? Math.round((myTraining.completedPuzzles / myTraining.totalPuzzles) * 100) : 0}
-                tooltipLabel={`${myTraining.completedPuzzles} / ${myTraining.totalPuzzles} puzzles`}
-                className="w-40 shrink-0"
-              />
-              <div className="flex shrink-0 flex-1 items-center justify-end gap-4">
-                <StatusBadge status={myTraining.status} />
-                <span className="hidden whitespace-nowrap text-xs text-muted-foreground sm:block">
-                  {formatDate(myTraining.startedAt)}
-                </span>
-              </div>
-            </Link>
-          )}
-        </div>
-      )}
-
-      <Tabs value={activeTab} onValueChange={changeTab} className="mt-2">
-        <TabsList className="mb-6">
-          <TabsTrigger value="configuration">Configuration</TabsTrigger>
-          <TabsTrigger value="insights">Insights</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="configuration">
-          {locked && (
-            <div className="mb-6 flex items-center gap-2 rounded-md border px-4 py-3 text-sm text-muted-foreground">
-              <Lock className="h-4 w-4 shrink-0" />
-              This schedule is locked. Configuration cannot be changed.
-            </div>
-          )}
-
-          <div className="flex flex-col gap-4">
-        <Collapsible open={runsOpen} onOpenChange={setRunsOpen}>
-          <CollapsibleTrigger asChild>
-            <SectionTrigger
-              title="Runs"
-              description="Each run is one complete pass through all puzzles."
-              open={runsOpen}
-            />
-          </CollapsibleTrigger>
-          <CollapsibleContent>
-            <div className="pt-4">
-              <div className="flex flex-col gap-4">
-                  <div className="overflow-x-auto rounded-md border">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead className="w-full"><span className="flex items-center gap-1.5"><ConceptIcon concept="Run" className="h-3.5 w-3.5 text-muted-foreground" />Run</span></TableHead>
-                          <TableHead className="whitespace-nowrap">Duration</TableHead>
-                          <TableHead className="whitespace-nowrap">Break after</TableHead>
-                          {!locked && <TableHead />}
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {runs.map((run, i) => (
-                          // eslint-disable-next-line @eslint-react/no-array-index-key -- runs have no identity beyond their position in the schedule
-                          <TableRow key={i}>
-                            <TableCell className="whitespace-nowrap text-sm text-muted-foreground tabular-nums">
-                              {runName(i)}
-                            </TableCell>
-                            <TableCell className="whitespace-nowrap">
-                              <DurationInput
-                                value={run.target_hours}
-                                onChange={(h) => { updateRun(i, "target_hours", h); }}
-                                disabled={locked || isSaving}
-                              />
-                            </TableCell>
-                            <TableCell className="whitespace-nowrap">
-                              {i === runs.length - 1 ? (
-                                <span className="text-sm text-muted-foreground/50">N/A</span>
-                              ) : (
-                                <DurationInput
-                                  value={run.break_after_hours}
-                                  onChange={(h) => { updateRun(i, "break_after_hours", h); }}
-                                  disabled={locked || isSaving}
-                                  allowZero
-                                />
-                              )}
-                            </TableCell>
-                            {!locked && (
-                              <TableCell className="whitespace-nowrap">
-                                {runs.length > 1 && (
-                                  <button
-                                    type="button"
-                                    onClick={() => { removeRun(i); }}
-                                    disabled={isSaving}
-                                    className="flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40"
-                                    aria-label="Remove run"
-                                  >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                  </button>
-                                )}
-                              </TableCell>
-                            )}
-                          </TableRow>
-                        ))}
-                        {!locked && runs.length < MAX_RUNS && (
-                          <TableRow
-                            className="cursor-pointer text-muted-foreground hover:bg-muted/50"
-                            onClick={() => { if (!isSaving) addRun(); }}
-                          >
-                            <TableCell colSpan={4} className="text-sm">
-                              <span className="flex items-center gap-1.5">
-                                <Plus className="h-3.5 w-3.5" />
-                                Add run
-                              </span>
-                            </TableCell>
-                          </TableRow>
-                        )}
-                      </TableBody>
-                    </Table>
-                  </div>
-                </div>
-            </div>
-          </CollapsibleContent>
-        </Collapsible>
-
-        <Collapsible open={orderOpen} onOpenChange={setOrderOpen}>
-          <CollapsibleTrigger asChild>
-            <SectionTrigger
-              title="Puzzle order"
-              description="Controls the order puzzles are presented within each run."
-              open={orderOpen}
-            />
-          </CollapsibleTrigger>
-          <CollapsibleContent>
-            <div className="py-6">
-              <RadioGroup
-                value={puzzleOrder}
-                onValueChange={(v) => {
-                  setPuzzleOrder(v as PuzzleOrder);
-                  markDirty();
-                }}
-                disabled={locked || isSaving}
-                className="gap-4"
-              >
-                {(
-                  [
-                    {
-                      value: "random",
-                      label: "Random",
-                      description:
-                        "Shuffled independently at the start of each run.",
-                    },
-                    {
-                      value: "fixed",
-                      label: "Fixed",
-                      description:
-                        "Follows the subset's curation order. Identical across runs.",
-                    },
-                    {
-                      value: "rating_asc",
-                      label: "Rating ↑",
-                      description: "Easiest first. Identical across runs.",
-                    },
-                    {
-                      value: "rating_desc",
-                      label: "Rating ↓",
-                      description: "Hardest first. Identical across runs.",
-                    },
-                  ] as const
-                ).map((opt) => (
-                  <div key={opt.value} className="flex items-start gap-3">
-                    <RadioGroupItem
-                      value={opt.value}
-                      id={`order-${opt.value}`}
-                      className="mt-0.5"
-                    />
-                    <label
-                      htmlFor={`order-${opt.value}`}
-                      className="flex flex-col gap-0.5 cursor-pointer"
-                    >
-                      <span className="text-sm font-medium">{opt.label}</span>
-                      <span className="text-xs text-muted-foreground">
-                        {opt.description}
-                      </span>
-                    </label>
-                  </div>
-                ))}
-              </RadioGroup>
-            </div>
-          </CollapsibleContent>
-        </Collapsible>
-
-        <Collapsible open={repetitionOpen} onOpenChange={setRepetitionOpen}>
-          <CollapsibleTrigger asChild>
-            <SectionTrigger
-              title="Failed puzzles"
-              description="What happens when you fail a puzzle within a run."
-              open={repetitionOpen}
-            />
-          </CollapsibleTrigger>
-          <CollapsibleContent>
-            <div className="py-6">
-              <RadioGroup
-                value={failedMode}
-                onValueChange={(v) => {
-                  setFailedMode(v as "none" | "queue");
-                  markDirty();
-                }}
-                disabled={locked || isSaving}
-                className="gap-4"
-              >
-                <div className="flex items-start gap-3">
-                  <RadioGroupItem
-                    value="none"
-                    id="failed-none"
-                    className="mt-0.5"
-                  />
-                  <label
-                    htmlFor="failed-none"
-                    className="flex flex-col gap-0.5 cursor-pointer"
-                  >
-                    <span className="text-sm font-medium">No repetition</span>
-                    <span className="text-xs text-muted-foreground">
-                      Failure is recorded. Puzzle is not repeated in this run.
-                    </span>
-                  </label>
-                </div>
-                <div className="flex items-start gap-3">
-                  <RadioGroupItem
-                    value="queue"
-                    id="failed-queue"
-                    className="mt-0.5"
-                  />
-                  <label
-                    htmlFor="failed-queue"
-                    className="flex flex-col gap-0.5 cursor-pointer"
-                  >
-                    <span className="text-sm font-medium">Re-queue</span>
-                    <span className="text-xs text-muted-foreground">
-                      Failed puzzle is appended to the end of the remaining
-                      queue.
-                    </span>
-                  </label>
-                </div>
-              </RadioGroup>
-
-              {failedMode === "queue" && (
-                <div className="mt-4 flex items-center gap-2">
-                  <span className="text-sm text-muted-foreground">
-                    Repeat up to
-                  </span>
-                  <Input
-                    type="number"
-                    min={1}
-                    max={5}
-                    value={maxRepeats}
-                    onChange={(e) => {
-                      const v = parseInt(e.target.value, 10);
-                      if (!isNaN(v)) {
-                        setMaxRepeats(Math.min(5, Math.max(1, v)));
-                        markDirty();
-                      }
-                    }}
-                    disabled={locked || isSaving}
-                    className="h-8 w-16 text-sm tabular-nums"
-                  />
-                  <span className="text-sm text-muted-foreground">time(s)</span>
-                </div>
-              )}
-            </div>
-          </CollapsibleContent>
-        </Collapsible>
-          </div>
-        </TabsContent>
-
-        <TabsContent value="insights">
-          <div className="flex flex-col gap-4">
-            <Collapsible open={leaderboardOpen} onOpenChange={setLeaderboardOpen}>
-              <CollapsibleTrigger asChild>
-                <button
-                  type="button"
-                  className="flex w-full items-center justify-between border-b pb-2.5 text-left"
-                >
-                  <span className="flex items-center gap-2 text-sm font-medium">
-                    <ChevronDown
-                      className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200', leaderboardOpen && 'rotate-180')}
-                    />
-                    Leaderboard
-                  </span>
-                  <span className="hidden text-xs text-muted-foreground sm:block">
-                    One row per run — sort by accuracy, solve time or attempts
-                  </span>
-                </button>
-              </CollapsibleTrigger>
-              <CollapsibleContent>
-                <div className="pt-4">
-                  <ScheduleRunLeaderboard
-                    scheduleId={id}
-                    currentUserId={user.id}
-                  />
-                </div>
-              </CollapsibleContent>
-            </Collapsible>
-
-            <Collapsible open={statsOpen} onOpenChange={setStatsOpen}>
-              <CollapsibleTrigger asChild>
-                <button
-                  type="button"
-                  className="flex w-full items-center justify-between border-b pb-2.5 text-left"
-                >
-                  <span className="flex items-center gap-2 text-sm font-medium">
-                    <ChevronDown
-                      className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200", statsOpen && "rotate-180")}
-                    />
-                    Stats
-                  </span>
-                  <span className="hidden text-xs text-muted-foreground sm:block">
-                    Daily puzzle targets over the schedule timeline
-                  </span>
-                </button>
-              </CollapsibleTrigger>
-              <CollapsibleContent>
-                <div className="flex flex-col gap-4 pt-4">
-                  {runs.length > 0 && puzzleCount > 0 && (
-                    <StatGroup
-                      stats={[
-                        { label: 'Total attempts', value: formatNumber(totalAttempts) },
-                        { label: 'Total duration', value: formatDuration(totalHours) },
-                        { label: 'Active days', value: `${formatNumber(totalActiveDays)} days` },
-                        { label: 'Peak daily demand', value: formatNumber(peakPuzzlesPerDay), detail: 'puzzles a day' },
-                      ]}
-                    />
-                  )}
-                  {insightsLoading && (
-                    <p className="text-sm text-muted-foreground">Loading…</p>
-                  )}
-                  {!insightsLoading &&
-                    insightsData?.length === 0 && (
-                      <p className="text-sm text-muted-foreground">
-                        No data — configure at least one run with a duration
-                        greater than zero.
-                      </p>
-                    )}
-                  {!insightsLoading &&
-                    insightsData !== null &&
-                    insightsData.length > 0 && (
-                      <div className="rounded-md border p-4">
-                        <div className="mb-4">
-                          <p className="text-sm font-semibold">
-                            Daily puzzle targets
-                          </p>
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            Average puzzles to complete each day to finish each
-                            run on time
-                          </p>
-                        </div>
-                        {chartsReady && (
-                          <ChartContainer
-                            config={INSIGHTS_CONFIG}
-                            className="h-64 min-w-0 w-full"
-                          >
-                            <AreaChart
-                              data={insightsData}
-                              margin={{ top: 4, right: 4, left: 0, bottom: 0 }}
-                            >
-                              <defs>
-                                <linearGradient
-                                  id="insightsGradient"
-                                  x1="0"
-                                  y1="0"
-                                  x2="0"
-                                  y2="1"
-                                >
-                                  <stop
-                                    offset="5%"
-                                    stopColor="var(--color-puzzlesPerDay)"
-                                    stopOpacity={0.8}
-                                  />
-                                  <stop
-                                    offset="95%"
-                                    stopColor="var(--color-puzzlesPerDay)"
-                                    stopOpacity={0.1}
-                                  />
-                                </linearGradient>
-                              </defs>
-                              <XAxis
-                                dataKey="date"
-                                tickLine={false}
-                                axisLine={false}
-                                interval={6}
-                                tick={{ fontSize: 10 }}
-                                tickFormatter={formatTickDate}
-                              />
-                              <YAxis
-                                tickLine={false}
-                                axisLine={false}
-                                tick={{ fontSize: 10 }}
-                                width={32}
-                              />
-                              <ChartTooltip
-                                content={({ active, payload }) => {
-                                  const point = payload.at(0)?.payload as ScheduleInsightPoint | undefined;
-                                  if (!active || point === undefined) return null;
-                                  return (
-                                    <div className="rounded-md border bg-background px-3 py-2 text-xs shadow-md">
-                                      <p className="font-medium">
-                                        {new Date(
-                                          point.date + "T12:00:00",
-                                        ).toLocaleDateString(undefined, {
-                                          weekday: "short",
-                                          month: "short",
-                                          day: "numeric",
-                                        })}
-                                      </p>
-                                      <p className="text-muted-foreground">
-                                        {point.puzzlesPerDay} puzzles / day
-                                      </p>
-                                    </div>
-                                  );
-                                }}
-                              />
-                              <Area
-                                type="step"
-                                dataKey="puzzlesPerDay"
-                                stroke="var(--color-puzzlesPerDay)"
-                                fill="url(#insightsGradient)"
-                                isAnimationActive={false}
-                              />
-                            </AreaChart>
-                          </ChartContainer>
-                        )}
-                      </div>
-                    )}
-                </div>
-              </CollapsibleContent>
-            </Collapsible>
-
-            <Collapsible open={usedByOpen} onOpenChange={setUsedByOpen}>
-              <CollapsibleTrigger asChild>
-                <button
-                  type="button"
-                  className="flex w-full items-center justify-between border-b pb-2.5 text-left"
-                >
-                  <span className="flex items-center gap-2 text-sm font-medium">
-                    <ChevronDown
-                      className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200", usedByOpen && "rotate-180")}
-                    />
-                    Used by
-                  </span>
-                  <span className="hidden text-xs text-muted-foreground sm:block">
-                    Users who trained with this schedule
-                  </span>
-                </button>
-              </CollapsibleTrigger>
-              <CollapsibleContent>
-                <div className="pt-4">
-                  <TrainingTable tableId="trainings" scheduleId={id} hideSchedule />
-                </div>
-              </CollapsibleContent>
-            </Collapsible>
-          </div>
-        </TabsContent>
-      </Tabs>
-    </PageWrapper>
+      <ScheduleTabs
+        p={{
+          schedule,
+          subset,
+          locked,
+          isOwn,
+          isDirty,
+          isSaving,
+          canLock,
+          myTrainingId: myTraining === undefined ? undefined : (myTraining?.id ?? null),
+          enrolling,
+          onEnroll: () => void handleEnroll(),
+          onSave: () => void handleSave().then((ok) => { if (ok) toast.success("Configuration saved", { description: "Your settings have been saved." }); }),
+          lock: handleLock,
+          remove: handleDelete,
+          activeRun,
+          configuration: configSections,
+          plan: planStats,
+          leaderboard: <ScheduleRunLeaderboard scheduleId={id} currentUserId={user.id} />,
+          trainings: <TrainingTable tableId="trainings" scheduleId={id} hideSchedule />,
+        }}
+      />
   );
 }

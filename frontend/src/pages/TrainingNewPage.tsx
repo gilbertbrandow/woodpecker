@@ -1,15 +1,18 @@
-import { PageWrapper } from '../components/PageWrapper'
 import * as React from 'react'
 import { useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { useAuth } from '../context/auth'
 import { api, type ScheduleSummary } from '../lib/api'
-import { Button } from '../components/ui/button'
 import { SchedulesTable } from '../components/schedules/SchedulesTable'
+import { EntityPage, configurationTab } from '../components/entity/EntityPage'
+import { scheduleBasic } from '../components/entity/entityBasics'
+import { startTrainingAction } from '../components/entity/entityActions'
+import { useActiveRun } from '../hooks/useActiveRun'
 
 export function TrainingNewPage(): React.ReactElement | null {
   const { user, loading } = useAuth()
   const navigate = useNavigate()
+  const { data: activeRun } = useActiveRun()
   const [selectedSchedule, setSelectedSchedule] = useState<ScheduleSummary | null>(null)
   const [enrolling, setEnrolling] = useState(false)
 
@@ -21,7 +24,7 @@ export function TrainingNewPage(): React.ReactElement | null {
 
   if (loading || !user) return null
 
-  const handleEnroll = async (): Promise<void> => {
+  const enroll = async (): Promise<void> => {
     if (!selectedSchedule) return
     setEnrolling(true)
     try {
@@ -38,25 +41,31 @@ export function TrainingNewPage(): React.ReactElement | null {
   }
 
   return (
-    <PageWrapper>
-      <div className="mb-6">
-        <h1 className="text-xl font-semibold">New training</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Select a schedule to start training.</p>
-      </div>
-
-      <div className="flex flex-col gap-6">
-        <SchedulesTable
-          selectedId={selectedSchedule?.id ?? null}
-          onSelect={(schedule) => { setSelectedSchedule(schedule); }}
-        />
-        <Button
-          className="self-start"
-          disabled={selectedSchedule === null || enrolling}
-          onClick={() => void handleEnroll()}
-        >
-          {enrolling ? 'Starting…' : 'Start training'}
-        </Button>
-      </div>
-    </PageWrapper>
+    <EntityPage
+      identity={{
+        concept: 'Training',
+        title: selectedSchedule?.name ?? 'New training',
+        status: null,
+        creator: user,
+        dated: null,
+        basics: selectedSchedule === null ? [] : [scheduleBasic(selectedSchedule.id, selectedSchedule.name)],
+      }}
+      tabs={[
+        configurationTab({
+          locked: false,
+          title: 'Which schedule to train',
+          description: 'Pick a locked schedule. Its first run starts right away, and you set goals for each run afterwards.',
+          content: (
+            <SchedulesTable
+              selectedId={selectedSchedule?.id ?? null}
+              onSelect={(schedule) => { setSelectedSchedule(schedule) }}
+            />
+          ),
+        }),
+      ]}
+      tab="configuration"
+      onTabChange={() => undefined}
+      primary={startTrainingAction(() => void enroll(), enrolling, activeRun, selectedSchedule === null ? 'Pick a schedule first.' : null)}
+    />
   )
 }

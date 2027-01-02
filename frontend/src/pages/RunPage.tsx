@@ -3,24 +3,17 @@ import type * as React from 'react'
 import { useState, useEffect, useMemo } from 'react'
 import { useNavigate, useParams } from '@tanstack/react-router'
 import { toast } from '../lib/toast'
-import { ChevronDown } from 'lucide-react'
+import { Play } from 'lucide-react'
 import { useAuth } from '../context/auth'
 import {
   api,
   type Run,
   type Training,
 } from '../lib/api'
-import { formatNumber, formatStartedAt, cn } from '../lib/utils'
+import { formatNumber } from '../lib/utils'
 import { useSetBreadcrumbTitle } from '../hooks/useSetBreadcrumbTitle'
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs'
-import {
-  Collapsible,
-  CollapsibleTrigger,
-  CollapsibleContent,
-} from '../components/ui/collapsible'
-import { Badge } from '../components/ui/badge'
-import { Button } from '../components/ui/button'
-import { Slider } from '../components/ui/slider'
+import { useTrainingDetailStatus } from '../hooks/useTrainingDetailStatus'
+import { runHeaderStatus } from '../components/StatusBadge'
 import {
   Table,
   TableBody,
@@ -29,112 +22,70 @@ import {
 } from '../components/ui/table'
 import { RunTrainingItemTable } from '../components/runs/RunTrainingItemTable'
 import { RunPaceCard } from '../features/board/RunPaceCard'
-import { UserAvatar } from '../components/UserAvatar'
-import { ConceptIcon } from '../components/ConceptIcon'
 import { StatGroup } from '../components/StatGroup'
 import { ignoreHandledError } from '../lib/noop'
-import { solveTimeRange } from '../lib/solveTimeRange'
+import { ConfigSection, EmptyState } from '../components/entity/EntityPage'
+import { RunTabs } from './RunTabs'
+import { GoalFields, goalFromTarget, type Goal } from '../components/training/GoalPlan'
 import { runName, trainingName } from '../lib/progressCopy'
-import { formatClock, formatClockMs, formatPercent } from '../lib/format'
+import { formatClockMs, formatPercent } from '../lib/format'
 
 function InsightsTab({ run }: { run: Run }): React.ReactElement {
-  const [breakdownOpen, setBreakdownOpen] = useState(true)
-  const [paceOpen, setPaceOpen] = useState(true)
-
   const resolvedCount = run.solvedCount + run.solvedWithRetriesCount + run.failedCount
   const accuracyPct =
-    resolvedCount > 0 ? (run.solvedCount / resolvedCount) * 100 : null
+    resolvedCount > 0 ? formatPercent((run.solvedCount / resolvedCount) * 100) : null
   const completionPct =
-    run.totalItems > 0 ? (resolvedCount / run.totalItems) * 100 : null
+    run.totalItems > 0 ? formatPercent((resolvedCount / run.totalItems) * 100) : null
 
   const avgMs = run.avgSolveTimeMs
   const fastestMs = run.fastestSolveTimeMs
 
   if (resolvedCount === 0) {
     return (
-      <div className="py-8 text-center text-sm text-muted-foreground">No data yet.</div>
+      <EmptyState
+        icon={<Play />}
+        title="No results yet"
+        description="Results show up here as you solve the puzzles in this run."
+      />
     )
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <Collapsible open={breakdownOpen} onOpenChange={setBreakdownOpen}>
-        <CollapsibleTrigger asChild>
-          <button
-            type="button"
-            className="flex w-full items-center justify-between border-b pb-2.5 text-left"
-          >
-            <span className="flex items-center gap-2 text-sm font-medium">
-              <ChevronDown
-                className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200', breakdownOpen && 'rotate-180')}
-              />
-              Breakdown
-            </span>
-            <span className="hidden text-xs text-muted-foreground sm:block">
-              Puzzle results for this run
-            </span>
-          </button>
-        </CollapsibleTrigger>
-        <CollapsibleContent>
-          <div className="pt-4">
-            <div className="rounded-md border">
-              <Table>
-                <TableBody>
-                  {(
-                    [
-                      ['Solved', run.solvedCount],
-                      ['Solved with retries', run.solvedWithRetriesCount],
-                      ['Failed', run.failedCount],
-                      ['Remaining', run.inProgressCount],
-                      ['Total', run.totalItems],
-                    ] as [string, number][]
-                  ).map(([label, count]) => (
-                    <TableRow key={label}>
-                      <TableCell className="text-sm">{label}</TableCell>
-                      <TableCell className="text-right tabular-nums text-sm">{formatNumber(count)}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          </div>
-        </CollapsibleContent>
-      </Collapsible>
-
+    <div className="flex flex-col gap-8">
       <StatGroup
         stats={[
-          { label: 'Accuracy', value: accuracyPct !== null ? formatPercent(accuracyPct) : '—' },
-          { label: 'Completion', value: completionPct !== null ? formatPercent(completionPct) : '—' },
+          { label: 'Accuracy', value: accuracyPct ?? '—' },
+          { label: 'Completion', value: completionPct ?? '—' },
           { label: 'Avg solve time', value: avgMs !== null ? formatClockMs(avgMs) : '—' },
           { label: 'Fastest', value: fastestMs !== null ? formatClockMs(fastestMs) : '—' },
         ]}
       />
 
-      {run.paceChart !== null && (
-        <Collapsible open={paceOpen} onOpenChange={setPaceOpen}>
-          <CollapsibleTrigger asChild>
-            <button
-              type="button"
-              className="flex w-full items-center justify-between border-b pb-2.5 text-left"
-            >
-              <span className="flex items-center gap-2 text-sm font-medium">
-                <ChevronDown
-                  className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200', paceOpen && 'rotate-180')}
-                />
-                Pace
-              </span>
-              <span className="hidden text-xs text-muted-foreground sm:block">
-                Actual & scheduled progress
-              </span>
-            </button>
-          </CollapsibleTrigger>
-          <CollapsibleContent>
-            <div className="pt-4">
-              <RunPaceCard chartData={run.paceChart} />
-            </div>
-          </CollapsibleContent>
-        </Collapsible>
-      )}
+      {run.paceChart !== null && <RunPaceCard chartData={run.paceChart} />}
+
+      <ConfigSection title="Breakdown" description="How each puzzle in this run ended.">
+        <div className="rounded-md border">
+          <Table>
+            <TableBody>
+              {(
+                [
+                  ['Solved', run.solvedCount],
+                  ['Solved with retries', run.solvedWithRetriesCount],
+                  ['Failed', run.failedCount],
+                  ['Remaining', run.inProgressCount],
+                  ['Total', run.totalItems],
+                ] as [string, number][]
+              ).map(([label, count]) => (
+                <TableRow key={label}>
+                  <TableCell className="text-sm">{label}</TableCell>
+                  <TableCell className="text-right tabular-nums text-sm">{formatNumber(count)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      </ConfigSection>
+
     </div>
   )
 }
@@ -149,33 +100,23 @@ function ConfigureTab({
   isOwner: boolean
 }): React.ReactElement {
   const runTarget = participation?.runTargets.find((t) => t.runIndex === run.runIndex)
-  const [accuracy, setAccuracy] = useState<number | null>(runTarget?.targetAccuracy ?? null)
-  const [minSolveSeconds, setMinSolveSeconds] = useState<number | null>(runTarget?.targetMinSolveSeconds ?? null)
-  const [maxSolveSeconds, setMaxSolveSeconds] = useState<number | null>(runTarget?.targetMaxSolveSeconds ?? null)
+  const [goal, setGoal] = useState<Goal>(() => goalFromTarget(runTarget))
   const [saving, setSaving] = useState(false)
 
   const [syncedTarget, setSyncedTarget] = useState(runTarget)
   if (syncedTarget !== runTarget) {
     setSyncedTarget(runTarget)
-    setAccuracy(runTarget?.targetAccuracy ?? null)
-    setMinSolveSeconds(runTarget?.targetMinSolveSeconds ?? null)
-    setMaxSolveSeconds(runTarget?.targetMaxSolveSeconds ?? null)
+    setGoal(goalFromTarget(runTarget))
   }
 
-  const isActive = run.status === 'active'
-
-  const saveTarget = async (
-    accuracyVal: number | null,
-    minVal: number | null,
-    maxVal: number | null,
-  ): Promise<void> => {
+  const save = async (g: Goal): Promise<void> => {
     if (saving) return
     setSaving(true)
     try {
       await api.training.setRunTarget(run.trainingId, run.runIndex, {
-        targetAccuracy: accuracyVal,
-        targetMinSolveSeconds: minVal,
-        targetMaxSolveSeconds: maxVal,
+        targetAccuracy: g.accuracy,
+        targetMinSolveSeconds: g.minSeconds,
+        targetMaxSolveSeconds: g.maxSeconds,
       })
       toast.success('Targets saved', { description: 'Your goals for this run have been updated.' })
     } catch {
@@ -184,89 +125,14 @@ function ConfigureTab({
     }
   }
 
-  const solveTimeLabel = (() => {
-    if (maxSolveSeconds === null || maxSolveSeconds === 0) return '—'
-    if (minSolveSeconds === null || minSolveSeconds === 0) return `${formatClock(maxSolveSeconds)} m:s`
-    return `${formatClock(minSolveSeconds)} – ${formatClock(maxSolveSeconds)} m:s`
-  })()
-
-  const handleSolveTimeChange = (values: (number | undefined)[]) => {
-    const { min, max } = solveTimeRange(values)
-    setMinSolveSeconds(min)
-    setMaxSolveSeconds(max)
-  }
-
-  const handleSolveTimeCommit = (values: (number | undefined)[]) => {
-    const { min, max } = solveTimeRange(values)
-    void saveTarget(accuracy, min, max)
-  }
-
   return (
-    <div className="flex flex-col gap-7">
-      <div className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex flex-col gap-0.5">
-            <span className="text-sm font-medium">Accuracy</span>
-            <span className="text-xs text-muted-foreground">
-              % of puzzles solved on the first attempt without failures
-            </span>
-          </div>
-          <span className="shrink-0 tabular-nums text-sm font-medium">
-            {accuracy !== null ? formatPercent(accuracy) : '—'}
-          </span>
-        </div>
-        <Slider
-          min={0}
-          max={100}
-          step={1}
-          value={[accuracy ?? 0]}
-          onValueChange={([v]) => { setAccuracy(v); }}
-          onValueCommit={([v]) => void saveTarget(v, minSolveSeconds, maxSolveSeconds)}
-          disabled={!isActive || saving || !isOwner}
-          className={accuracy === null ? 'opacity-40' : ''}
-        />
-        <div className="flex justify-between text-xs text-muted-foreground">
-          <span>0%</span>
-          <span>100%</span>
-        </div>
-      </div>
-
-      <div className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex flex-col gap-0.5">
-            <span className="text-sm font-medium">Solve time</span>
-            <span className="text-xs text-muted-foreground">
-              Target time window per puzzle — drag left thumb to set minimum, right for maximum
-            </span>
-          </div>
-          <span className="shrink-0 tabular-nums text-sm font-medium">
-            {solveTimeLabel}
-          </span>
-        </div>
-        <Slider
-          min={0}
-          max={600}
-          step={5}
-          value={[minSolveSeconds ?? 0, maxSolveSeconds ?? 0]}
-          onValueChange={handleSolveTimeChange}
-          onValueCommit={handleSolveTimeCommit}
-          disabled={!isActive || saving || !isOwner}
-          className={(minSolveSeconds === null && maxSolveSeconds === null) ? 'opacity-40' : ''}
-        />
-        <div className="flex justify-between text-xs text-muted-foreground">
-          <span>0:00</span>
-          <span>10:00</span>
-        </div>
-      </div>
-    </div>
+    <GoalFields
+      value={goal}
+      onChange={setGoal}
+      onCommit={(g) => void save(g)}
+      disabled={run.status !== 'active' || saving || !isOwner}
+    />
   )
-}
-
-const RUN_STATUS_LABELS: Record<Run['status'], string> = {
-  active: 'In progress',
-  completed: 'Completed',
-  aborted: 'Aborted',
-  not_started: 'Not started',
 }
 
 export function RunPage(): React.ReactElement | null {
@@ -287,6 +153,7 @@ export function RunPage(): React.ReactElement | null {
     [participation, runTrainingId],
   )
   useSetBreadcrumbTitle(run ? runName(run.runIndex) : undefined, breadcrumbParents, 'Run')
+  const trainingStatus = useTrainingDetailStatus(run?.status === 'active' ? run.trainingId : null)
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -326,69 +193,27 @@ export function RunPage(): React.ReactElement | null {
     )
   }
 
-  const isOwner = !!participation && participation.owner.id === user.id
+  if (!participation) {
+    return (
+      <PageWrapper>
+        <p className="text-sm text-muted-foreground">Loading…</p>
+      </PageWrapper>
+    )
+  }
 
-  const statsLine = `Started ${formatStartedAt(run.startedAt)}`
+  const isOwner = participation.owner.id === user.id
 
   return (
-    <PageWrapper>
-<div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h1 className="flex items-center gap-2 text-xl font-semibold"><ConceptIcon concept="Run" />{runName(run.runIndex)}</h1>
-            <Badge variant="outline">{RUN_STATUS_LABELS[run.status]}</Badge>
-          </div>
-          <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-muted-foreground">
-            {participation && (
-              <>
-                <UserAvatar user={participation.owner} className="h-4 w-4" />
-                <span>{participation.owner.displayName}</span>
-                <span className="text-muted-foreground/40">·</span>
-              </>
-            )}
-            <span>{statsLine}</span>
-          </div>
-        </div>
-        {run.status === 'active' && isOwner && (
-          <div className="flex items-center gap-2">
-            <Button
-              onClick={() =>
-                void navigate({
-                  to: '/app/runs/$runId/solve',
-                  params: { runId: runIdStr },
-                })
-              }
-              className="bg-foreground text-background hover:bg-foreground/90"
-            >
-              Continue
-            </Button>
-          </div>
-        )}
-      </div>
-
-      <Tabs defaultValue="configure">
-        <TabsList className="mb-6">
-          <TabsTrigger value="configure">Configure</TabsTrigger>
-          <TabsTrigger value="puzzles">
-            Puzzles{run.totalItems > 0 ? ` (${run.totalItems})` : ''}
-          </TabsTrigger>
-          <TabsTrigger value="insights">Insights</TabsTrigger>
-        </TabsList>
-        <TabsContent value="configure">
-          <ConfigureTab run={run} participation={participation} isOwner={isOwner} />
-        </TabsContent>
-        <TabsContent value="puzzles">
-          <RunTrainingItemTable
-            runId={runId}
-            runIdStr={runIdStr}
-            isActive={run.status === 'active'}
-          />
-        </TabsContent>
-        <TabsContent value="insights">
-          <InsightsTab run={run} />
-        </TabsContent>
-      </Tabs>
-
-    </PageWrapper>
+    <RunTabs
+      p={{
+        run,
+        training: participation,
+        status: runHeaderStatus(run.status, trainingStatus?.state ?? null),
+        isOwner,
+        goals: <ConfigureTab run={run} participation={participation} isOwner={isOwner} />,
+        overview: <InsightsTab run={run} />,
+        puzzles: <RunTrainingItemTable runId={runId} runIdStr={runIdStr} isActive={run.status === 'active'} />,
+      }}
+    />
   )
 }
