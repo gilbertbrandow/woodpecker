@@ -19,7 +19,7 @@ import {
   CollapsibleContent,
 } from "../ui/collapsible";
 import { Switch } from "../ui/switch";
-import { SplitSlider, type SliderSegment } from "./SplitSlider";
+import { SOURCE_SEGMENT_BG, SplitSlider, type SliderSegment } from "./SplitSlider";
 import { Tooltip, TooltipTrigger, TooltipContent } from "../ui/tooltip";
 import { Checkbox } from "../ui/checkbox";
 import { X } from "lucide-react";
@@ -76,12 +76,6 @@ const SOURCE_ABOUT_URLS: Record<TrainingItemSource, string> = {
   LICHESS_TACTIC: "/app/sources/lichess-tactics",
   SCRAPED_POSITIONAL: "/app/sources/scraped-positional-puzzles",
   DECOY: "/app/sources/decoys",
-};
-
-const SOURCE_BG: Record<TrainingItemSource, string> = {
-  LICHESS_TACTIC: "bg-cyan-50 dark:bg-cyan-950/30",
-  SCRAPED_POSITIONAL: "bg-indigo-50 dark:bg-indigo-950/30",
-  DECOY: "bg-amber-50 dark:bg-amber-950/30",
 };
 
 const SUBSET_REF_BG = "bg-zinc-100 dark:bg-zinc-800/50";
@@ -682,7 +676,7 @@ export function SourceCompositionEditor({
     ...SOURCE_ORDER.filter((s) => activeNames.includes(s)).map((s) => ({
       key: s,
       percentage: value.sources.find((e) => e.source === s)?.percentage ?? 0,
-      bgClass: SOURCE_BG[s],
+      bgClass: SOURCE_SEGMENT_BG[s],
       label: <TrainingItemTypeBadge source={s} />,
     })),
     ...value.subsetRefs.map((ref) => {
@@ -904,7 +898,7 @@ export function SourceCompositionEditor({
           Exclude subsets
         </p>
         <p className="text-xs text-muted-foreground">
-          You may add any number of existing subsets here whose training items are excluded from use in this new subset.
+          Puzzles in the subsets listed here are left out of this one.
         </p>
         <ExcludedSubsetsTable
           excluded={excludedSubsets}

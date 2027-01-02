@@ -1,3 +1,4 @@
+import { cn } from '../lib/utils'
 import * as React from 'react'
 import {
   ComposedChart,
@@ -21,11 +22,13 @@ const PROGRESS_CONFIG: ChartConfig = {
 interface TrainingProgressCardProps {
   progress: TrainingProgressData
   grow?: boolean
+  bordered?: boolean
 }
 
 export function TrainingProgressCard({
   progress,
   grow = false,
+  bordered = true,
 }: TrainingProgressCardProps): React.ReactElement {
   const { points, totalExpectedPuzzles } = progress
 
@@ -44,7 +47,7 @@ export function TrainingProgressCard({
   )
 
   return (
-    <div className={grow ? 'rounded-md border p-4 flex-1 min-h-72 flex flex-col' : 'rounded-md border p-4'}>
+    <div className={cn('p-4', bordered && 'rounded-md border', grow && 'flex min-h-72 flex-1 flex-col')}>
       <div className="mb-4">
         <p className="text-sm font-semibold">Training progress</p>
         <p className="mt-1 text-xs text-muted-foreground">

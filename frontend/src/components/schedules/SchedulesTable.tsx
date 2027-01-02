@@ -41,6 +41,7 @@ interface SchedulesTableProps {
   // Picker mode: rows act as radio buttons instead of navigating.
   selectedId?: number | null;
   onSelect?: (item: ScheduleSummary | null) => void;
+  emptyMessage?: React.ReactNode;
 }
 
 export function SchedulesTable({
@@ -49,6 +50,7 @@ export function SchedulesTable({
   tableId,
   selectedId,
   onSelect,
+  emptyMessage,
 }: SchedulesTableProps): React.ReactElement {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -118,32 +120,34 @@ export function SchedulesTable({
       }))
     }
 
-    cols.push(serverCol({
-      id: "subset",
-      accessorFn: (row) => row.subsetName,
-      header: "Subset",
-      meta: { icon: CONCEPT_ICONS.Subset },
-      cell: ({ row }) => (
-        <Link
-          to="/app/subsets/$subsetId"
-          params={{ subsetId: String(row.original.subsetId) }}
-          className="text-sm text-muted-foreground hover:underline"
-          title={row.original.subsetName}
-          onClick={(e) => { e.stopPropagation(); }}
-        >
-          {row.original.subsetName}
-        </Link>
-      ),
-    }))
+    if (subsetId === undefined) {
+      cols.push(serverCol({
+        id: "subset",
+        accessorFn: (row) => row.subsetName,
+        header: "Subset",
+        meta: { icon: CONCEPT_ICONS.Subset },
+        cell: ({ row }) => (
+          <Link
+            to="/app/subsets/$subsetId"
+            params={{ subsetId: String(row.original.subsetId) }}
+            className="text-sm text-muted-foreground hover:underline"
+            title={row.original.subsetName}
+            onClick={(e) => { e.stopPropagation(); }}
+          >
+            {row.original.subsetName}
+          </Link>
+        ),
+      }))
 
-    cols.push(serverCol({
-      accessorKey: "subsetPuzzleCount",
-      header: "Puzzles",
-      meta: { icon: DATA_ICONS.puzzles },
-      cell: ({ row }) => (
-        <span className="tabular-nums text-muted-foreground">{row.original.subsetPuzzleCount}</span>
-      ),
-    }))
+      cols.push(serverCol({
+        accessorKey: "subsetPuzzleCount",
+        header: "Puzzles",
+        meta: { icon: DATA_ICONS.puzzles },
+        cell: ({ row }) => (
+          <span className="tabular-nums text-muted-foreground">{row.original.subsetPuzzleCount}</span>
+        ),
+      }))
+    }
 
     cols.push(serverCol({
       accessorKey: "runCount",
@@ -227,7 +231,7 @@ export function SchedulesTable({
 
     return cols
      
-  }, [user, selectedId, pickerMode, deletingId, handleDelete]);
+  }, [user, selectedId, pickerMode, deletingId, handleDelete, subsetId]);
 
   const source = React.useMemo(() => api.schedules.list({ locked: pickerMode, subsetId }), [pickerMode, subsetId]);
 
@@ -264,7 +268,7 @@ export function SchedulesTable({
         });
       }}
       getRowClassName={pickerMode ? (row) => row.id === selectedId ? 'bg-muted' : '' : undefined}
-      emptyMessage={pickerMode ? 'No locked schedules match your filters.' : 'No schedules match your filters.'}
+      emptyMessage={emptyMessage ?? (pickerMode ? 'No locked schedules match your filters.' : 'No schedules match your filters.')}
     />
   );
 }
