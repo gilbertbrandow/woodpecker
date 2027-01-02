@@ -160,6 +160,31 @@ const useFormatters = {
   },
 }
 
+const isBottomBar = (classList) => {
+  const classes = classList.split(/\s+/).map((c) => c.split(':').pop())
+  return classes.includes('sticky') && classes.includes('bottom-0')
+}
+
+const noBottomActionBar = {
+  meta: {
+    type: 'problem',
+    docs: { description: 'Keep page actions in the entity tab bar, not in a bar stuck to the bottom' },
+    schema: [],
+    messages: {
+      bottomBar:
+        'Page actions go in the tab bar of EntityPage (its primary and overflow props), on every screen size. Do not pin an action bar to the bottom of the page.',
+    },
+  },
+  create(context) {
+    return {
+      JSXAttribute(node) {
+        if (node.name.type !== 'JSXIdentifier' || node.name.name !== 'className' || node.value === null) return
+        if (isBottomBar(stringsIn(node.value).join(' '))) context.report({ node, messageId: 'bottomBar' })
+      },
+    }
+  },
+}
+
 const CONCEPT_CAPITALISED_IN_LABEL = /\b(New|Create|Start|Continue|Lock|Delete|Abort|My) (Subset|Schedule|Training|Run|Source)s?\b/
 
 const sentenceCase = {
@@ -196,6 +221,7 @@ export default {
     'use-stat-group': useStatGroup,
     'use-progress-copy': useProgressCopy,
     'use-formatters': useFormatters,
+    'no-bottom-action-bar': noBottomActionBar,
     'sentence-case': sentenceCase,
   },
 }

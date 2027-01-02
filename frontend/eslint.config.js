@@ -99,6 +99,7 @@ export default defineConfig([
       'woodpecker/use-stat-group': 'error',
       'woodpecker/use-progress-copy': 'error',
       'woodpecker/use-formatters': 'error',
+      'woodpecker/no-bottom-action-bar': 'error',
       'woodpecker/sentence-case': 'error',
       '@stylistic/jsx-self-closing-comp': 'error',
       '@stylistic/jsx-shorthand-boolean': 'error',
@@ -137,6 +138,17 @@ export default defineConfig([
   {
     files: ['src/lib/format.ts'],
     rules: { 'woodpecker/use-formatters': 'off' },
+  },
+  {
+    files: ['src/pages/SubsetPage.tsx', 'src/pages/SchedulePage.tsx', 'src/pages/TrainingPage.tsx', 'src/pages/RunPage.tsx', 'src/pages/*Tabs.tsx', 'src/pages/SubsetNewPage.tsx', 'src/pages/ScheduleNewPage.tsx', 'src/pages/TrainingNewPage.tsx'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [{
+          group: ['**/components/ui/alert-dialog'],
+          message: 'Entity pages confirm lock, delete, clear and abort through EntityPage: give the action a confirm kind, and the shell shows the standard dialog.',
+        }],
+      }],
+    },
   },
   {
     files: ['src/lib/progressCopy.ts'],

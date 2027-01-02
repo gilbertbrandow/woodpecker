@@ -85,6 +85,17 @@ ruleTester.run('use-formatters', woodpecker.rules['use-formatters'], {
 
 const sentenceCaseErrors = [{ messageId: 'sentenceCase' }]
 
+ruleTester.run('no-bottom-action-bar', woodpecker.rules['no-bottom-action-bar'], {
+  valid: [
+    '<div className="sticky top-0" />',
+    '<div className="fixed inset-x-0 bottom-0" />',
+  ],
+  invalid: [
+    { code: '<div className="sticky bottom-0 border-t" />', errors: [{ messageId: 'bottomBar' }] },
+    { code: '<div className={cn("sm:sticky", "bottom-0")} />', errors: [{ messageId: 'bottomBar' }] },
+  ],
+})
+
 ruleTester.run('sentence-case', woodpecker.rules['sentence-case'], {
   valid: [
     'const leaf = "New subset"',

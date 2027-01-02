@@ -22,6 +22,8 @@ The config is deliberately strict and any warning fails the build:
 - `woodpecker/use-formatters`: no `toFixed`, `padStart`, `%` written after a value, or `toLocaleString()` / `toLocaleDateString()` / `toLocaleTimeString()` without a locale. Numbers, percentages and times go through `src/lib/format.ts`, the only file the rule skips. See "Numbers and times" below.
 - `woodpecker/use-progress-copy`: no hand-written run number or off-vocabulary progress words. Text like `Run #`, `` `Run ${i + 1}` ``, `Start run {n}`, "on track" or "puzzles completed" is reported anywhere but `src/lib/progressCopy.ts`. See "Progress copy" below.
 - `woodpecker/sentence-case`: labels like "New Subset", "Create Schedule" or "My Training" are reported; write "New subset", "Create schedule", "My training". Headings, buttons, tabs and breadcrumbs are all sentence case; a proper name (a source such as "Lichess Tactics", "The Woodpecker Method") keeps its capitals.
+- `woodpecker/no-bottom-action-bar`: no action bar pinned with `sticky bottom-0`. Page actions live in the entity page's tab bar. See "Entity pages" below.
+- Entity pages (`SubsetPage`, `SchedulePage`, `TrainingPage`, `RunPage`, their `*Tabs.tsx` and the three `*NewPage.tsx`) may not import `components/ui/alert-dialog`: confirmations come from `EntityPage`.
 
 Writing React 19 code:
 
@@ -88,6 +90,18 @@ Every headline figure (a count, an average, a total) goes through `StatGroup` in
 - `value` and `detail` take any `ReactNode`, so tooltips and `DeltaBadge` go inside them (see `averageStats` in `src/features/board/OverviewStatsSection.tsx`).
 - `className` only changes the layout, for example `sm:grid-cols-1` to stack the stats beside a card on the Dashboard. Never restyle the box or the figures.
 - Do not write a local `StatCard` or style a large tabular number by hand; `woodpecker/use-stat-group` fails the lint.
+
+## Entity pages
+
+Subset, Schedule, Training and Run detail pages, and the pages that create a subset, schedule or training, all render `EntityPage` from `src/components/entity/EntityPage.tsx`. The page describes itself as data and the shell draws it, so every page looks and behaves the same:
+
+- `identity`: concept, title, status (a `StatusValue`, drawn with `StatusBadge`), creator, one dated fact (`Created`, `Locked`, `Started`, `Completed` or `Aborted`) and the basics strip (`subsetBasic`, `scheduleBasic`, `trainingBasic` from `entityBasics.tsx`).
+- `primary`: at most one action, shown at the right of the sticky tab bar on every screen size (icon only on phones). Give it `disabledReason` instead of hiding it when it cannot run yet, so the user learns why.
+- `overflow`: the "⋯" menu.
+- An action with `confirm: 'lock' | 'delete' | 'clear' | 'abort'` opens the standard dialog and shows the standard toast when `onConfirm` resolves `true`. The copy lives in `entityConfirm.ts`.
+- Shared actions (`continueRunAction`, `lockAction`, `createScheduleAction`, `startTrainingAction`, …) live in `entityActions.tsx`. Reuse them rather than writing a label by hand.
+- Tabs come in the order Configuration, Overview, any extras, then the tab named after the child (Schedules, Trainings, Runs, Puzzles). Tab headings and descriptions never change with status.
+- Empty states inside a tab take no action button; they may offer `goTo` a tab. The tab bar holds the one primary action.
 
 ## Numbers and times
 
