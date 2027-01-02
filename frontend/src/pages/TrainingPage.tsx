@@ -1,9 +1,9 @@
 import { PageWrapper } from '../components/PageWrapper'
 import type * as React from 'react'
 import { useState, useEffect, useMemo, useCallback } from 'react'
-import { useNavigate, useParams, Link } from '@tanstack/react-router'
+import { useNavigate, useParams } from '@tanstack/react-router'
 import { toast } from '../lib/toast'
-import { Ban, ChevronDown, Loader2, Play } from 'lucide-react'
+import { Loader2, Target, Timer } from 'lucide-react'
 import type { ColumnDef, StockFeatures } from '@tanstack/react-table'
 import {
   ComposedChart,
@@ -20,45 +20,27 @@ import {
   type Training,
   type TrainingInsights,
   type TrainingProgressData,
-  type TrainingDetailStatus,
 } from '../lib/api'
 import {
   ChartContainer,
   ChartTooltip,
   type ChartConfig,
 } from '../components/ui/chart'
+import { useTrainingDetailStatus } from '../hooks/useTrainingDetailStatus'
 import { useSetBreadcrumbTitle } from '../hooks/useSetBreadcrumbTitle'
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs'
-import {
-  Collapsible,
-  CollapsibleTrigger,
-  CollapsibleContent,
-} from '../components/ui/collapsible'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '../components/ui/alert-dialog'
-import { Button } from '../components/ui/button'
-import { UserAvatar } from '../components/UserAvatar'
 import { StatusBadge, runStatusToStatusValue, trainingStateToStatusValue } from '../components/StatusBadge'
 import { ProgressBar } from '../components/ProgressBar'
 import { col, DataTable } from '../components/DataTable'
-import { formatDuration } from '../components/schedules/DurationInput'
-import { formatDate, formatStartedAt, cn } from '../lib/utils'
+import { formatDate } from '../lib/utils'
 import { TrainingProgressCard } from '../components/TrainingProgressCard'
 import { CurrentTrainingStatus } from '../components/CurrentTrainingStatus'
-import { ConceptIcon } from '../components/ConceptIcon'
 import { CONCEPT_ICONS, DATA_ICONS } from '../lib/icons'
 import { ignoreHandledError } from '../lib/noop'
 import { useChartsReady } from '../hooks/useChartsReady'
-import { PROGRESS_TITLE, resolvedOf, runName, trainingName } from '../lib/progressCopy'
-import { formatClock, formatPercent } from '../lib/format'
+import { TrainingTabs, type TrainingNextStep } from './TrainingTabs'
+import { GoalPlan, formatAccuracy, formatSolveWindow, goalFromTarget, type Goal } from '../components/training/GoalPlan'
+import { resolvedOf, runName, trainingName } from '../lib/progressCopy'
+import { formatPercent, formatClock } from '../lib/format'
 
 const ACCURACY_CONFIG: ChartConfig = {
   bar: { label: 'Accuracy %', color: 'hsl(var(--chart-1))' },
@@ -103,12 +85,9 @@ function buildSolveTimeData(insights: TrainingInsights | null, runs: RunSlot[], 
   })
 }
 
-function startRunLabel(isStarting: boolean, scheduledStartAt: string | null): string {
-  if (isStarting) return 'Starting…'
-  if (scheduledStartAt && new Date(scheduledStartAt) > new Date()) return 'Start run early'
-  return 'Start run'
+function isEarly(scheduledStartAt: string | null): boolean {
+  return scheduledStartAt !== null && new Date(scheduledStartAt) > new Date()
 }
-
 
 
 export function TrainingPage(): React.ReactElement | null {
@@ -120,18 +99,11 @@ export function TrainingPage(): React.ReactElement | null {
   const [training, setTraining] = useState<Training | null>(null)
   const [runs, setRuns] = useState<RunSlot[]>([])
   const [pageLoading, setPageLoading] = useState(true)
-  const [activeTab, setActiveTab] = useState('configure')
-  const [runsOpen, setRunsOpen] = useState(true)
-  const [progressOpen, setProgressOpen] = useState(true)
-  const [statsOpen, setStatsOpen] = useState(true)
-  const [showAbortDialog, setShowAbortDialog] = useState(false)
-  const [aborting, setAborting] = useState(false)
   const [startingIndex, setStartingIndex] = useState<number | null>(null)
   const [insights, setInsights] = useState<TrainingInsights | null>(null)
-  const [insightsLoading, setInsightsLoading] = useState(false)
   const [progress, setProgress] = useState<TrainingProgressData | null>(null)
-  const [detailStatus, setDetailStatus] = useState<TrainingDetailStatus | null>(null)
   const chartsReady = useChartsReady()
+  const [editedGoals, setEditedGoals] = useState<Partial<Record<number, Goal>>>({})
 
   useSetBreadcrumbTitle(training ? trainingName(training) : undefined, undefined, 'Training')
 
@@ -141,27 +113,13 @@ export function TrainingPage(): React.ReactElement | null {
     }
   }, [user, authLoading, navigate])
 
-  useEffect(() => {
-    if (!user || !training) return
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
-    api.training.getDetailStatus(training.id, tz).then(setDetailStatus).catch(ignoreHandledError)
-  }, [user, training])
+  const detailStatus = useTrainingDetailStatus(training === null ? null : training.id)
 
-  const changeTab = (tab: string): void => {
-    setActiveTab(tab)
-    if (tab !== 'insights' || !training) return
-    if (insights === null && !insightsLoading) {
-      setInsightsLoading(true)
-      api.training
-        .getInsights(training.id)
-        .then(setInsights)
-        .catch(ignoreHandledError)
-        .finally(() => { setInsightsLoading(false); })
-    }
-    if (progress === null) {
-      api.training.getProgress(training.id).then(setProgress).catch(ignoreHandledError)
-    }
-  }
+  useEffect(() => {
+    if (!training) return
+    api.training.getInsights(training.id).then(setInsights).catch(ignoreHandledError)
+    api.training.getProgress(training.id).then(setProgress).catch(ignoreHandledError)
+  }, [training])
 
   useEffect(() => {
     if (!user) return
@@ -190,17 +148,27 @@ export function TrainingPage(): React.ReactElement | null {
     }
   }, [startingIndex, training, id, navigate])
 
-  const handleAbortTraining = async (): Promise<void> => {
-    if (!training || aborting) return
-    setAborting(true)
+  const handleAbortTraining = async (): Promise<boolean> => {
+    if (!training) return false
     try {
       const updated = await api.training.abort(training.id)
       setTraining(updated)
-      toast.success('Training aborted', { description: 'Your progress has been saved.' })
+      return true
     } catch {
-    } finally {
-      setAborting(false)
-      setShowAbortDialog(false)
+      return false
+    }
+  }
+
+  const saveGoal = async (runIndex: number, goal: Goal): Promise<void> => {
+    if (!training) return
+    try {
+      await api.training.setRunTarget(training.id, runIndex, {
+        targetAccuracy: goal.accuracy,
+        targetMinSolveSeconds: goal.minSeconds,
+        targetMaxSolveSeconds: goal.maxSeconds,
+      })
+      toast.success('Goals saved', { description: `Your goals for ${runName(runIndex)} have been updated.` })
+    } catch {
     }
   }
 
@@ -216,11 +184,13 @@ export function TrainingPage(): React.ReactElement | null {
   )
   const solveTimeCompletedCount = solveTimeData.filter((d) => d.completed).length
 
+  const goalPlan = useMemo<Goal[]>(
+    () => Array.from({ length: training?.schedule.runCount ?? 0 }, (_, i) =>
+      editedGoals[i] ?? goalFromTarget(training?.runTargets.find((rt) => rt.runIndex === i))),
+    [training, editedGoals],
+  )
+
   const runColumns = useMemo<ColumnDef<StockFeatures, RunSlot>[]>(() => {
-    const canManage = !!training && !!user && training.owner.id === user.id && (training.status === 'not_started' || training.status === 'in_progress')
-    const completedCount = runs.filter((r) => r.status === 'completed').length
-    const hasActive = runs.some((r) => r.status === 'active')
-    const startableIndex = canManage && !hasActive && completedCount < training.schedule.runCount ? completedCount : null
     return [
       col({
         id: 'runIndex',
@@ -244,7 +214,7 @@ export function TrainingPage(): React.ReactElement | null {
       }),
       col({
         id: 'progress',
-        header: PROGRESS_TITLE,
+        header: 'Progress',
         meta: { icon: DATA_ICONS.progress },
         enableSorting: false,
         cell: ({ row }) => {
@@ -254,6 +224,26 @@ export function TrainingPage(): React.ReactElement | null {
           const progressValue = totalItems > 0 ? (resolved / totalItems) * 100 : 0
           const tooltipLabel = resolvedOf(resolved, totalItems)
           return <ProgressBar value={progressValue} tooltipLabel={tooltipLabel} className="w-28" />
+        },
+      }),
+      col({
+        id: 'goalAccuracy',
+        header: 'Accuracy goal',
+        meta: { icon: Target },
+        enableSorting: false,
+        cell: ({ row }) => {
+          const g = goalPlan.at(row.original.runIndex)
+          return <span className="text-sm tabular-nums text-muted-foreground">{g === undefined ? '—' : formatAccuracy(g)}</span>
+        },
+      }),
+      col({
+        id: 'goalSolveTime',
+        header: 'Solve time goal',
+        meta: { icon: Timer },
+        enableSorting: false,
+        cell: ({ row }) => {
+          const g = goalPlan.at(row.original.runIndex)
+          return <span className="text-sm tabular-nums text-muted-foreground">{g === undefined ? '—' : formatSolveWindow(g)}</span>
         },
       }),
       col({
@@ -283,50 +273,8 @@ export function TrainingPage(): React.ReactElement | null {
           </span>
         ),
       }),
-      {
-        id: 'actions',
-        header: '',
-        enableSorting: false,
-        enableHiding: false,
-        meta: { className: 'w-0', pinEnd: true },
-        cell: ({ row }) => {
-          const slot = row.original
-          if (slot.status === 'active' && slot.id !== null) {
-            return (
-              <div className="flex items-center justify-end gap-1.5">
-                <button
-                  type="button"
-                  onClick={(e) => { e.stopPropagation(); void navigate({ to: '/app/runs/$runId/solve', params: { runId: String(slot.id) } }) }}
-                  className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
-                  aria-label="Continue run"
-                >
-                  <Play className="h-3 w-3" />
-                </button>
-              </div>
-            )
-          }
-          if (slot.status === 'not_started' && slot.runIndex === startableIndex) {
-            const isStarting = startingIndex === slot.runIndex
-            return (
-              <div className="flex items-center justify-end gap-1.5">
-                <button
-                  type="button"
-                  disabled={isStarting}
-                  onClick={(e) => { e.stopPropagation(); void handleStartRun(slot.runIndex) }}
-                  className="flex h-6 items-center gap-1 rounded bg-primary px-2 text-xs text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50"
-                  aria-label="Start run"
-                >
-                  <Play className="h-3 w-3" />
-                  {startRunLabel(isStarting, slot.scheduledStartAt)}
-                </button>
-              </div>
-            )
-          }
-          return null
-        },
-      },
     ]
-  }, [training, user, navigate, runs, startingIndex, handleStartRun])
+  }, [goalPlan])
 
   if (authLoading || !user) return null
 
@@ -352,163 +300,8 @@ export function TrainingPage(): React.ReactElement | null {
   const isOwner = training.owner.id === user.id
   const completedRunCount = runs.filter((r) => r.status === 'completed').length
 
-  return (
-    <PageWrapper>
-
-      <div className="mb-6 flex flex-col items-start gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h1 className="flex items-center gap-2 text-xl font-semibold"><ConceptIcon concept="Training" />{schedule.name}</h1>
-            <StatusBadge status={trainingStateToStatusValue(detailStatus?.state ?? training.status)} />
-          </div>
-          <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-muted-foreground">
-            <UserAvatar user={training.owner} className="h-4 w-4" />
-            <span>{training.owner.displayName}</span>
-            <span className="text-muted-foreground/40">·</span>
-            <span>Started {formatStartedAt(training.startedAt)}</span>
-          </div>
-        </div>
-        {isOwner && training.status === 'in_progress' && (
-          <Button variant="destructive" size="sm" onClick={() => { setShowAbortDialog(true); }}>
-            Abort training
-          </Button>
-        )}
-      </div>
-
-      {training.status === 'aborted' && training.abortedAt && (
-        <div className="mb-6 flex items-start gap-3 rounded-md border border-amber-600/30 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:bg-amber-950/20 dark:text-amber-400">
-          <Ban className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>This training was aborted on {formatDate(training.abortedAt)}.{isOwner && (<> To train this schedule again, <Link to="/app/training/new" className="underline underline-offset-2 hover:opacity-75">start a new training</Link>.</>)}</span>
-        </div>
-      )}
-
-      {training.status === 'completed' && training.completedAt && (
-        <div className="mb-6 rounded-md border px-4 py-3 text-sm text-muted-foreground">
-          Completed on {formatDate(training.completedAt)}.
-        </div>
-      )}
-
-      {detailStatus && <CurrentTrainingStatus status={detailStatus} />}
-
-      <div className="mb-6 rounded-lg border bg-card">
-        <div className="border-b px-4 py-2.5">
-          <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            Schedule
-          </span>
-        </div>
-        <Link
-          to="/app/schedules/$scheduleId"
-          params={{ scheduleId: String(schedule.id) }}
-          className="flex cursor-pointer items-center gap-4 px-4 py-3 transition-colors hover:bg-muted/50"
-        >
-          <span className="flex min-w-0 flex-1 items-center gap-2">
-            <ConceptIcon concept="Schedule" className="h-4 w-4 shrink-0 text-muted-foreground" />
-            <span className="truncate font-medium">{schedule.name}</span>
-          </span>
-          <StatusBadge status="locked" />
-          {schedule.totalHours > 0 && (
-            <span className="hidden shrink-0 whitespace-nowrap text-sm text-muted-foreground sm:block">
-              Total duration: {" "}
-              {formatDuration(schedule.totalHours)}
-            </span>
-          )}
-        </Link>
-      </div>
-
-      <Tabs value={activeTab} onValueChange={changeTab}>
-        <TabsList className="mb-6">
-          <TabsTrigger value="configure">Runs</TabsTrigger>
-          <TabsTrigger value="insights">Insights</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="configure">
-          <Collapsible open={runsOpen} onOpenChange={setRunsOpen}>
-            <CollapsibleTrigger asChild>
-              <button
-                type="button"
-                className="flex w-full items-center justify-between border-b pb-2.5 text-left"
-              >
-                <span className="flex items-center gap-2 text-sm font-medium">
-                  <ChevronDown
-                    className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200', runsOpen && 'rotate-180')}
-                  />
-                  Runs{schedule.runCount > 0 ? ` (${schedule.runCount})` : ''}
-                </span>
-                <span className="hidden text-xs text-muted-foreground sm:block">
-                  All runs in this training session
-                </span>
-              </button>
-            </CollapsibleTrigger>
-            <CollapsibleContent>
-              <div className="mt-6">
-                <DataTable
-                  pinnedColumns={1}
-                  tableId={false}
-                  columns={runColumns}
-                  data={runs}
-                  hideSearch
-                  pageSize={schedule.runCount}
-                  initialSorting={[]}
-                  onRowClick={(slot) => { if (slot.id !== null) void navigate({ to: '/app/runs/$runId', params: { runId: String(slot.id) } }) }}
-                  getRowClassName={(slot) => slot.id !== null ? 'cursor-pointer' : ''}
-                  emptyMessage="No runs yet."
-                />
-              </div>
-            </CollapsibleContent>
-          </Collapsible>
-        </TabsContent>
-
-        <TabsContent value="insights">
-          <div className="flex flex-col gap-6">
-            <Collapsible open={progressOpen} onOpenChange={setProgressOpen}>
-              <CollapsibleTrigger asChild>
-                <button
-                  type="button"
-                  className="flex w-full items-center justify-between border-b pb-2.5 text-left"
-                >
-                  <span className="flex items-center gap-2 text-sm font-medium">
-                    <ChevronDown
-                      className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200', progressOpen && 'rotate-180')}
-                    />
-                    Progress
-                  </span>
-                  <span className="hidden text-xs text-muted-foreground sm:block">
-                    Expected vs actual cumulative completions over time
-                  </span>
-                </button>
-              </CollapsibleTrigger>
-              <CollapsibleContent>
-                <div className="pt-4">
-                  {progress ? (
-                    <TrainingProgressCard progress={progress} />
-                  ) : (
-                    <div className="flex justify-center py-6">
-                      <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-                    </div>
-                  )}
-                </div>
-              </CollapsibleContent>
-            </Collapsible>
-
-            <Collapsible open={statsOpen} onOpenChange={setStatsOpen}>
-              <CollapsibleTrigger asChild>
-                <button
-                  type="button"
-                  className="flex w-full items-center justify-between border-b pb-2.5 text-left"
-                >
-                  <span className="flex items-center gap-2 text-sm font-medium">
-                    <ChevronDown
-                      className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200', statsOpen && 'rotate-180')}
-                    />
-                    Stats
-                  </span>
-                  <span className="hidden text-xs text-muted-foreground sm:block">
-                    Accuracy and solve time across runs
-                  </span>
-                </button>
-              </CollapsibleTrigger>
-              <CollapsibleContent>
-                <div className="flex flex-col gap-4 pt-4">
+  const perRunCharts = (
+                <div className="flex flex-col gap-4">
                   {chartsReady && (
                     <>
                       <div className="rounded-md border p-4">
@@ -578,7 +371,7 @@ export function TrainingPage(): React.ReactElement | null {
                             Average time to solve each puzzle (m:ss)
                           </p>
                         </div>
-                        {insightsLoading ? (
+                        {insights === null ? (
                           <div className="flex justify-center py-6">
                             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
                           </div>
@@ -641,33 +434,72 @@ export function TrainingPage(): React.ReactElement | null {
                     </>
                   )}
                 </div>
-              </CollapsibleContent>
-            </Collapsible>
-          </div>
-        </TabsContent>
-      </Tabs>
+  )
 
-      <AlertDialog open={showAbortDialog} onOpenChange={setShowAbortDialog}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Abort training?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This cannot be undone. Your completed runs will be preserved but the training
-              will be marked as aborted.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => void handleAbortTraining()}
-              disabled={aborting}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
-              {aborting ? 'Aborting…' : 'Abort training'}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </PageWrapper>
+  const activeRun = runs.find((r) => r.status === 'active')
+  const canManage = isOwner && (training.status === 'not_started' || training.status === 'in_progress')
+  let next: TrainingNextStep = null
+  if (canManage && activeRun !== undefined && activeRun.id !== null) {
+    next = { kind: 'continue', runId: activeRun.id }
+  } else if (canManage && completedRunCount < schedule.runCount) {
+    const slot = runs.find((r) => r.runIndex === completedRunCount)
+    next = {
+      kind: 'start',
+      runIndex: completedRunCount,
+      early: isEarly(slot?.scheduledStartAt ?? null),
+      starting: startingIndex !== null,
+    }
+  }
+
+  return (
+      <TrainingTabs
+        p={{
+          training,
+          status: training.status === 'in_progress' ? trainingStateToStatusValue(detailStatus?.state ?? training.status) : training.status,
+          isOwner,
+          hasStartedRuns: runs.some((r) => r.status !== 'not_started'),
+          next,
+          onStartRun: (i) => void handleStartRun(i),
+          abort: handleAbortTraining,
+          goalPlan: (
+            <GoalPlan
+              statuses={Array.from({ length: schedule.runCount }, (_, i) =>
+                runStatusToStatusValue(runs.find((r) => r.runIndex === i)?.status ?? 'not_started'),
+              )}
+              plan={goalPlan}
+              onChange={(i, g) => { setEditedGoals((prev) => ({ ...prev, [i]: g })) }}
+              onCommit={(i, g) => { void saveGoal(i, g) }}
+              editable={canManage}
+            />
+          ),
+          overview: (
+            <div className="overflow-hidden rounded-md border">
+              {detailStatus && <div className="border-b"><CurrentTrainingStatus status={detailStatus} /></div>}
+              {progress ? (
+                <TrainingProgressCard progress={progress} bordered={false} />
+              ) : (
+                <div className="flex justify-center py-6">
+                  <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                </div>
+              )}
+            </div>
+          ),
+          runs: (
+            <DataTable
+              pinnedColumns={1}
+              tableId={false}
+              columns={runColumns}
+              data={runs}
+              hideSearch
+              pageSize={schedule.runCount}
+              initialSorting={[]}
+              onRowClick={(slot) => { if (slot.id !== null) void navigate({ to: '/app/runs/$runId', params: { runId: String(slot.id) } }) }}
+              getRowClassName={(slot) => slot.id !== null ? 'cursor-pointer' : ''}
+              emptyMessage="No runs yet."
+            />
+          ),
+          performance: perRunCharts,
+        }}
+      />
   )
 }

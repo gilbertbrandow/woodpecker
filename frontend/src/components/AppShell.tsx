@@ -7,13 +7,10 @@ import { AppSidebar } from './AppSidebar'
 import { Footer } from './Footer'
 import { ThemeToggle } from './ThemeToggle'
 import { useAuth } from '../context/auth'
-import { Menu, Play } from 'lucide-react'
+import { Menu } from 'lucide-react'
 import { CONCEPT_ICONS } from '../lib/icons'
 import { AppLogo } from './AppLogo'
 import { useActiveRun } from '../hooks/useActiveRun'
-import type { ActiveRun } from '../lib/api'
-import { buttonVariants } from './ui/button'
-import { cn } from '../lib/utils'
 import { BreadcrumbProvider, useBreadcrumbContext } from '../context/breadcrumb'
 import {
   Breadcrumb,
@@ -68,7 +65,7 @@ function AppBreadcrumb(): React.ReactElement | null {
   )
 }
 
-function AppShellHeader({ activeRun }: { activeRun: ActiveRun | null }): React.ReactElement {
+function AppShellHeader(): React.ReactElement {
   const { toggleSidebar } = useSidebar()
   return (
     <header className="flex h-14 shrink-0 items-center border-b border-border px-4">
@@ -94,16 +91,6 @@ function AppShellHeader({ activeRun }: { activeRun: ActiveRun | null }): React.R
         <ThemeToggle />
         <Separator orientation="vertical" className="h-4 mr-1" />
         <AppBreadcrumb />
-        {activeRun !== null && (
-          <Link
-            to="/app/runs/$runId/solve"
-            params={{ runId: String(activeRun.runId) }}
-            className={cn(buttonVariants({ size: 'sm' }), 'ml-auto h-7 gap-1.5 whitespace-nowrap text-xs')}
-          >
-            <Play className="h-3 w-3 shrink-0" />
-            Continue training
-          </Link>
-        )}
       </div>
     </header>
   )
@@ -125,7 +112,7 @@ export function AppShell(): React.ReactElement {
       <SidebarProvider defaultOpen>
         <AppSidebar activeRun={activeRun} />
         <SidebarInset className="h-dvh overflow-hidden">
-          <AppShellHeader activeRun={activeRun} />
+          <AppShellHeader />
           <div className="flex flex-1 flex-col overflow-y-auto">
             <div className="flex flex-1 flex-col">
               <Outlet />

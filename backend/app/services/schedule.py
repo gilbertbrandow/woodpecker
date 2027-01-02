@@ -1,4 +1,4 @@
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import cast
 
 import sqlalchemy as sa
@@ -163,40 +163,6 @@ def search_schedules(q: str, limit: int = 10) -> list[dict[str, object]]:
 
 def get_schedule(schedule_id: int, user_id: int) -> Schedule:
     return _get_accessible_schedule(schedule_id, user_id)
-
-
-def get_schedule_insights(schedule_id: int, user_id: int) -> list[dict[str, object]]:
-    schedule = _get_accessible_schedule(schedule_id, user_id)
-    subset = db.session.get(Subset, schedule.subset_id)
-    if subset is None:
-        return []
-
-    puzzle_count = (
-        subset.locked_puzzle_count
-        if subset.locked_puzzle_count is not None
-        else subset.puzzle_count
-    )
-    if not puzzle_count or not isinstance(schedule.config, dict):
-        return []
-
-    schedule_cfg = ScheduleConfig.from_dict(schedule.config)
-    result: list[dict[str, object]] = []
-    current = datetime.now(tz=UTC).date()
-
-    for run_def in schedule_cfg.runs:
-        run_days = max(1, round(run_def.target_hours / 24))
-        puzzles_per_day = round(puzzle_count / run_days, 1)
-
-        for _ in range(run_days):
-            result.append({"date": current.isoformat(), "puzzlesPerDay": puzzles_per_day})
-            current += timedelta(days=1)
-
-        break_days = round(run_def.break_after_hours / 24)
-        for _ in range(break_days):
-            result.append({"date": current.isoformat(), "puzzlesPerDay": 0})
-            current += timedelta(days=1)
-
-    return result
 
 
 _SCHEDULE_STATUS_SQL: dict[str, str] = {

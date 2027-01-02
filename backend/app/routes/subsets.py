@@ -82,31 +82,11 @@ def clear_puzzles(subset_id: int) -> tuple[Response, int]:
     return jsonify(), 204
 
 
-VALID_SORT_PARAMS = {"rating", "popularity", "nb_plays"}
-
-
 @subsets_bp.get("/<int:subset_id>/training-items")
 @login_required
 def list_training_items(subset_id: int) -> Response:
     tq = TableQuery(request, subset_svc.SUBSET_TRAINING_ITEMS_TABLE)
     return jsonify(subset_svc.list_subset_training_items(subset_id, session["user_id"], tq))
-
-
-@subsets_bp.get("/<int:subset_id>/puzzles")
-@login_required
-def get_puzzles(subset_id: int) -> tuple[Response, int] | Response:
-    try:
-        page = int(request.args.get("page", "1"))
-    except ValueError:
-        return jsonify({"error": "page must be an integer"}), 400
-    sort = request.args.get("sort") or None
-    if sort is not None and sort not in VALID_SORT_PARAMS:
-        return jsonify({"error": f"sort must be one of: {', '.join(sorted(VALID_SORT_PARAMS))}"}), 400
-    order = request.args.get("order", "asc").lower()
-    if order not in ("asc", "desc"):
-        return jsonify({"error": "order must be 'asc' or 'desc'"}), 400
-    result = subset_svc.list_active_puzzles(subset_id, session["user_id"], page, sort, order)
-    return jsonify(result)
 
 
 @subsets_bp.put("/<int:subset_id>/puzzles/<int:training_item_id>")

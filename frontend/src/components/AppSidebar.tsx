@@ -9,7 +9,6 @@ import { parseAvatarValue } from '../lib/avatar'
 import { displayName } from '../lib/utils'
 import { Avatar, AvatarImage, AvatarFallback } from './ui/avatar'
 import { DefaultAvatar } from './DefaultAvatar'
-import { useIsMobile } from '../hooks/use-mobile'
 import woodpeckerLogo from '../assets/woodpecker.svg'
 import type { ActiveRun } from '../lib/api'
 import {
@@ -25,6 +24,7 @@ import {
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
+  SidebarGroupContent,
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
@@ -32,7 +32,6 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from './ui/sidebar'
-import { runName } from '../lib/progressCopy'
 
 interface NavItem {
   label: string
@@ -99,7 +98,6 @@ export function AppSidebar({ activeRun, collapsible = 'icon' }: AppSidebarProps)
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const { setOpenMobile } = useSidebar()
-  const isMobile = useIsMobile()
 
   const handleSignOut = async (): Promise<void> => {
     await logout()
@@ -155,27 +153,29 @@ export function AppSidebar({ activeRun, collapsible = 'icon' }: AppSidebarProps)
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent className="overflow-y-auto group-data-[collapsible=icon]:gap-1">
+        {activeRun !== null && (
+          <SidebarGroup className="group-data-[collapsible=icon]:py-0">
+            <SidebarGroupContent>
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    asChild
+                    tooltip="Continue training"
+                    className="min-w-8 bg-primary text-primary-foreground duration-200 ease-linear hover:bg-primary/90 hover:text-primary-foreground active:bg-primary/90 active:text-primary-foreground"
+                  >
+                    <Link to="/app/runs/$runId/solve" params={{ runId: String(activeRun.runId) }} onClick={closeMobile}>
+                      <Play />
+                      <span>Continue training</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
         <SidebarGroup className="group-data-[collapsible=icon]:py-0">
           <SidebarGroupLabel>Activity</SidebarGroupLabel>
           <SidebarMenu className="gap-1">
-            {isMobile && activeRun !== null && (
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  asChild
-                  tooltip={`Continue — ${runName(activeRun.runIndex)}`}
-                  className="bg-foreground text-background hover:bg-foreground/90 hover:text-background"
-                >
-                  <Link
-                    to="/app/runs/$runId/solve"
-                    params={{ runId: String(activeRun.runId) }}
-                    onClick={closeMobile}
-                  >
-                    <Play className="h-4 w-4" />
-                    <span>Continue — {runName(activeRun.runIndex)}</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            )}
             {ACTIVITY_ITEMS.map(({ label, to, icon: Icon, search }) => {
               const isActive = to === '/app' ? pathname === '/app' : pathname.startsWith(to)
               return (

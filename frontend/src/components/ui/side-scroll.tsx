@@ -5,6 +5,7 @@ import { cn } from '../../lib/utils'
 const PAGE_FRACTION = 0.8
 const EDGE_TOLERANCE_PX = 1
 const ARROW_HALF_PX = 14
+const ROW_SELECTOR = 'tr, [data-side-scroll-rows] > *'
 
 const FADE_CLASSES = {
   none: '',
@@ -21,6 +22,8 @@ interface Layout {
 
 const INITIAL: Layout = { more: { start: false, end: false }, pins: { start: 0, end: 0 }, arrowTop: 0 }
 
+export const ROWS_ATTR = { 'data-side-scroll-rows': '' } as const
+
 export const PIN_START_ATTR = { 'data-side-scroll-pin': 'start' } as const
 export const PIN_END_ATTR = { 'data-side-scroll-pin': 'end' } as const
 
@@ -33,7 +36,7 @@ function pinWidth(el: HTMLElement, side: 'start' | 'end'): number {
 }
 
 function rowGaps(el: HTMLElement, top: number): number[] {
-  const rows = [...el.querySelectorAll<HTMLElement>('tr')].map((row) => row.getBoundingClientRect())
+  const rows = [...el.querySelectorAll<HTMLElement>(ROW_SELECTOR)].map((row) => row.getBoundingClientRect())
   return rows.slice(1).map((row, i) => ((rows[i]?.bottom ?? row.top) + row.top) / 2 - top)
 }
 
@@ -69,24 +72,43 @@ function fadeFor({ start, end }: Layout['more']): keyof typeof FADE_CLASSES {
   return 'none'
 }
 
-function ScrollButton({ side, onClick }: { side: 'start' | 'end'; onClick: () => void }): React.ReactElement {
+const BUTTON_SIZES = {
+  md: { button: 'h-7 w-7 shadow-md', icon: 'h-4 w-4', start: 'left-[max(0.25rem,calc(var(--pin-start)-0.875rem))]', end: 'right-[max(0.25rem,calc(var(--pin-end)-0.875rem))]' },
+  sm: { button: 'h-5 w-5 shadow-sm', icon: 'h-3 w-3', start: 'left-0', end: 'right-0' },
+} as const
+
+type ScrollButtonSize = keyof typeof BUTTON_SIZES
+
+function ScrollButton({ side, size, onClick }: { side: 'start' | 'end'; size: ScrollButtonSize; onClick: () => void }): React.ReactElement {
   const Icon = side === 'start' ? ChevronLeft : ChevronRight
+  const sizes = BUTTON_SIZES[size]
   return (
     <button
       type="button"
       aria-label={side === 'start' ? 'Scroll left' : 'Scroll right'}
       onClick={onClick}
       className={cn(
-        'absolute top-[var(--arrow-top)] z-10 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border bg-background text-foreground shadow-md hover:bg-muted',
-        side === 'start' ? 'left-[max(0.25rem,calc(var(--pin-start)-0.875rem))]' : 'right-[max(0.25rem,calc(var(--pin-end)-0.875rem))]',
+        'absolute top-[var(--arrow-top)] z-10 flex -translate-y-1/2 items-center justify-center rounded-full border bg-background text-foreground hover:bg-muted',
+        sizes.button,
+        side === 'start' ? sizes.start : sizes.end,
       )}
     >
-      <Icon className="h-4 w-4" />
+      <Icon className={sizes.icon} />
     </button>
   )
 }
 
-export function SideScroll({ className, children }: { className?: string; children: React.ReactNode }): React.ReactElement {
+export function SideScroll({
+  className,
+  scrollerClassName,
+  arrowSize = 'md',
+  children,
+}: {
+  className?: string
+  scrollerClassName?: string
+  arrowSize?: ScrollButtonSize
+  children: React.ReactNode
+}): React.ReactElement {
   const [layout, setLayout] = React.useState<Layout>(INITIAL)
   const scrollerRef = React.useRef<HTMLDivElement | null>(null)
 
@@ -139,12 +161,12 @@ export function SideScroll({ className, children }: { className?: string; childr
         onScroll={(e) => { measure(e.currentTarget) }}
         data-more-start={layout.more.start}
         data-more-end={layout.more.end}
-        className={cn('group/side-scroll overflow-x-auto', FADE_CLASSES[fadeFor(layout.more)])}
+        className={cn('group/side-scroll overflow-x-auto', scrollerClassName, FADE_CLASSES[fadeFor(layout.more)])}
       >
         {children}
       </div>
-      {layout.more.start && <ScrollButton side="start" onClick={() => { page(-1) }} />}
-      {layout.more.end && <ScrollButton side="end" onClick={() => { page(1) }} />}
+      {layout.more.start && <ScrollButton side="start" size={arrowSize} onClick={() => { page(-1) }} />}
+      {layout.more.end && <ScrollButton side="end" size={arrowSize} onClick={() => { page(1) }} />}
     </div>
   )
 }

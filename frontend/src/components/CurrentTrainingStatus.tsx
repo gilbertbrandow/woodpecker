@@ -27,7 +27,7 @@ export function CurrentTrainingStatus({
 
   if (state === 'not_started') {
     return (
-      <div className="mb-6 rounded-md border bg-muted/30 px-4 py-3 text-sm">
+      <div className="bg-muted/30 px-4 py-3 text-sm">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <div>
             <p className="font-medium text-foreground">Ready to start</p>
@@ -43,7 +43,7 @@ export function CurrentTrainingStatus({
 
   if (state === 'scheduled_break') {
     return (
-      <div className="mb-6 rounded-md border bg-muted/50 px-4 py-3 text-sm">
+      <div className="bg-muted/50 px-4 py-3 text-sm">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <div>
             <p className="font-medium text-foreground">Scheduled break</p>
@@ -59,7 +59,7 @@ export function CurrentTrainingStatus({
 
   if (state === 'overdue_to_start_next_run') {
     return (
-      <div className="mb-6 rounded-md border bg-muted/30 px-4 py-3 text-sm">
+      <div className="bg-muted/30 px-4 py-3 text-sm">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <div>
             <p className="font-medium text-foreground">Ready for {runName(status.nextRunIndex ?? 0)}</p>
@@ -79,7 +79,7 @@ export function CurrentTrainingStatus({
       ? new Date(status.runDeadlineAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
       : null
     return (
-      <div className="mb-6 rounded-md border px-4 py-3 text-sm">
+      <div className="px-4 py-3 text-sm">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div>
             <p className="font-medium text-foreground">{runName(status.runIndex ?? 0)} overdue</p>
@@ -103,7 +103,7 @@ export function CurrentTrainingStatus({
   const puzzlesBefore = status.puzzlesToSolveBeforeTomorrow ?? 0
 
   return (
-    <div className="mb-6 rounded-md border px-4 py-3 text-sm">
+    <div className="px-4 py-3 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div>
           <p className="font-medium text-foreground">{runName(status.runIndex ?? 0)}</p>

@@ -21,26 +21,3 @@ export function formatDate(iso: string): string {
     day: 'numeric',
   })
 }
-
-export function formatStartedAt(iso: string): string {
-  const date = new Date(iso)
-  const now = new Date()
-  const diffMs = now.getTime() - date.getTime()
-  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24))
-
-  if (diffDays < 1) {
-    const diffHours = Math.floor(diffMs / (1000 * 60 * 60))
-    if (diffHours < 1) {
-      const diffMinutes = Math.floor(diffMs / (1000 * 60))
-      if (diffMinutes < 1) return 'just now'
-      return `${diffMinutes} minute${diffMinutes !== 1 ? 's' : ''} ago`
-    }
-    return `${diffHours} hour${diffHours !== 1 ? 's' : ''} ago`
-  }
-
-  if (diffDays < 7) {
-    return `${diffDays} day${diffDays !== 1 ? 's' : ''} ago`
-  }
-
-  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
-}

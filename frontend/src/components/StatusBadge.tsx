@@ -163,6 +163,11 @@ export function runStatusToStatusValue(status: RunStatus): StatusValue {
   return status
 }
 
+export function runHeaderStatus(status: RunStatus, trainingState: string | null): StatusValue {
+  if (status === 'active' && trainingState?.startsWith('active_run_') === true) return trainingStateToStatusValue(trainingState)
+  return runStatusToStatusValue(status)
+}
+
 export function trainingStateToStatusValue(state: string): StatusValue {
   switch (state) {
     case 'active_run_ahead':          return 'ahead'

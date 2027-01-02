@@ -16,6 +16,7 @@ interface DurationInputProps {
   onChange: (hours: number) => void
   disabled?: boolean
   allowZero?: boolean
+  label?: string
 }
 
 const MULTIPLIERS: Record<Unit, number> = {
@@ -46,7 +47,7 @@ function displayFor(value: number, unit: Unit, minValue: number): string {
   return String(value / MULTIPLIERS[unit])
 }
 
-export function DurationInput({ value, onChange, disabled, allowZero }: DurationInputProps): React.ReactElement {
+export function DurationInput({ value, onChange, disabled, allowZero, label }: DurationInputProps): React.ReactElement {
   const minValue = allowZero ? 0 : 1
   const [unit, setUnit] = useState<Unit>(() => smartUnit(value))
   const [displayValue, setDisplayValue] = useState<string>(() => displayFor(value, smartUnit(value), minValue))
@@ -96,10 +97,11 @@ export function DurationInput({ value, onChange, disabled, allowZero }: Duration
         onChange={handleNumberChange}
         onBlur={handleBlur}
         disabled={disabled}
-        className="h-8 w-20 text-sm tabular-nums"
+        aria-label={label}
+        className="h-8 w-16 text-sm tabular-nums"
       />
       <Select value={unit} onValueChange={(val) => { handleUnitChange(val as Unit); }} disabled={disabled}>
-        <SelectTrigger size="sm">
+        <SelectTrigger size="sm" className="w-28" aria-label={label === undefined ? undefined : `${label} unit`}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

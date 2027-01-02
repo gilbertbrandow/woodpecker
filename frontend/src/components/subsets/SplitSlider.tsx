@@ -2,7 +2,14 @@ import type * as React from 'react'
 import { useRef, useEffect, useCallback } from 'react'
 import { cn } from '../../lib/utils'
 import { rendersContent } from '../../lib/reactNode'
+import type { TrainingItemSource } from '../../lib/api'
 import { formatPercent } from '../../lib/format'
+
+export const SOURCE_SEGMENT_BG: Record<TrainingItemSource, string> = {
+  LICHESS_TACTIC: 'bg-cyan-50 dark:bg-cyan-950/30',
+  SCRAPED_POSITIONAL: 'bg-indigo-50 dark:bg-indigo-950/30',
+  DECOY: 'bg-amber-50 dark:bg-amber-950/30',
+}
 
 export interface SliderSegment {
   key: string
@@ -181,12 +188,12 @@ export function SplitSlider({
           style={{ left: `${pos}%` }}
         >
           <div className="h-full w-px bg-border/60" />
-          <div className="absolute top-1/2 -translate-y-1/2 flex h-5 w-5 items-center justify-center rounded-full bg-background shadow border border-border/40 group-focus-visible:ring-2 group-focus-visible:ring-ring">
+          {isDraggable && <div className="absolute top-1/2 -translate-y-1/2 flex h-5 w-5 items-center justify-center rounded-full bg-background shadow border border-border/40 group-focus-visible:ring-2 group-focus-visible:ring-ring">
             <div className="flex gap-0.5">
               <div className="h-2.5 w-px rounded-full bg-muted-foreground/40" />
               <div className="h-2.5 w-px rounded-full bg-muted-foreground/40" />
             </div>
-          </div>
+          </div>}
         </div>
       ))}
     </div>
