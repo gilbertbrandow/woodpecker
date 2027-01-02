@@ -27,11 +27,13 @@ export interface EntityIdentity {
   basics: EntityBasic[]
 }
 
-const FACT = 'shrink-0 border-l pl-2.5 first:border-l-0 first:pl-0 sm:first:border-l sm:first:pl-2.5'
+function factClass(first: boolean): string {
+  return cn('shrink-0', first ? 'sm:border-l sm:pl-2.5' : 'border-l pl-2.5')
+}
 
-function PuzzlesFact({ held, target }: { held: number; target: number }): React.ReactElement {
+function PuzzlesFact({ held, target, first }: { held: number; target: number; first: boolean }): React.ReactElement {
   return (
-    <span className={cn(FACT, 'tabular-nums')}>
+    <span className={cn(factClass(first), 'tabular-nums')}>
       <span className="font-medium text-foreground">{formatNumber(held)}</span> / {formatNumber(target)} puzzles
     </span>
   )
@@ -55,8 +57,8 @@ function BasicsStrip({ basics }: { basics: EntityBasic[] }): React.ReactElement 
   return (
     <SideScroll className="max-w-full self-start" arrowSize="sm" scrollerClassName="[scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <dl className="flex w-max rounded-lg border">
-        {basics.map((b) => (
-          <div key={b.label} className="flex min-w-0 flex-col gap-1 border-l px-4 py-2.5 first:border-l-0">
+        {basics.map((b, i) => (
+          <div key={b.label} className={cn('flex min-w-0 flex-col gap-1 px-4 py-2.5', i > 0 && 'border-l')}>
             <dt className="text-xs uppercase tracking-wide text-muted-foreground">{b.label}</dt>
             <dd className="min-w-0"><BasicValue basic={b} /></dd>
           </div>
@@ -70,10 +72,10 @@ export function EntityHeader({ identity }: { identity: EntityIdentity }): React.
   const { concept, title, status, creator, dated, puzzles, basics } = identity
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <span className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+      <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
         <ConceptIcon concept={concept} className="h-3.5 w-3.5" />
-        {concept}
-        {status !== null && <StatusBadge status={status} className="ml-1 normal-case tracking-normal" />}
+        <span className="uppercase tracking-wide">{concept}</span>
+        {status !== null && <StatusBadge status={status} className="ml-1" />}
       </span>
       <h1 className="truncate text-2xl font-semibold">{title}</h1>
       <div className="mt-1 flex min-w-0 flex-col gap-1.5 text-sm text-muted-foreground sm:flex-row sm:items-center sm:gap-2.5">
@@ -83,8 +85,8 @@ export function EntityHeader({ identity }: { identity: EntityIdentity }): React.
         </span>
         {(dated !== null || puzzles !== undefined) && (
           <span className="flex min-w-0 items-center gap-2.5">
-            {dated !== null && <span className={FACT}>{dated.verb} {formatDate(dated.iso)}</span>}
-            {puzzles !== undefined && <PuzzlesFact held={puzzles.held} target={puzzles.target} />}
+            {dated !== null && <span className={factClass(true)}>{dated.verb} {formatDate(dated.iso)}</span>}
+            {puzzles !== undefined && <PuzzlesFact held={puzzles.held} target={puzzles.target} first={dated === null} />}
           </span>
         )}
       </div>

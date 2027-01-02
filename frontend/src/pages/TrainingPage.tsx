@@ -473,8 +473,8 @@ export function TrainingPage(): React.ReactElement | null {
             />
           ),
           overview: (
-            <div className="divide-y overflow-hidden rounded-md border">
-              {detailStatus && <CurrentTrainingStatus status={detailStatus} />}
+            <div className="overflow-hidden rounded-md border">
+              {detailStatus && <div className="border-b"><CurrentTrainingStatus status={detailStatus} /></div>}
               {progress ? (
                 <TrainingProgressCard progress={progress} bordered={false} />
               ) : (

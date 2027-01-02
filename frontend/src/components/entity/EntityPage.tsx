@@ -177,9 +177,10 @@ function TabList<K extends string>({ tabs, active, className }: { tabs: EntityTa
           <TabsPrimitive.Trigger
             key={t.key}
             value={t.key}
-            className="relative flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm text-muted-foreground transition-colors after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:rounded-full after:bg-transparent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:text-foreground data-[state=active]:after:bg-foreground"
+            className="relative flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:text-foreground"
           >
             {t.label}
+            {t.key === active && <span className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-foreground" />}
           </TabsPrimitive.Trigger>
         ))}
       </TabsPrimitive.List>

@@ -57,7 +57,7 @@ export function PuzzleTypeBar({ mix, className }: PuzzleTypeBarProps): React.Rea
       </TooltipTrigger>
       <TooltipContent side="bottom" align="start">
         <p className="mb-1 font-medium">Puzzle types</p>
-        <ul className="space-y-0.5">
+        <ul className="flex flex-col gap-0.5">
           {mix.map((share) => (
             <li key={share.source} className="flex items-center gap-2">
               <span className={cn('h-2 w-2 shrink-0 rounded-full', PUZZLE_TYPE_STYLES[share.source].swatchClass)} />

@@ -1,4 +1,10 @@
 @import "tailwindcss";
+@source not "../eslint-rules";
+@source not "../scripts";
+@source not "./**/__tests__";
+@source not "./test";
+@source not "../**/*.md";
+@source not inline("container filter running table transform");
 @import "tw-animate-css";
 @import "@lichess-org/chessground/assets/chessground.base.css";
 

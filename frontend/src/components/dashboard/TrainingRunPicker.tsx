@@ -232,9 +232,9 @@ export function TrainingRunPicker({
     <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
       <PopoverContent align="end" sideOffset={8} className="w-auto p-0 overflow-hidden">
-        <div className="flex divide-x divide-border">
+        <div className="flex">
           {/* Left panel — trainings */}
-          <div className="flex flex-col w-80">
+          <div className="flex flex-col w-80 border-r">
             <p className="px-4 pt-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
               Training
             </p>

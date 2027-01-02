@@ -77,7 +77,7 @@ function Hint({ p, hours }: { p: RunsEditorProps; hours: number }): React.ReactE
 function ListRun({ run, index, p }: RowProps): React.ReactElement {
   return (
     <>
-      <li className="flex items-center gap-3 px-4 py-2">
+      <li className={cn('flex items-center gap-3 px-4 py-2', index > 0 && 'border-t')}>
         <span className="w-20 shrink-0 text-sm font-medium">{runName(index)}</span>
         {p.editable
           ? <DurationInput label={`${runName(index)} length`} value={run.target_hours} onChange={(h) => { setRun(p, index, { target_hours: h }) }} disabled={p.disabled} />
@@ -96,13 +96,13 @@ function ListBreak({ run, index, p }: RowProps): React.ReactElement | null {
   if (run.break_after_hours === 0) {
     if (!p.editable) return null
     return (
-      <li className="flex items-center gap-3 bg-muted/30 px-4 py-2">
+      <li className="flex items-center gap-3 border-t bg-muted/30 px-4 py-2">
         <AddButton disabled={p.disabled} onClick={() => { setRun(p, index, { break_after_hours: DEFAULT_BREAK_HOURS }) }}>Add break</AddButton>
       </li>
     )
   }
   return (
-    <li className="flex items-center gap-3 bg-muted/30 px-4 py-2">
+    <li className="flex items-center gap-3 border-t bg-muted/30 px-4 py-2">
       <span className="w-20 shrink-0 text-sm text-muted-foreground">Break</span>
       {p.editable
         ? <DurationInput label={`Break after ${runName(index)}`} value={run.break_after_hours} onChange={(h) => { setRun(p, index, { break_after_hours: h }) }} disabled={p.disabled} />
@@ -116,13 +116,13 @@ function ListBreak({ run, index, p }: RowProps): React.ReactElement | null {
 
 export function RunsEditor(p: RunsEditorProps): React.ReactElement {
   return (
-    <ul className="divide-y overflow-hidden rounded-md border">
+    <ul className="overflow-hidden rounded-md border">
       {p.runs.map((run, i) => (
         // eslint-disable-next-line @eslint-react/no-array-index-key -- runs have no identity beyond their position in the schedule
         <ListRun key={i} run={run} index={i} p={p} />
       ))}
       {canAdd(p) && (
-        <li className="px-4 py-2"><AddButton disabled={p.disabled} onClick={() => { addRun(p) }}>Add run</AddButton></li>
+        <li className={cn('px-4 py-2', p.runs.length > 0 && 'border-t')}><AddButton disabled={p.disabled} onClick={() => { addRun(p) }}>Add run</AddButton></li>
       )}
     </ul>
   )
