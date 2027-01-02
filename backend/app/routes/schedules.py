@@ -92,13 +92,6 @@ def delete_schedule(schedule_id: int) -> tuple[Response, int]:
     return jsonify({}), 204
 
 
-@schedules_bp.get("/<int:schedule_id>/insights")
-@login_required
-def get_schedule_insights(schedule_id: int) -> tuple[Response, int] | Response:
-    data = schedule_svc.get_schedule_insights(schedule_id, session["user_id"])
-    return jsonify({"data": data})
-
-
 @schedules_bp.get("/<int:schedule_id>/training/me")
 @login_required
 def get_my_training_for_schedule(schedule_id: int) -> tuple[Response, int] | Response:
